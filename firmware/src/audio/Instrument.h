@@ -62,6 +62,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const float* heardLane() const override { return tapped_ ? tap_ : nullptr; }
     void laneGoesOut(bool yes) override { goesOut_ = yes; }
     int hears() const { return pj_->hears - 1; }   // main loop: what the song asks hearLane for. -1: the line input
+    int lineGain() const { return pj_->lineGain; }   // and how: the hosts' keepListening
+    int lineSide() const { return pj_->lineSide; }
     void setClockMs(uint32_t (*fn)()) { msFn_ = fn; }
     // `in`: the UART fills it, every block drains it first. `out`: called from the audio interrupt; queues a whole
     // message or returns false, and must always take a note-off while fewer than 64 notes are out (midi/MidiOutRing.h).

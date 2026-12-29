@@ -104,8 +104,8 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
                                    : s.source       ? kFollys
                                                     : 0,
                                s.source             ? 0
-                                   : s.channel == 1 ? -1
-                                   : s.channel == 2 ? 1
+                                   : ui.project().lineSide == 1 ? -1
+                                   : ui.project().lineSide == 2 ? 1
                                                     : 0},
                               dt);
     if (!s.need && (s.autoCapture || s.stop)) threshold(cv, toLevel((float)s.thresholdDb));
@@ -131,7 +131,7 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
                                                                   : Rests;
     timer(cv, s.need ? 0 : s.stop);
     burst(cv);
-    gasTap(cv, (float)s.gain * (1.0f / 15.0f));
+    gasTap(cv, (float)ui.project().lineGain * (1.0f / 15.0f));
     if (cast) baker(cv, *cast, pose);
     int8_t to[3];
     bool taken;

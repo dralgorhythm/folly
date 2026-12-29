@@ -912,7 +912,8 @@ void testNames() {
     }
 }
 
-// A name is no height, on any lane: a World's measures spread a lane's notes, its names don't
+// A name is no height, on any lane: a World's measures spread a lane's notes, its names don't. It answers with names
+// only while the lane it hears gives them.
 void testNamesAreNoHeights() {
     worlds::WorldDesc says{998,
                            "Says",
@@ -929,15 +930,20 @@ void testNamesAreNoHeights() {
                            },
                            nullptr};
     worlds::lend(&says);
-    for (const bool names : {false, true}) {
-        says.names = names;
-        Run r(makePitched);
-        r.pj->grounds[0].worlds[0].type = says.id;
-        r.play(2, 32);
-        const std::vector<int> notes = r.pitches(0);
-        CHECK(notes.size() > 20 && (distinct(notes) == 1) == names, "names %d: %zu notes, %d pitches", names,
-              notes.size(), distinct(notes));
-    }
+    constexpr int kHeard = 5;
+    for (const bool keeps : {false, true})
+        for (const bool gives : {false, true}) {
+            says.names = keeps;
+            Run r(makePitched);
+            r.pj->grounds[0].worlds[0].type = says.id;
+            r.pj->grounds[0].worlds[0].hear = kHeard;
+            r.seq->listening(gives ? 1u << kHeard : 0u, 1);
+            r.play(2, 32);
+            const std::vector<int> notes = r.pitches(0);
+            CHECK(notes.size() > 20 && (distinct(notes) == 1) == (keeps && gives),
+                  "keeps names %d, is given them %d: %zu notes, %d pitches", keeps, gives, notes.size(),
+                  distinct(notes));
+        }
     worlds::lend(nullptr);
 }
 

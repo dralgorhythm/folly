@@ -9,7 +9,9 @@ constexpr int kValves = Shortwave::kValves, kNotes = Shortwave::kNotes;
 constexpr int kTop = 104, kWindowX = 265, kPanes = 55, kPost = 17, kWindowY = 32, kSill = 112, kDialX = 112,
               kDialEnd = 212, kDialY = 112, kKnobX = 88, kKnobY = 121, kLowest = 43, kHighest = 71;
 constexpr Figure kSits = {1, 1, 50, 77};
-constexpr int kSitsX = 35, kSitsY = 72, kEach = 51;
+constexpr Figure kTail = {19, 102, 14, 14};   // Milo's: lying, halfway, up
+constexpr int kSitsX = 35, kSitsY = 72, kEach = 51, kTailX = 275, kTailY = 101, kTailEach = 33, kMiloX = 265,
+              kMiloWide = 15, kMiloY = 80;
 // the low voices' fat and tall; x and half width in tenths
 constexpr struct {
     int16_t x;
@@ -28,11 +30,12 @@ constexpr uint32_t kHeat[kHeats][4] = {{0x1c1a30, 0x2c2a48, 0x4c5478, 0x241c34},
 constexpr uint32_t kDial[kHeats] = {0x2a1c28, 0x5c4034, 0x94703c, 0xcca050, 0xf0d078},
                    kDialRim[kHeats] = {0x3a2838, 0x745444, 0xb48c50, 0xecc468, 0xfff0b0};
 constexpr uint32_t kInk = 0x1c1020, kSteel = 0x8c90a8, kShade = 0x34344c, kWallLit = 0x5a3040, kDrop = 0x5c4c78,
-                   kWood = 0x3a1c28, kCloud = 0x2c2c48;
+                   kWood = 0x3a1c28, kCloud = 0x2c2c48, kNight = 0x16142e, kPool = 0x241a36, kPoolIn = 0x3a2440;
+constexpr float kTailMs = 360.0f;   // Milo's tail: up while there is a voice, down in a third of it
 constexpr float kLiftMs = 260.0f, kQuietest = 0.02f;   // under this a band is hiss, however quiet the voice has been
 
 struct State {
-    float top[kValves], in[kValves], note[kNotes], mouth, own, wet, ember;
+    float top[kValves], in[kValves], note[kNotes], mouth, own, wet, ember, tail;
     uint8_t heat[kValves], waits[kValves];
 };
 State gState;
@@ -46,8 +49,12 @@ struct Glass {
     int y0, foot;
 };
 
-void valve(Canvas& cv, const Glass& g, int heat) {
-    const uint32_t *const c = kHeat[heat], rim = c[0], glass = c[1], lit = c[2], wire = c[3];
+// `there`: 0 gone into the wall behind it, 1 whole
+void valve(Canvas& cv, const Glass& g, int heat, float there) {
+    const uint32_t* const c = kHeat[heat];
+    const int part = 64 * nearest(4.0f * there);
+    const auto of = [&](uint32_t col) { return part < 256 ? mix(col, kPoolIn, part) : col; };
+    const uint32_t rim = of(c[0]), glass = of(c[1]), lit = of(c[2]), wire = of(c[3]);
     const int body = nearest(g.half + 0.49f);   // rows of its round top
     const auto from = [&](float half) { return (int)ceilf(g.x - half); };
     const auto to = [&](float half) { return (int)floorf(g.x + half) + 1; };
@@ -64,8 +71,8 @@ void valve(Canvas& cv, const Glass& g, int heat) {
     art(cv, left, t + 2, left + 1, g.foot - 6, rim);
     art(cv, right, t + 2, right + 1, g.foot - 6, rim);
     art(cv, mid - thin, t + 4, mid + thin + 1, g.foot - 6, heat == kHeats - 1 ? 0xffffff : wire);
-    art(cv, nearest(g.x - g.half + 1.0f), g.foot - 4, nearest(g.x + g.half), g.foot, kInk);
-    art(cv, nearest(g.x - g.half + 1.0f), g.foot - 4, nearest(g.x + g.half), g.foot - 3, kSteel);
+    art(cv, nearest(g.x - g.half + 1.0f), g.foot - 4, nearest(g.x + g.half), g.foot, of(kInk));
+    art(cv, nearest(g.x - g.half + 1.0f), g.foot - 4, nearest(g.x + g.half), g.foot - 3, of(kSteel));
     const int shine = nearest(g.x - g.half + 2.0f);
     art(cv, shine, nearest((float)g.y0 + g.half - 2.0f), shine + 1, nearest((float)g.y0 + g.half + 3.0f),
         heat > 2 ? 0xfff0d8 : lit);
@@ -94,10 +101,42 @@ void light(const int* to, bool opened) {
         if (to[k] != s.heat[k] && s.waits[k] < kHeats) ++s.waits[k];
 }
 
+// The set's light on the wall and the desk is painted as at full WET (tools/art/wireless.py); it goes in two steps.
+void darken(Canvas& cv, float wet) {
+    constexpr float kX = 142.5f, kY = 86.5f, kHalf = 98.0f, kTall = 54.0f, kOuter = 1.21f;
+    constexpr int kWallEnd = 132, kSetTop = 104, kFrame = 258;
+    const auto pool = [&](float wide, uint32_t c) {
+        for (int y = nearest(kY - kTall * wide); y < kWallEnd; ++y) {
+            const float off = ((float)y + 0.5f - kY) / (kTall * wide),
+                        half = kHalf * wide * sqrtf(unit(1.0f - off * off));
+            const int x0 = nearest(kX - half), x1 = nearest(kX + half) < kFrame ? nearest(kX + half) : kFrame;
+            const int left = y < kSetTop + 4 ? 74 : 72,
+                      right = y < kSetTop + 4 ? 252 : 254;   // the set stands before it
+            if (y < kSetTop) {
+                art(cv, x0, y, x1, y + 1, c);
+                continue;
+            }
+            art(cv, x0, y, x1 < left ? x1 : left, y + 1, c);
+            art(cv, x0 > right ? x0 : right, y, x1, y + 1, c);
+        }
+    };
+    if (wet > 0.5f) return;
+    if (wet < 0.12f) {
+        pool(kOuter, kNight);
+        for (int y = 135; y < 147; ++y) {
+            const float off = (float)(y - kWallEnd) / 14.0f, half = 111.0f * sqrtf(unit(1.0f - off * off));
+            art(cv, nearest(160.0f - half), y, kFrame, y + 1, kWood);
+        }
+    }
+    pool(1.04f, kPool);
+}
+
 void rain(Canvas& cv, float much, uint32_t ms) {
-    constexpr int kMost = 60, kFalls = 84, kRuns = 6;
+    constexpr int kMost = 56, kFalls = 84, kRuns = 6;
     const float s = (float)(ms % 3600000u) * 0.001f;
     const int tall = kSill - kWindowY;
+    // Milo is painted before it
+    const auto ends = [&](int x) { return x >= kMiloX && x < kMiloX + kMiloWide ? kMiloY - kWindowY : tall; };
     // it falls out of a cloud, which stays over the mast
     constexpr struct {
         uint8_t x, w, hangs;
@@ -107,14 +146,16 @@ void rain(Canvas& cv, float much, uint32_t ms) {
     for (int i = 0; i < nearest(much * (float)kMost); ++i) {
         const int x = (i * 37 + i * i * 5) % (kPanes - 1), y = (i * 47 + (int)(s * (float)(70 + i * 31 % 50))) % kFalls,
                   long_ = 4 + i % 3 + (int)(4.0f * much);
-        if (y >= tall || (x >= kPost && x < kPost + 3)) continue;
-        art(cv, kWindowX + x, kWindowY + y, kWindowX + x + 1, kWindowY + (y + long_ < tall ? y + long_ : tall),
+        const int end = ends(kWindowX + x);
+        if (y >= end || (x >= kPost && x < kPost + 3)) continue;
+        art(cv, kWindowX + x, kWindowY + y, kWindowX + x + 1, kWindowY + (y + long_ < end ? y + long_ : end),
             i % 3 ? kDrop : kSteel);
     }
     const int runs = (int)((much - 0.5f) * 14.0f);   // down the glass
     for (int i = 0; i < runs && i < kRuns; ++i) {
         const int x = kWindowX + (i * 23 + 7) % (kPanes - 3),
                   y = kWindowY + (i * 41 + (int)(s * (float)(9 + i % 5 * 3))) % (tall - 4);
+        if (y + 3 > kWindowY + ends(x)) continue;
         art(cv, x, y - 7 > kWindowY ? y - 7 : kWindowY, x + 1, y, kShade);
         art(cv, x, y, x + 1, y + 3, kSteel);
     }
@@ -154,7 +195,9 @@ void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, floa
         int g = 0;
         for (int i = 1; i < to.in; ++i)
             if (fabsf(mid[i] / (float)many[i] - (float)k) < fabsf(mid[g] / (float)many[g] - (float)k)) g = i;
-        const int h = (int)(group[g] / (float)many[g] * 4.999f);
+        const float hot = group[g] / (float)many[g] * 4.999f;
+        const int h =
+            !s.heat[k] && hot < 1.3f ? 0 : (int)hot;   // a dark one doesn't blink at a sound that only touches it
         now[k] = h < 0 ? 0 : h < kHeats ? h : kHeats - 1;
         s.in[k] = opened ? (float)in[k] : unit(s.in[k] + (in[k] ? dtMs : -dtMs) * (1.0f / kLiftMs));
     }
@@ -162,6 +205,7 @@ void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, floa
     light(now, opened);
     const uint8_t* const heat = s.heat;
 
+    darken(cv, s.wet);
     Glass glass[kValves];
     for (int k = 0; k < kValves; ++k) {
         const int up = nearest(12.0f * (1.0f - soft(s.in[k])));
@@ -187,7 +231,7 @@ void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, floa
                 art(cv, x + side, kTop - 6, x + side + 1, kTop - 4, kSteel);
         }
         if (s.in[k] <= 0.0f) continue;
-        valve(cv, g, in[k] ? heat[k] : 0);
+        valve(cv, g, in[k] ? heat[k] : 0, unit(2.5f * s.in[k]));
         if (g.foot == kTop) {   // its heater, whenever it is in its socket, and the embers over it
             const int thin = g.half < 6.0f ? 1 : 3, dark = heat[k] < 2,
                       high = nearest(s.ember * (0.70f * (float)(g.foot - g.y0) - 11.0f));
@@ -235,6 +279,11 @@ void wireless(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, floa
         art(cv, x, y, x + 1, y + 1, 0xfffbe0);
     }
     if (!cast) return;
+    bool voice = false;
+    for (int k = 0; k < kValves; ++k) voice |= now[k] > 1;
+    s.tail = opened ? (float)voice : unit(s.tail + (voice ? dtMs : -3.0f * dtMs) * (1.0f / kTailMs));
+    cv.figure(kTailX * kPx, kTailY * kPx, kTail.w, kTail.h, *cast, kTail.x + nearest(2.0f * s.tail) * kTailEach,
+              kTail.y, 0, 0);
     const int nods = moves.quick.ms < 170 ? 3 : 0, wrist = s.mouth > 0.5f ? 0 : s.mouth < -0.5f ? 2 : 1;
     cv.figure(kSitsX * kPx, kSitsY * kPx, kSits.w, kSits.h, *cast, kSits.x + (nods + wrist) * kEach, kSits.y, 0, 0);
 }

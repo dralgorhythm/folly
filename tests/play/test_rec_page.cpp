@@ -164,10 +164,25 @@ int main() {
     constexpr int kHeard = 3;
     p.ui->turn(0, -200);
     ok(!p.pj->hears && p.ui->recSettings().source == REC_LINE, "HEARS begins at LINE IN");
-    p.pj->sounds[0].engine = core::unit::Live;
+    p.ui->turn(1, -20), p.ui->turn(1, 4), p.ui->turn(4, 2);
+    ok(p.pj->lineGain == 4 && p.pj->lineSide == 2, "GAIN and INPUT are the song's");
+    p.ui->turn(1, -20), p.ui->turn(4, -2);
+    makeSound(p.pj->sounds[0], core::unit::Live, engines::paramsOf);
+    p.pj->sounds[0].mute = 0;
+    p.ui->turn(5, 20);
+    ok(p.ui->recSettings().monitor && !p.ui->recSettings().laneOpen, "MONITOR lets the input through");
+    p.tp->staysOpen = 1;   // (the audio says so: tests/audio/test_open_lane.cpp)
+    p.run(0.1);
+    p.ui->turn(5, 1);
+    ok(p.ui->recSettings().laneOpen && p.said() == "OPEN LANE PLAYS IT", "an open lane does it: " + p.said());
+    p.pj->sounds[0].mute = 1;
+    p.run(0.1);
+    ok(!p.ui->recSettings().laneOpen, "a muted one doesn't");
+    p.tp->staysOpen = 0;
+    p.ui->turn(5, -200);
     p.ui->turn(0, 1);
     ok(p.pj->hears == 2, "a lane that is LIVE is passed over: " + std::to_string(p.pj->hears));
-    p.pj->sounds[0].engine = before->sounds[0].engine;
+    p.pj->sounds[0] = before->sounds[0];
     p.ui->turn(0, 2);
     ok(p.pj->hears == kHeard + 1, "HEARS is lane 4: " + std::to_string(p.pj->hears));
     p.run(2.0);
