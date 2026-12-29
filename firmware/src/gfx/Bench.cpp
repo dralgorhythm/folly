@@ -9,6 +9,7 @@ namespace gfx {
 
 void Bench::hear(const audio::Strip* s) {
     nFresh_ = 0;
+    cancels_ = s && s->cancels();
     if (!s) return;
     end_ = s->end();
     const int all = s->marks();

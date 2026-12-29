@@ -44,6 +44,9 @@ class Strip {
     void stay(bool on) { stays_ = on; }
     // Main loop. On: the input hisses, so it comes in silent while it holds no sound
     void gate(bool on) { gated_ = on; }
+    // The line input's two sides are each other's opposite, so next to nothing of them is here. Hearing says it
+    void cancel(bool on) { cancels_ = on; }
+    bool cancels() const { return cancels_; }
     // Main loop, with the audio held. In bars: the whole bars up to the last one with sound in it, in one row. Else, or
     // when the last sound came after STOP: from 50 ms before it began until it died away. False: there is nothing.
     bool last(bool inBars, bool playing, Last& out) const;
@@ -98,7 +101,7 @@ class Strip {
     uint8_t number_ = 0;
     int nLines_ = 0, bar_ = 0, due_ = -1;
     bool playing_ = false, barLoud_ = false;
-    volatile bool heard_ = false, stays_ = false, gated_ = false;
+    volatile bool heard_ = false, stays_ = false, gated_ = false, cancels_ = false;
     // the last sound with a second of silence before it
     uint32_t soundFrom_ = 0, soundTo_ = 0, hush_ = 0;
     bool fromStop_ = false;

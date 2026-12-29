@@ -227,6 +227,40 @@ void sameHeight() {
     ok(same, "an echo is as high as its step:" + got);
 }
 
+// The same sound upside down on the other side leaves nothing of L+R, and the strip says so. Nothing else does.
+void sidesCancel() {
+    const auto told = [](float right, float hiss, float gain, audio::Hearing::Channel c = audio::Hearing::Both) {
+        static std::vector<int16_t> own(audio::Strip::kOwn);
+        audio::LineIn in;
+        audio::Hearing h;
+        h.init(own.data(), kRate);
+        in.want(audio::LineIn::Strip, true);
+        h.listen(audio::Hearing::Line, c);
+        for (int b = 0; b < kRate / kBlock; ++b) {
+            uint32_t rx[2 * kBlock];
+            for (int i = 0; i < kBlock; ++i) {
+                const float x = gain * white(0);
+                rx[2 * i] = (uint32_t)(int32_t)(x * 2147483000.0f);
+                rx[2 * i + 1] = (uint32_t)(int32_t)((x * right + hiss * white(0)) * 2147483000.0f);
+            }
+            in.block(rx, kBlock);
+            h.block(in, nullptr, kBlock, BarNow{}, 0);
+        }
+        const bool was = h.strip.cancels();
+        h.listen(audio::Hearing::Line, audio::Hearing::Left);
+        ok(!h.strip.cancels(), "another INPUT is another start");
+        return was;
+    };
+    ok(told(-1.0f, 0.0f, 1.0f), "a balanced cable cancels out");
+    ok(told(-0.95f, 0.001f, 0.1f), "a real one, quieter, too");
+    ok(!told(-1.0f, 0.0f, 1.0f, audio::Hearing::Left), "not with one side picked");
+    ok(!told(1.0f, 0.0f, 1.0f), "the same on both sides doesn't");
+    ok(!told(0.0f, 0.0f, 1.0f), "nor a guitar, on one side");
+    ok(!told(0.0f, 1.0f, 1.0f), "nor two sounds, a side each");
+    ok(!told(-0.7f, 0.0f, 1.0f), "nor a very wide one");
+    ok(!told(-1.0f, 0.0f, 0.003f), "nor the input's own noise");
+}
+
 void onAndOff() {
     Player p;
     p.knob(live::PLAYS) = live::ALWAYS;
@@ -253,6 +287,7 @@ int main() {
     whoseHits();
     howHigh();
     sameHeight();
+    sidesCancel();
     onAndOff();
     printf("hears: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
