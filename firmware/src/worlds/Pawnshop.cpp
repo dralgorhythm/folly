@@ -260,13 +260,13 @@ DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
 }
 DBOY_COLD const char* why(const uint8_t* knobs, uint8_t channel, uint8_t) {
     static constexpr const char* kShut[] = {nullptr, "EMPTY: SHELVES 2", "EMPTY: SHELVES 3"};
-    if (channel < kChannels && !stopAt(kBuys, knobs[kBuys])) return "NOTHING BOUGHT: BUYS 1";
+    if (channel < kChannels && !stopAt(kBuys, knobs[kBuys])) return "BUYS NOTHING NEW: BUYS 1";
     return channel < kRows && !room(stopAt(kShelves, knobs[kShelves]) + 1, channel) ? kShut[channel] : nullptr;
 }
 
 const WorldPreset kPreset[kPresets] = {
     {"Pocket money", {48, 72, 64, 78}},
-    {"Loan shark", {112, 120, 38, 121}},
+    {"Short notice", {112, 120, 38, 121}},
     {"Long lease", {80, 24, 90, 121}},
     {"Flat fee", {80, 8, 115, 64}},
 };

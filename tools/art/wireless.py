@@ -11,12 +11,13 @@ K0, K1, K2, K3, K4, W0, W1, W2, W3, W4, S0, S1, B0, B1, B2, GREEN = range(16)
 PAL = [0x0c0c1e, 0x16142e, 0x241a36, 0x3a2440, 0x5a3040, 0x1c1020, 0x3a1c28, 0x6c3430, 0xa45a3c, 0xe09858, 0x34344c, 0x8c90a8, 0x1c2850, 0x34406c, 0x5c4c78, 0x34506c]
 # the window; the set's sides; where the valves stand. Wireless.cpp has the same
 WIN, SET, TOP = (262, 32, 320, 112), (78, 246), 104
+POOL = 142, 86, 98, 54   # its middle and its half width and height
 ROOFS = [0, 0, 3, 3, 3, 9, 9, 9, 9, 5, 5, 12, 12, 12, 12, 4, 4, 4, 7, 7, 7, 7, 2, 2, 2, 2, 8, 8, 8, 3, 3, 3, 3, 10, 10, 10, 10, 6, 6, 6, 1, 1, 1, 8, 8, 8, 8, 3, 3, 3, 3, 5, 5, 5, 5, 2, 2, 2]
 def desk():
     p = Pic(PAL); p.a[:] = K1; xx, yy = p.xx, p.yy; r = p.rect; odd = (xx + yy) % 2 == 0
-    wall = (yy < 132) & (xx < 256)   # one pool of light that stays, in flat steps
-    for wide, c in ((1.25, K2), (1., K3)):
-        q = ((xx - 150) / (118 * wide)) ** 2 + ((yy - 86) / (54 * wide)) ** 2; p.m(wall & ((q <= 1) | (q <= 1.06) & odd), c)
+    wall = yy < 132   # one pool of light, in flat steps; Wireless.cpp puts it out with WET
+    for wide, c in ((1.16, K2), (1., K3)):
+        q = ((xx - POOL[0]) / (POOL[2] * wide)) ** 2 + ((yy - POOL[1]) / (POOL[3] * wide)) ** 2; p.m(wall & ((q <= 1) | (q <= 1.06) & odd), c)
     x0, y0, x1, y1 = WIN
     for y, c in ((y0, B0), (66, B1), (88, B2)): r(x0, y, x1, y1, c); p.m((yy == y - 1) & (xx >= x0) & (xx % 2 == 0) & (y > y0), c)
     for i, tall in enumerate(ROOFS): r(x0 + i, y1 - 10 - tall, x0 + i + 1, y1, K1)
@@ -33,8 +34,8 @@ def desk():
     r(258, 124, 270, 138, GREEN); r(258, 124, 260, 138, S1); r(257, 123, 271, 125, S1); r(270, 127, 273, 129, GREEN); r(272, 128, 274, 134, GREEN); r(270, 133, 273, 135, GREEN); r(255, 138, 274, 139, W0)
     p.m(((xx - 51) / 21.) ** 2 + ((yy - 148) / 3.4) ** 2 <= 1, W0); return p
 
-CAST = [0xff00ff, 0x2c1a31, 0x442639, 0x683c3c, 0x9c5f4c, 0xb86a3c, 0xeca340, 0xffd180, 0x8c2235, 0xc83c3c, 0xf88162, 0xeea785, 0x283153, 0x2c5f72, 0x449494, 0x94c9b2]
-people.RAMP.update(cap=(0x1c1828, 0x342c3c, 0x54485c, 0x8c7c90), muff=(0x4c1430, 0x8c2438, 0xc84040, 0xf88868))
+CAST = [0xff00ff, 0x2c1a31, 0x442639, 0x683c3c, 0x9c5f4c, 0xb86a3c, 0xeca340, 0xffd180, 0x3a3650, 0x6c7090, 0xb4bcd0, 0xeea785, 0x283153, 0x2c5f72, 0x449494, 0x94c9b2]
+people.RAMP.update(cap=(0x3a3650, 0x6c7090, 0xb4bcd0, 0xd8dce8), muff=(0x2c2840, 0x3a3650, 0x54587c, 0x8c94b0))
 def listener(nod, wrist):  # from behind, a hand on the knob, the other on the desk
     b = Body(); b.push(Rx(.12), (0, 10, 0)); b.add('mustard', [rod((0, 40, 0), (0, 16, 0), 9.5, 15), ball((0, 13, 0), 15.6, 8, 13)], 6)
     arm(b, (-10.5, 39, 0), (-9, 26 + wrist, 29), 16.8, 16.8, (-1, -.9, -.2), 'mustard', (5.6, 5.2, 4.8), hr=4.0, cuff=.72)
@@ -43,7 +44,7 @@ def listener(nod, wrist):  # from behind, a hand on the knob, the other on the d
     b.push(Ry(0) @ Rx(nod), (0, 47, 0)); h = 60
     b.add('skin', [ball((0, h, 1), 12.4, 12, 12), ball((0, h - 3, 13), 2.1, 1.8, 2.1)], 1)
     b.add('mop', [ball((0, h + 2.5, -1.8), 13.6, 12.6, 12.8), ball((-6.4, h - 4, -6), 7, 7.8, 7), ball((6.4, h - 4, -6), 7, 7.8, 7), ball((0, h - 7, -8), 6.8, 6.2, 5.2)] + path([(3, h + 11, 7, 4.4), (-3, h + 9.4, 10.6, 3)]), 3)
-    b.add('cap', path([(-14, h - 1, 1, 1.5), (-12.6, h + 9, 0, 1.5), (-7, h + 14.6, -1, 1.5), (0, h + 16.4, -1, 1.5), (7, h + 14.6, -1, 1.5), (12.6, h + 9, 0, 1.5), (14, h - 1, 1, 1.5)]), 1); b.add('muff', [ball((-14.4, h - 3, 1), 3.4, 5.6, 5.6), ball((14.4, h - 3, 1), 3.4, 5.6, 5.6)], 0)
+    b.add('cap', path([(-13.8, h, -2.4, 1.5), (-12.6, h + 9, -2, 1.5), (-7, h + 14.6, -1, 1.5), (0, h + 16.4, -1, 1.5), (7, h + 14.6, -1, 1.5), (12.6, h + 9, -2, 1.5), (13.8, h, -2.4, 1.5)]), 1); b.add('muff', [ball((s * 13.6, h - 2, -2.4), 3, 4.4, 4.4) for s in (-1, 1)], 0)
     return b
 def cast():
     s = Pic(CAST); s.a[:] = 0; to = people.own({c: i for i, c in enumerate(CAST) if i})

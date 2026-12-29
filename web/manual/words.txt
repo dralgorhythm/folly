@@ -771,7 +771,7 @@ Tombola: Beads in a hexagon. Gravity keeps turning, so they keep falling, and ea
 Traffic: Cars on a ring road. Each one that passes a flag is a hit. Add enough cars and it jams, which has a rhythm of its own.
 Owls: Takes turns with a lane. You play, then up to four owls answer, each its own way: backwards, at half speed, as you said it, or only the loud parts. Leave them room.
 Switchyard: A tram depot. Two bars of your own beat are split over the trams, one beat in each. When two trams swap doors, those two beats swap places. It has no hits of its own. The lanes you send there ride it, and the rest stay in time.
-Pawnshop: A shop window with three shelves. It buys hits from any lane and lends them back. Each comes back more often, bar after bar. When the time is up they all come at once, then a bar of silence, and it starts again. From a LIVE lane it buys the sounds, and playing pays some off.
+Pawnshop: A shop window with three shelves. It buys hits from any lane and gives them back with interest: each comes back more often, bar after bar. When the time is up they all come at once, the rest of that bar is silent, and it starts again. From a LIVE lane it buys the sounds, and playing pays some off.
 
 [Fireflies]
 RATE: How often they blink.
@@ -837,7 +837,7 @@ HOME: How often all go back to their own doors, and you hear the beat as you wro
 BUYS: How many hits a bar it takes, the loudest first.
 RATE: How fast the debt grows in a bar. More debt, more hits.
 TERM: How many bars until everything is called in at once.
-SHELVES: How many things are for sale: low notes at the bottom, high ones on top.
+SHELVES: How many things it has room for: low notes at the bottom, high ones on top.
 
 [DELAY]
 DIGITAL: Clean echoes.
