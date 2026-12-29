@@ -53,13 +53,15 @@ struct Rig {
         }
         float x[kBlock];
         int16_t in[kBlock];
-        for (int i = 0; i < kBlock; ++i) in[i] = voice(played++, level), x[i] = ((float)in[i] + (in[i] < 0 ? -0.25f : 0.25f)) / 32767.0f;
+        for (int i = 0; i < kBlock; ++i)
+            in[i] = voice(played++, level), x[i] = ((float)in[i] + (in[i] < 0 ? -0.25f : 0.25f)) / 32767.0f;
         const uint32_t from = strip.end();
         strip.block(x, kBlock, now, late);
         // a step back happens on the line, or after the block
         const uint32_t moved = from + kBlock - strip.end();
         const int line = now.playing && now.at >= 0 ? now.at + late : 0;
-        for (int i = 0; i < kBlock; ++i) was[playing && moved && i >= line ? from + (uint32_t)i - moved : from + (uint32_t)i] = in[i];
+        for (int i = 0; i < kBlock; ++i)
+            was[playing && moved && i >= line ? from + (uint32_t)i - moved : from + (uint32_t)i] = in[i];
     }
     void bars(double n, float level) {
         for (int b = (int)(n * kBar / kBlock); b > 0; --b) block(level);
@@ -114,12 +116,14 @@ void rests() {
     for (uint32_t at = last; at != end; ++at) phrase.push_back(r.sample(at));
     r.bars(40.5, 0.0f);
     bool same = true;
-    for (uint32_t i = 0; i < phrase.size(); ++i) same = same && r.strip.holds(last + i) && r.sample(last + i) == phrase[i];
+    for (uint32_t i = 0; i < phrase.size(); ++i)
+        same = same && r.strip.holds(last + i) && r.sample(last + i) == phrase[i];
     ok(same && r.honest(), "forty silent bars later the phrase is where it was, sample for sample");
     const int n = r.strip.lines();
     ok(r.strip.line(n - 1).bar == 46 && !r.strip.line(n - 1).loud, "its last line is the song's bar now");
     r.bars(1.5, 0.3f);
-    ok(r.strip.line(r.strip.lines() - 2).loud && r.strip.line(r.strip.lines() - 1).bar == 47, "and new bars go on from there");
+    ok(r.strip.line(r.strip.lines() - 2).loud && r.strip.line(r.strip.lines() - 1).bar == 47,
+       "and new bars go on from there");
 
     Rig hiss(9 * kBar + 77);
     hiss.bars(2, 0.003f);
@@ -181,7 +185,8 @@ void lending() {
     r.bars(3, 0.3f);
     r.strip.lend(nullptr, 0);
     r.was.clear();
-    ok(!r.strip.held() && !r.strip.lines() && r.strip.size() == audio::Strip::kOwn, "taken back, it is empty and has its own");
+    ok(!r.strip.held() && !r.strip.lines() && r.strip.size() == audio::Strip::kOwn,
+       "taken back, it is empty and has its own");
     r.bars(1.5, 0.3f);
     ok(r.honest() && r.strip.held() == audio::Strip::kOwn, "which goes on with the sound of now");
     r.strip.freeze(true);
@@ -193,7 +198,8 @@ void lending() {
     float bad[kBlock];
     for (float& v : bad) v = NAN;
     r.strip.block(bad, kBlock, BarNow{}, 0);
-    ok(r.strip.held() == kBlock && r.sample(r.strip.end() - 1) == 0, "lent again it hears again, and no sane number is silence");
+    ok(r.strip.held() == kBlock && r.sample(r.strip.end() - 1) == 0,
+       "lent again it hears again, and no sane number is silence");
 }
 }   // namespace
 
