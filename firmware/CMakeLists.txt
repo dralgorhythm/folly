@@ -198,8 +198,8 @@ set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -Os)
 list(FILTER _small INCLUDE REGEX "/(Bow|Drum|Instrument|Metal|Modal)\\.cpp")
 set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-functions --param=max-inline-insns-size=12)
 
-# The unpacking is 0.3 s of the start, in one loop: 0.4 KB for a third of its time.
-set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/Packed.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)
+# The unpacking is most of the start (memory/PackedForm.h): -O2, and none of the options that make the packed files small.
+set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/Packed.cpp PROPERTY COMPILE_OPTIONS -O2)
 
 # The board gets itself back from a stuck I2C bus (#74) or a stopped I2S transfer (#73) instead of staying frozen or silent until the next power-on
 # (board/Recovery.h; always built since #1956, on since K9). The drill causes those faults on a timer, in a session's drill run (board/Session.h LoadRecoveryDrill): test builds only.

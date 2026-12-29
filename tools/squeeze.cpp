@@ -26,7 +26,7 @@ constexpr uint32_t kAhead = 1024;   // bytes planned at once
 constexpr int kLooks = 20000;   // earlier places with the same three bytes that are tried
 
 Price kPrice[4097];
-Price priceOf(uint32_t of4096, int b) { return kPrice[b ? 4096 - of4096 : of4096]; }
+Price priceOf(uint32_t share, int b) { return kPrice[b ? 4096 - (share >> 20) : share >> 20]; }
 Price price(Chance p, int b) { return priceOf(share(p), b); }
 
 // The range coder's other end.
@@ -67,8 +67,8 @@ class Writer {
     }
 
    private:
-    void at(uint32_t of4096, int b) {
-        const uint32_t zero = (range_ >> 12) * of4096;
+    void at(uint32_t share, int b) {
+        const uint32_t zero = part(range_, share);
         if (b) low_ += zero, range_ -= zero;
         else range_ = zero;
         settle();
