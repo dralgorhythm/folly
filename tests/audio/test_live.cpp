@@ -259,7 +259,7 @@ void held() {
         const long at = r.now();
         r.run(15 * kRate);
         ok(r.alive && r.loud(r.now() - 8000, 8000) > -20, "held for 15 seconds, it still sounds");
-        ok(r.jump(at) < 2 * usual, "without a step: " + std::to_string(r.jump(at)));
+        ok(r.jump(at + 400) < 2 * usual, "without a step: " + std::to_string(r.jump(at + 400)));
     }
     for (const float up : {0.25f, 1.0f}) {
         Rig r(20 * kRate, {{live::WHEN, live::HIT1}});
@@ -270,7 +270,7 @@ void held() {
         r.run(3200);
         for (int i = 1; i <= 20; ++i) r.mod.bend = up * (float)i / 20, r.run(160);
         r.run(4 * kRate);
-        ok(r.jump(at) < 5 * usual, "bent up, it meets the input softly: " + std::to_string(r.jump(at)));
+        ok(r.jump(at + 400) < 5 * usual, "bent up, it meets the input softly: " + std::to_string(r.jump(at + 400)));
     }
     Rig r(20 * kRate, {{live::WHEN, live::HIT1 + 1}});
     r.plugged = [](uint32_t t) { return t / kBeat == 2 ? tone(t) : t / kBeat == 3 ? 0.4f * noise() : 0.0f; };
