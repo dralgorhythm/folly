@@ -82,7 +82,7 @@ body.tool #toast{background:var(--ink);color:var(--paper);border:0;border-radius
 }
 @media (max-width:350px){ body.site .menubar,.guide .menubar{font-size:calc(15px*var(--k,1));padding-right:16px} }
 
-/* the contents beside a long page (contents.js): a column where there is room, else a bar that opens the same list */
+/* the contents beside the manual (contents.js): a column where there is room, else a bar that opens the same list */
 #side{border:0;color:var(--ink);background:var(--tint);font:400 16px/1.3 var(--read);padding:14px 14px 24px 20px;overflow-y:auto;overscroll-behavior:contain}
 #side b{display:block;font:400 19px/1.2 var(--hand);color:var(--blue);margin:16px 0 4px}
 #side a{display:block;color:var(--ink);text-decoration:none;padding:5px 8px;border-left:3px solid #0000}
@@ -102,7 +102,6 @@ body.tool #toast{background:var(--ink);color:var(--paper);border:0;border-radius
   body.site.has-side{padding-left:236px}
 }
 @media (max-width:1179.9px){
-  #side:has(input):popover-open{height:min(78dvh,680px)}
-  #side:popover-open{position:fixed;inset:auto 0 0;width:100%;max-width:560px;height:fit-content;max-height:min(78dvh,680px);margin:0 auto;border-radius:18px 14px 0 0;font-size:18px;box-shadow:0 0 0 100vmax #1d2a3a80} #side a{padding:9px 8px} #side a.s{font-size:16.5px;padding:7px 8px}
+  #side:popover-open{position:fixed;inset:auto 0 0;width:100%;max-width:560px;height:min(78dvh,680px);margin:0 auto;border-radius:18px 14px 0 0;font-size:18px;box-shadow:0 0 0 100vmax #1d2a3a80} #side a{padding:9px 8px} #side a.s{font-size:16.5px;padding:7px 8px}
 }
 @media print{ #side,#sidebar-bar{display:none!important} body.site.has-side{padding:0} }
