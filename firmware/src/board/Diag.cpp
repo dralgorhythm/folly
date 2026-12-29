@@ -106,6 +106,15 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         n += snprintf(t + n, cap - n, " %s=%lu", gBoot.at[i].name, (unsigned long)gBoot.at[i].ms);
     if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "\r\n");
     if (n > 0 && n < (int)cap) n += knobReport(t + n, cap - n);
+    if (n > 0 && n < (int)cap) {
+        const uint16_t* const g = dac.lineRegs;
+        n += snprintf(
+            t + n, cap - n,
+            "line_in bits_late=%d,%d before=%08lx seen=%08lx,%08lx regs=%04x,%04x,%04x,%04x,%04x,%04x,%04x overruns_at_open=%lu spi3=%08lx,%08lx,%08lx\r\n",
+            lineIn.late(0), lineIn.late(1), (unsigned long)lineIn.history(), (unsigned long)lineIn.seen(0),
+            (unsigned long)lineIn.seen(1), g[0], g[1], g[2], g[3], g[4], g[5], g[6], (unsigned long)lineIn.overruns(),
+            (unsigned long)SPI3->I2SCFGR, (unsigned long)SPI3->CFG1, (unsigned long)SPI3->CFG2);
+    }
 #if DBOY_SDRAM_TEST
     if (n > 0 && n < (int)cap) n += board::sdramReport(t + n, cap - n);
 #endif
@@ -115,9 +124,9 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
 
 void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
 #if DBOY_SDRAM_TEST
-    constexpr size_t kExtra = 384 + 1024;   // sdramReport's and recoveryReport's
+    constexpr size_t kExtra = 224 + 384 + 1024;   // line_in, sdramReport's and recoveryReport's
 #else
-    constexpr size_t kExtra = 384;   // recoveryReport's
+    constexpr size_t kExtra = 224 + 384;   // line_in and recoveryReport's
 #endif
     static char t[1536 + kKnobText + kExtra];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);

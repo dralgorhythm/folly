@@ -56,6 +56,7 @@ first. Delete it and nothing is written.
 | `stack_at`, `stack_free_min` | where the stack is (0x2002... DTCM), and the fewest bytes ever free. 0: it reached its bottom |
 | `sdram_free_kb`, `late_allocs` | room left on the heap; memory taken after the start |
 | `codec_readback` | the codec registers that did not hold their value, a bit each (`codec/Dac.h`); 0 is good |
+| `line_in` | since the line input last opened: how many bits late each side's words come (`audio/LineIn.h`), the left's the eight times before that (a digit each, the last one lowest), every bit seen of each side, the codec's registers (`codec/Dac.h`, `lineRegs`), the I2S overruns by the time it opened, and the chip's I2SCFGR, CFG1 and CFG2 |
 | `boot_at` | when each step of the start-up was done, in ms since power-on. `sound`: the audio runs |
 | `card_check_ms`, `card_checked_at_ms` | the check of the whole card behind the start-up; 0: not done yet |
 | `keep_...`, `play_keep_...`, `song_pass_ms_max` | keeping the work and landing a song: the playbook's step 11 |
@@ -67,7 +68,7 @@ A session's `part` lines add `hold_us_max` and `hold_from` (the longest the main
 names it), and the longest pass of the main loop, which is how long a key can wait: `pass_ms_max`, `pass_in` (its longest piece; `hands` is what the
 part itself presses), `pass_page` (the pages it began and ended on) and `pass_after` (the last control: a number of `app::Key`, or 100 and the
 encoder). A pass of 30 ms or more has `pass_at` too: 8 to 15 places evenly over it, each the address the main loop was at and its caller's, for
-`addr2line -fC` on the ELF.
+`addr2line -fC` on the ELF. With MORPH's pedal down, `pedal_knobs` is how many knobs it still holds.
 
 **`CRASH.TXT`** (in `/MY FOLLY`). Read a line with the ELF of the image that ran. This names the function and the load, and `address` is what it read:
 

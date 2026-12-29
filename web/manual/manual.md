@@ -19,7 +19,7 @@ Folly builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis 
 
 {{install:PLEASE READ THIS FIRST}}
 
-! The first release: It has been tried on one device, so you may hit a bug that nobody has seen yet. Keep your backup.
+! One device so far: Folly has been tried on one Drumboy Pro, so you may hit a bug that nobody has seen yet. Keep your backup.
 
 ## install | Installing
 

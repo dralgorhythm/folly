@@ -188,7 +188,7 @@ async function startPage() {
   const ids = await ev(`[...document.querySelectorAll("[id]")].map((e) => e.id)`);
   ok(new Set(ids).size === ids.length, "start: no id is used twice");
   const body = await ev("document.body.innerText");
-  for (const w of ["ten lanes", "worlds", "starters", "stems", "manual", "first release", "no warranty", "firmware by Randomwaves and on Nemesis by Ulf Sandfrost", "open source"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
+  for (const w of ["ten lanes", "worlds", "starters", "stems", "manual", "tried on one device", "no warranty", "firmware by Randomwaves and on Nemesis by Ulf Sandfrost", "open source"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
   ok(!/(cannot|can't|never|won't) (be )?(corrupt|damage|lose)/i.test(body), "start: makes no promise about cards");
   const facts = JSON.parse(fs.readFileSync(path.join(root, "web/manual/facts.json"), "utf8"));
   ok(await count("#worlds .leaf:not(.open)") === facts.worlds.filter((w) => w.knobs.every(Boolean)).length, "start: every world has its page");
@@ -580,7 +580,7 @@ async function panelWiring() {
 async function installPage() {
   await goto("install.html");
   const t = await ev("document.body.innerText");
-  for (const w of ["first release", "no warranty", "Windows", "macOS", "backup", "Going back to the original firmware"]) ok(t.toLowerCase().includes(w.toLowerCase()), "install: mentions " + w);
+  for (const w of ["tried on one device", "no warranty", "Windows", "macOS", "backup", "Going back to the original firmware"]) ok(t.toLowerCase().includes(w.toLowerCase()), "install: mentions " + w);
   ok(t.indexOf("no warranty") < t.toLowerCase().indexOf("installing on windows"), "install: the disclaimer comes before the steps");
   const version = fs.readFileSync(path.join(root, "docs", "VERSION.txt"), "utf8").trim(), repo = "https://github.com/dralgorhythm/folly";
   ok(await ev(`document.querySelector("#download").href`) === `${repo}/releases/download/v${version}/folly-${version}-install.zip`, "install: the download is this version's release");
@@ -605,7 +605,7 @@ async function manualPage() {
   if (noDownloads) console.log("not checked: the manual's PDF (NEMESIS_NO_DOWNLOADS)");
   else ok(await ev(`fetch(document.querySelector("#pdf").href, { method: "HEAD" }).then((r) => r.status === 200)`), "manual: the PDF is there");
   const t = await ev("document.body.innerText");
-  for (const w of ["no warranty", "Windows", "macOS", "Bare Bones", "the first release"]) ok(t.toLowerCase().includes(w.toLowerCase()), "manual: mentions " + w);
+  for (const w of ["no warranty", "Windows", "macOS", "Bare Bones", "tried on one drumboy pro"]) ok(t.toLowerCase().includes(w.toLowerCase()), "manual: mentions " + w);
   ok(await ev(`(() => { const a = document.querySelector('#install a[href="install.html"]'); return !!a && a.offsetParent !== null && !!(document.querySelector("#disclaimer").compareDocumentPosition(a) & 4); })()`), "manual: the way to the install page, after the disclaimer");
   ok(await ev(`[...document.querySelectorAll(".only-paper")].every((e) => e.offsetParent === null)`), "manual: what is only in the PDF is not on the page");
   await wide("manual, wide");

@@ -4115,6 +4115,40 @@ static void testSampleFind() {
     ok(lib.find("Nope/x.wav") == -1, "what is not there is not found");
 }
 
+// The codec's words `late` bits late, as they came on a board
+static void testLineIn() {
+    const auto word = [](float x, int late) { return ((uint32_t)(int32_t)(x * 8388607.0f) << 8) >> late; };
+    uint32_t rx[64];
+    int wrong = 0, loud = 0;
+    for (int late = 0; late <= 8; ++late) {
+        audio::LineIn line;
+        line.want(audio::LineIn::Page, true);
+        for (uint32_t& w : rx) w = 0xA5A5A5A5u;   // before the codec has settled
+        line.block(rx, 32);
+        line.opened();
+        const auto sound = [](int t) { return t < 3000 ? 0.0004f * sinf(t * 0.9f) : 0.5f * sinf(t * 0.05f); };
+        for (int t = 0; t < 12000; t += 32) {
+            for (int i = 0; i < 32; ++i) rx[2 * i] = word(sound(t + i), late), rx[2 * i + 1] = word(-sound(t + i), 0);
+            line.block(rx, 32);
+            for (int i = 0; i < 32 && t >= 3000; ++i)   // the high-pass moves it by about 1 %
+                wrong += fabsf(line.left()[i] - sound(t + i)) > 0.02f || fabsf(line.right()[i] + sound(t + i)) > 0.02f;
+        }
+        wrong += line.late(0) != late || line.late(1) != 0;
+        line.want(audio::LineIn::Page, false);
+        line.want(audio::LineIn::Page, true);
+        wrong += line.late(0) != 0 || (int)(line.history() & 15) != late;
+    }
+    ok(!wrong, "words that come up to 8 bits late are put right, each side by itself: " + std::to_string(wrong));
+    audio::LineIn line;
+    line.want(audio::LineIn::Page, true);
+    for (int t = 0; t < 4410; t += 32) {   // a note of 40 Hz that begins above 0
+        for (int i = 0; i < 32; ++i) rx[2 * i] = rx[2 * i + 1] = word(0.1f * sinf((t + i) * 0.0057f), 0);
+        line.block(rx, 32);
+        for (int i = 0; i < 32; ++i) loud += fabsf(line.left()[i]) > 0.11f;
+    }
+    ok(!loud, "words in their place are never made louder: " + std::to_string(loud));
+}
+
 static void testRecorder() {
     const uint32_t rate = 44100;
     static std::vector<int16_t> mem(rate * 4);
@@ -5918,6 +5952,7 @@ int main() {
     testSevenParts(&lib);
     testSliceAudio(&lib);
     testSampleFind();
+    testLineIn();
     testRecorder();
     testLoopAudio(&lib);
     testMonoPhrase(&lib);

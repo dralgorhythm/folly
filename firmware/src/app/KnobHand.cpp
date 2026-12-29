@@ -26,7 +26,13 @@ KnobHand::What KnobHand::after() {
     const bool temp = temp_, rec = rec_;
     What w = Fine;
     uint8_t* p = reinterpret_cast<uint8_t*>(&pj_);
+    const auto byPedal = [&](size_t off) {
+        for (int i = 0; i < tp_.temp.n; ++i)
+            if (tp_.temp.e[i].off == off) return true;
+        return false;
+    };
     const auto one = [&](size_t off, int wide, int was) {
+        if (pedal_ && !byPedal(off)) return;   // the song's own write, in the middle
         if (w == NotKept) return;   // what follows from it, such as AUTO's CURVE, stays with it
         // a card came in the middle
         if (tp_.cards.moved != carded_ && tp_.cards.added(pj_, p + off)) return;
