@@ -18,6 +18,8 @@ Releases go by milestone, never by date. Each has a GitHub milestone with a goal
   cherry-pick the fixes, each merged to `main` first.
 - **Songs, kits and presets saved by any release from 1.0 on open in every later one** and play what they played (`docs/STORAGE.md`). The other way is not promised:
   the notes of each release say that a song saved in it may lose something in an older one.
+  The test `released` plays files that 1.0 itself saved. A release that stores something new adds a folder of its own, saved by its own build (`tests/app/test_released.cpp`), and
+  nobody writes a released folder again.
 - **The way out:** the checks below, an hour's run on the board, then the owner plays it and says go.
 
 ## Before
