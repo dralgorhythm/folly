@@ -84,7 +84,14 @@ static void scratchLent() {   // call before using it over many passes
     allPhrases();
 }
 
-static bool lineInOn = false;
+// The converter, as those who want the line input have it
+static void switchLineIn() {
+    static bool runs = false;
+    if (lineIn.on() == runs) return;
+    runs = !runs;
+    if (runs) dac.enableLineIn();
+    else dac.disableLineIn();
+}
 
 #if DBOY_BOARD_SESSION
 LongestHold longestHold;
@@ -131,15 +138,8 @@ class BoardServices : public app::Services {
     bool recAvailable() override { return true; }
     void recListen(const app::RecSettings& s, bool on) override {
         const bool line = on && s.source == 0;
-        // off when not in use: the ADC adds a little hiss
-        if (line && !lineInOn) {
-            dac.enableLineIn();
-            lineInOn = true;
-        }
-        if (!line && lineInOn) {
-            dac.disableLineIn();
-            lineInOn = false;
-        }
+        lineIn.want(audio::LineIn::Page, line);
+        switchLineIn();
         if (line) dac.setLineInGain(s.gain);
         recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);

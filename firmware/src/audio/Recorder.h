@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "audio/AudioRenderer.h"
+#include "audio/LineIn.h"
 
 // Takes sound into memory: the line input, or what the Drumboy plays. The audio interrupt calls block(); the main loop
 // does the rest. Only start() needs the audio held. A take in bars runs from bar line to bar line, then goes round with
@@ -42,11 +43,10 @@ class Recorder {
     void setListening(bool on) { listening_ = on; }
     void setSource(uint8_t s) { source_ = s; }   // for the meter while nothing is taken
 
-    // Audio interrupt, after the block is rendered. `rx`: the codec's words, left then right. `left`, `right`: the
-    // block going out.
-    void block(const uint32_t* rx, float* left, float* right, int frames, const BarNow& now = {});
+    // Audio interrupt, after the block is rendered. `left`, `right`: the block going out. A `line` that is off is
+    // silence.
+    void block(const LineIn& line, float* left, float* right, int frames, const BarNow& now = {});
 
-    bool hears() const { return source_ == Line && (listening_ || state_ != Idle); }
     bool inBars() const { return c_.bars && state_ != Idle; }
     int bars() const { return c_.bars; }   // of a Done take: 0 when it ended somewhere else
     // the frame of the take that sounds, or -1
@@ -79,7 +79,6 @@ class Recorder {
     volatile float monitor_ = 0.0f;
     volatile float peak_ = 0.0f;
     float env_ = 0.0f, decay_ = 0.999f;
-    float dcInL_ = 0.0f, dcOutL_ = 0.0f, dcInR_ = 0.0f, dcOutR_ = 0.0f;
     int above_ = 0;
     uint32_t quiet_ = 0, quietNeed_ = 0;
     int due_ = -1;   // samples until the take in bars begins or ends; -1: no line yet
