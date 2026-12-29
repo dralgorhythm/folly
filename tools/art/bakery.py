@@ -81,8 +81,9 @@ def baker(left, down, turn, shut, lean):  # wide at the foot, tied at the waist,
     b.push(Ry(turn) @ Rx(down), (0, 50, 1)); on = lambda x, y, z: (x, 62 + y, 4 + z)
     b.add('curl', [ball(on(*q[:3]), q[3]) for q in ((-10.4, -2, -4, 4.6), (10.4, -2, -4, 4.6), (0, -5, -9, 6.4), (-6, -6, -7, 5), (6, -6, -7, 5))], 1.2)
     b.add('bsk', [ball(on(0, 0, 0), 11.4, 11.4, 11), ball(on(0, -4.6, 2), 10, 7.4, 9)], 4); b.add('bsk', [ball(on(0, -2, 11.4), 2.4, 2.2, 2.2)], 0)
-    b.add('curl', [ball(on(0, 3.4, -.8), 12.3, 7.4, 12.2, Rx(-.2))], 0)
-    b.add('straw', [ball(on(0, 6.2, -2), 12.9, 8.4, 12.4, Rx(-.2)), ball(on(0, -2.6, -12.4), 3.4, 3.2, 3)] + path([on(1, -1, -14) + (2.6,), on(5, -6, -17) + (2.4,), on(7, -11, -17) + (1.2,)]), 1.6)
+    # a kerchief: over the brow and close to the head, tied behind, its two ends down the neck
+    b.add('apron', [ball(on(0, 3.6, -1.6), 12.4, 9.2, 12.2, Rx(-.28)), ball(on(3, -3.4, -12.6), 2.8, 2.6, 2.4)], 1.2)
+    b.add('apron', path([on(3, -4, -13) + (2.2,), on(6.5, -9, -15) + (2.4,), on(8, -15, -14) + (1.3,)]) + path([on(2, -4, -13) + (2.2,), on(-.5, -10, -15) + (2.3,), on(-1.5, -14, -14) + (1.2,)]), .8)
     b.add('brass', [ball(on(s * 11.2, -6.4, 1), 1.3) for s in (-1, 1)], 0)
     for x in (-4.8, 4.8): b.mark(on(x - .6, .8, 10.6), SHUT() if shut else EYE())
     b.mark(on(-.4, -6.8, 10.6), SMILE('ink')); return b
