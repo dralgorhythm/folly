@@ -66,6 +66,14 @@ SECTIONS
     . = ALIGN(4);
   } >FLASH
 
+  /* Before .packed, which claims the rest of these files */
+  .flashcode :
+  {
+    . = ALIGN(4);
+    INCLUDE flash_code.ld
+    . = ALIGN(4);
+  } >FLASH
+
   /* The functions that miss the I-cache most run from ITCM (zero wait states). The list is picked by
      tools/gen_itcm.py (itcm_functions.ld); it is packed in flash with .packed, unpacked to the start of PACKED and
      copied from there (memory/Packed.cpp), so nothing before memory::unpack() may call it. It comes BEFORE .text so these input
