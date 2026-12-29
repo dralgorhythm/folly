@@ -35,5 +35,6 @@ constexpr UnitId Pets = 75;   // a cast sheet, no picture (gfx/Pets.h)
 constexpr UnitId Cables = 76;   // gfx/pages/Cables.cpp
 constexpr UnitId EveningLake = 77;   // holds nothing yet (gfx/pages/EmptyPlace.cpp)
 constexpr UnitId Wireless = 83;   // SHORTWAVE (gfx/scenes/EffectScenes.h)
+constexpr UnitId HillTown = 88;   // VOICE TUNE
 }   // namespace unit
 }   // namespace core

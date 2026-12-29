@@ -118,7 +118,7 @@ class SlotPages final : public ModeController {
     UnitId picked_ = core::kNoUnit;   // what the visit put there last: something else is UNDO's
     int8_t dark_ = 0;   // its place on EFFECT; 0: none
     mutable Text on_;   // the lanes why() names: its message points here
-    uint32_t turnedAt_ = 0;
+    uint32_t turnedAt_ = 0, sungAt_ = 0;
     bool wait_ = false;
     uint8_t rested_ = 0;   // at the last tick, a bit a record
 };
