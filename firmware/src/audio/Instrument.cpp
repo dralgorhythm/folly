@@ -2111,6 +2111,14 @@ DBOY_COLD void Instrument::tapLane(int lane, int frames) {
     tapped_ = lane < kSounds && !playsStrip(type_[lane]);   // or it would go round
     if (!tapped_) return;
     for (int i = 0; i < frames; ++i) tap_[i] = 0.5f * (outL_[lane][i] + outR_[lane][i]);
+    const float to = goesOut_ ? 1.0f : 0.0f, by = (to - outShare_) / (float)frames;
+    if (by == 0.0f && goesOut_) return;
+    for (int i = 0; i < frames; ++i) {
+        const float g = outShare_ + by * (float)(i + 1);
+        outL_[lane][i] *= g;
+        outR_[lane][i] *= g;
+    }
+    outShare_ = to;
 }
 
 // While nobody feeds the strip its end stands, and the lanes that read it go on past it into silence.

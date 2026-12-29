@@ -43,6 +43,7 @@ file(GLOB HAL_SRCS CONFIGURE_DEPENDS ${HAL}/Src/*.c)
 # Template files shipped by ST that are not meant to be compiled.
 list(FILTER HAL_SRCS EXCLUDE REGEX "_template\\.c$")
 list(FILTER HAL_SRCS EXCLUDE REGEX "hal_dma\\.c$")   # (platform/Src/hal_dma_streams.c takes it in)
+list(FILTER HAL_SRCS EXCLUDE REGEX "hal_rcc(_ex)?\\.c$")   # (platform/Src/hal_rcc_clocks.c takes them in)
 file(GLOB PLAT_SRCS CONFIGURE_DEPENDS ${PLAT}/Src/*.c)
 # What is left of the CATHODE DSP fork (firmware/dsp/, see THIRD_PARTY_NOTICES): the AMP and REVERB effects' cores and what they use.
 set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
