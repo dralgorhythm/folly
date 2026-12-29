@@ -142,3 +142,11 @@ phaser.8 STAGES
 stutter.8 LUCK
 resonator.8 DETUNE
 ice.8 TONE
+shortwave.0 WET
+shortwave.1 MODEL
+shortwave.2 CHORD
+shortwave.3 VALVES
+shortwave.4 VOICE
+shortwave.5 STATIC
+shortwave.6 AFTERGLOW
+shortwave.model.0 SET
