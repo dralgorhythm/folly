@@ -427,12 +427,16 @@ class BoardServices : public app::Services {
         audioEngine.setRenderer(nullptr);
         HAL_Delay(2);
         showBusy(app::Toast::Loading);
-        int missing = board::card.ensureProjectSamples(*samples, *project);
         // The render reads nothing midway.
-        if (song == app::kRowSong)
-            missing += app::slotKitSamples(*project, &gKits, *samples, [&](int s) {
-                return board::card.ensureLoaded(*samples, s) == board::Card::Load::Ok;
-            });
+        const auto load = [&] {
+            const int missing = board::card.ensureProjectSamples(*samples, *project);
+            return song != app::kRowSong ? missing
+                                         : missing + app::slotKitSamples(*project, &gKits, *samples, [](int s) {
+                                               return board::card.ensureLoaded(*samples, s) == board::Card::Load::Ok;
+                                           });
+        };
+        int missing = load();
+        if (missing && stripBack()) missing = load();   // the strip had their room
         exporter->setMissing(missing);
         if (exporter->start(kind, song)) {
             rendering = true;
