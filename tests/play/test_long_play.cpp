@@ -175,13 +175,13 @@ struct PlayServices : HostServices {
     bool recAvailable() override { return true; }
     void recListen(const RecSettings& s, bool on) override {
         line.want(audio::LineIn::Page, on && s.source == 0);
-        recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
+        recorder.setSource(s.source);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
     }
     bool recStart(const RecSettings& s) override {
         audio::Recorder::Config c;
-        c.source = s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output;
+        c.source = s.source;
         c.channel = s.channel;
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
@@ -420,7 +420,7 @@ struct Player {
                     break;
                 }
             if (sv.line.on()) sv.line.block(rx, kBlock);
-            sv.recorder.block(sv.line, l, r, kBlock, inst->barNow(kBlock));
+            sv.recorder.block(sv.line, l, r, kBlock, inst->barNow(kBlock), inst->heardLane());
             // its room is taken before: nothing may take memory here
             if (heard && heard->size() < heard->capacity()) {
                 uint32_t h = heard->empty() ? 2166136261u : heard->back(), w = 0;

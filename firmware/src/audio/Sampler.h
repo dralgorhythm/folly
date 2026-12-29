@@ -93,6 +93,7 @@ class Sampler {
     void turnOld(float by);   // hits older than the last render, by this gain
     void stopReading(const int16_t* lo, const int16_t* hi);   // a fast fade on hits whose sample lies in [lo, hi)
     void cut(int cutLane);
+    void choke(int group);   // a hit in that group, on any lane, ends the ones that sound
     int active() const { return held_; }
     bool busy() const;   // also while the fade-out of a voice taken by another sampler plays
 

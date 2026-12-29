@@ -9,8 +9,9 @@ namespace app {
 struct SpreadRoom;
 
 // The REC screen's settings and the recording's state (audio/Recorder.h records).
+enum RecFrom : uint8_t { REC_LINE, REC_FOLLY, REC_LANE };   // audio::Recorder::Source, in its order
 struct RecSettings {
-    uint8_t source = 0;   // 0 the line input, 1 the instrument's own output
+    uint8_t source = REC_LINE;   // REC_FOLLY: all that Folly plays; REC_LANE: the one Project::hears names
     uint8_t channel = 0;
     uint8_t autoCapture = 1;   // 1: a take starts when the input passes the threshold
     uint8_t gain = 0;   // the line input's: 0..15, 1.5 dB each
@@ -47,8 +48,8 @@ class Recorder {
     virtual void recListen(const RecSettings& s, bool on) {}
     virtual bool recStart(const RecSettings& s) { return false; }   // false: no memory, or not enough for `need`
     virtual Toast recNoRoom() { return kNoToast; }   // why recStart was refused (none: NO ROOM FOR TAKES)
-    // What LINE IN played before the press, as a finished take: is there any; make it (false: no room for it); let
-    // these of its bars count
+    // What Folly heard (LINE IN, or the lane it listens to) before the press, as a finished take: is there any; make it
+    // (false: no room for it); let these of its bars count
     virtual bool recHasLast(const RecSettings& s) { return false; }
     virtual bool recLast(const RecSettings& s) { return false; }
     virtual void recWindow(int from, int bars) {}

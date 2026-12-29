@@ -9,13 +9,14 @@
 
 // Takes sound into memory: the line input, or what the Drumboy plays. The audio interrupt calls block(); the main loop
 // does the rest. Only start() needs the audio held. A take in bars runs from bar line to bar line, then goes round with
-// the song until kept or dropped: in place of what Folly plays when that is its source, else over it.
+// the song until kept or dropped: in place of what Folly plays when that is its source, in place of the lane when it is
+// of one (hosts: lanePlaysOn()), else over it.
 namespace audio {
 
 class Recorder {
    public:
     enum State : uint8_t { Idle, Armed, Capturing, Done };   // Armed: waiting for the threshold or the bar line
-    enum Source : uint8_t { Line, Output };
+    enum Source : uint8_t { Line, Output, Lane };   // Lane: AudioRenderer::heardLane()
     enum Channel : uint8_t { Both, Left, Right };
 
     static constexpr int kPreRoll = 2205;   // 50 ms, for the start of the sound
@@ -52,8 +53,11 @@ class Recorder {
     void setSource(uint8_t s) { source_ = s; }   // for the meter while nothing is taken
 
     // Audio interrupt, after the block is rendered. `left`, `right`: the block going out. A `line` that is off is
-    // silence.
-    void block(const LineIn& line, float* left, float* right, int frames, const BarNow& now = {});
+    // silence, and so is no `lane`.
+    void block(const LineIn& line, float* left, float* right, int frames, const BarNow& now = {},
+               const float* lane = nullptr);
+    // Audio interrupt, after block(): false while a take of the heard lane sounds in that lane's place
+    bool lanePlaysOn() const { return c_.source != Lane || state_ != Done || turning_ || playAt_ >= used_; }
 
     bool inBars() const { return c_.bars && state_ != Idle; }
     int bars() const { return c_.bars; }   // of a Done take: 0 when it ended somewhere else

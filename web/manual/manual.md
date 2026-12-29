@@ -351,6 +351,13 @@ To make a phrase of your own, open {{key:STEPS}} on a lane that plays steps, hol
 - {{knob:STEPS/RATE}} plays your steps, or the phrase, at another speed while everything else goes on: `HALF` for a half-time kick and snare, `DOUBLE` for hats. {{key:HOME}} marks the lane `/2` or `x2`. The Starter FLASH FLOOD does both, after its first Ground.
 - {{knob:STEPS/LILT}} lifts some hits over others. To the right it is every third step, so the stress wanders and comes round every three bars. To the left it is the beats.
 
+### Play a tune in two voices
+A second lane can play the same tune a third or a fifth higher, always in the scale.
+
+1. On another synth lane, set {{knob:STEPS/PATTERN}} to `FOLLOW LANE` and {{knob:STEPS FOLLOW LANE/LANE}} to the tune's lane.
+2. On {{key:NOTES}}, turn {{knob:NOTES/PITCH}} to `IN KEY`. If it says `SCALE OFF`, choose a scale first: {{key:HARMONY}}, {{key:KNOBS}}, {{knob:HARMONY GROUND/SCALE}}.
+3. Turn {{knob:NOTES/ROOT}} until both lanes play the same note. Then turn it up 4 semitones for a third, or 7 for a fifth.
+
 ## worlds | The worlds
 
 A world is a neighbour with one habit: one blinks, one weaves, one rings bells. Send a lane to a world and the world plays it. The lane's own rhythm waits underneath.
