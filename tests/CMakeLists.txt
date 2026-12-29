@@ -783,7 +783,7 @@ target_compile_options(marks_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME marks COMMAND marks_test)
 
 # The engine that plays it (engines/Live.h), driven alone: registered or not
-add_executable(live_test engines/test_live.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ${_engine_srcs})
+add_executable(live_test audio/test_live.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/audio/Marks.cpp ../firmware/src/audio/Strip.cpp ${_engine_srcs})
 target_include_directories(live_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engines ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(live_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(live_test PRIVATE fw_dsp)
