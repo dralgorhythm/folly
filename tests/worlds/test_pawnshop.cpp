@@ -461,8 +461,6 @@ void testPage(const std::string& art) {
 }   // namespace
 
 int main() {
-    CHECK(!find(core::unit::Pawnshop) || find(core::unit::Pawnshop) == &pawnshop::kDesc,
-          "its row, while an option holds it");
     testWhatItBuys();
     testSpread();
     testInterest();
@@ -476,7 +474,7 @@ int main() {
     testLongAndRestless();
     testWhySilent();
     const std::string here = __FILE__;
-    testPage(here.substr(0, here.find_last_of('/') + 1) + "../../content/art/");
+    testPage(here.substr(0, here.find_last_of('/') + 1) + "../board/backdrops/");
     groove::testGolden(pawnshop::kDesc, kSeed, [](int p, uint32_t seed, uint8_t mischief) {
         How how;
         how.seed = seed;

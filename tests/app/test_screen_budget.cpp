@@ -519,6 +519,7 @@ const std::vector<View>& budgetViews() {
         {"WORLD traffic", [](Rig& r) { r.starter("S08", 1, 0); }, nullptr},
         {"WORLD owls", [](Rig& r) { r.starter("S28", 6, 0); }, nullptr},
         {"WORLD switchyard", [](Rig& r) { r.starter("S33", 0, 0); }, nullptr},
+        {"WORLD pawnshop", [](Rig& r) { pawnshopAt(r); }, [](Rig& r, int) { shopHears(r, *r.sv.seq, 4); }},
         {"WORLD owls wait", [](Rig& r) { r.starter("S28", 6, 0); },
          [](Rig& r, int f) {
              if (f % 15 == 0) r.ui->turn(1, f / 15 % 6 < 3 ? 1 : -1);
