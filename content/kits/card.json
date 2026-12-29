@@ -587,7 +587,7 @@
        {"role": "pad", "preset": 159, "voices": 3, "colour": {"DUCK": 250, "REVERB": 260, "DRIFT": 300, "LOUD": 1}, "level": -403},
        {"role": "lead", "sample": "PORCH LEAD/Zither.wav", "voices": 3, "colour": {"REVERB": 120, "DRIFT": 200, "LOUD": 15}, "level": -88},
        {"role": "lead", "preset": 221, "voices": 2, "colour": {"REVERB": 200, "DELAY": 160, "LOUD": 13}, "level": -157},
-       {"role": "lead", "preset": 32037, "voices": 1, "colour": {"REVERB": 260, "DELAY": 120, "LOUD": 19}, "level": -77, "slots": [{"fx": "SHORTWAVE", "preset": "ON THE AIR"}]},
+       {"role": "lead", "sound": "LIVE/CHOPPED", "voices": 1, "colour": {"REVERB": 260, "DELAY": 120, "LOUD": 18}, "level": -135, "slots": [{"fx": "SHORTWAVE", "preset": "ON THE AIR"}]},
        {"role": "perc", "preset": 32087, "voices": 2, "colour": {"REVERB": 140, "LOUD": 15}, "level": -145},
        {"role": "perc", "sample": "SHED FOLEY/Clock Movement.wav", "colour": {"REVERB": 100, "DRIFT": 300, "LOUD": 19}, "level": -66}]}
   ]
