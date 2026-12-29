@@ -462,6 +462,8 @@ On a synth lane you can also look by ear: {{knob:SOUNDS/BRIGHT}} goes to the nex
 
 The big one is the sound you hear. An amber ring means it is only on trial.
 
+**Nearly right?** Hold {{key:KNOBS}} and turn {{knob:SOUNDS KNOBS/VARY}}: the sound you hear drifts from home, still in tune. Back to 0 and up again goes another way. {{key:OK}} keeps it.
+
 {{knobs:SOUNDS}}
 
 ### Kits and alternates
@@ -570,7 +572,7 @@ On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}
 
 1. Plug something into LINE IN, pick a lane, and press {{key:SHIFT}} + {{key:REC}}.
 2. While the song plays, press {{key:REC}}. The take starts on the bar line and ends by itself, as long as {{knob:REC/BARS}} says. Then it loops with the song so you can hear it before you decide.
-3. {{key:OK}} keeps it, {{key:CLEAR}} drops it.
+3. {{key:OK}} keeps it. {{key:CLEAR}}, pressed twice, drops it.
 
 {{screen:REC|Recording}}
 

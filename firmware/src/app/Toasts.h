@@ -278,6 +278,8 @@
     X(SongHasKit, "STOP TO CHANGE SOUNDS") \
     X(ToLane, "@ > LANE #") \
     X(NameNotKept, "@ NOT KEPT") \
+    X(VaryNotKept, "VARY NOT KEPT") \
+    X(VaryKept, "VARY > LANE #") \
     X(NameFound, "@ FOUND") \
     X(VoicesCut, "VOICES CUT TO #") \
     X(LaneNow, "LANE # NOW @") \
@@ -298,8 +300,6 @@
     X(TakeNotKept, "TAKE NOT KEPT") \
     X(TakeKept, "@ KEPT IN REC") \
     X(RecDisarmed, "REC DISARMED") \
-    X(RecAgainDrops, GLYPH_REC " AGAIN DROPS TAKE") \
-    X(DotAgainDrops, GLYPH_KEEP " AGAIN DROPS TAKE") \
     X(NothingHeardYet, "NOTHING TO KEEP YET") \
     X(NoRoomForTakes, "NO ROOM FOR TAKES") \
     X(SampleListFull, "SAMPLE LIST FULL") \
@@ -396,6 +396,10 @@
 // may name the key that gets past it as printed on it (app/KeyMap.h kCaps). Only for what stays true until the player
 // does something.
 #define FOLLY_ERRORS(X) \
+    X(StopShutsLive, GLYPH_STOP " AGAIN SHUTS LIVE") \
+    X(RecAgainDrops, GLYPH_REC " AGAIN DROPS TAKE") \
+    X(DotAgainDrops, GLYPH_KEEP " AGAIN DROPS TAKE") \
+    X(ClearAgainDrops, GLYPH_RING " AGAIN DROPS TAKE") \
     X(SamplesIgnored, "SAMPLES ON THE CARD LEFT OUT: #") \
     X(FoldersIgnored, "SAMPLE FOLDERS NOT READ: #") \
     X(FoldersInMore, "SAMPLE FOLDERS SHARING MORE: #") \

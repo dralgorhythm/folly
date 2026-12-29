@@ -279,6 +279,7 @@
   "PROJECTS EXPORT": ["", "", "", "", "ROW", "EXPORTS", "EXPORT", ""],
   "HARMONY GROUND": ["KEY", "STACK", "RATE", "ADVANCE", "SCALE", "WANDER", "SPREAD", "TURNAROUND"],
   "HAND KNOBS": ["SWING", "ALL RESO", "ALL PUMP", "WIDTH", "CARD 1", "SWING", "TEMP RELEASE", "LANDS"],
+  "SOUNDS KNOBS": ["ENGINE", "ROLE", "LANE", "TYPE", "SCROLL", "SCROLL x3", "BRIGHT", "VARY"],
   "SONG CHANGES": ["MOVE", "TIMES", "LOOP", "NEXT PART", "KIT", "CHANGE", "WHEN", "ROUND"],
   "MIX CHORUS": ["RATE", "DEPTH", "DELAY", "FEEDBACK", "WIDTH", "TONE", "LOW CUT", "CHORUS 1"],
   "SLICE EDIT": ["SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"],
@@ -385,6 +386,10 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Market Day", "line": "Everybody came, and nobody brought a watch.", "plain": "Fireflies, Sandpile, Tombola and Aftershock at once. 104 BPM."}
 ],
 "errors": {
+  "StopShutsLive": "■ AGAIN SHUTS LIVE",
+  "RecAgainDrops": " AGAIN DROPS TAKE",
+  "DotAgainDrops": "● AGAIN DROPS TAKE",
+  "ClearAgainDrops": "○ AGAIN DROPS TAKE",
   "SamplesIgnored": "SAMPLES ON THE CARD LEFT OUT: #",
   "FoldersIgnored": "SAMPLE FOLDERS NOT READ: #",
   "FoldersInMore": "SAMPLE FOLDERS SHARING MORE: #",

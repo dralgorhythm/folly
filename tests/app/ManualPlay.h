@@ -2485,6 +2485,28 @@ void readSounds() {
     r.press("HOME");
     r.wait(50);
     r.is(r.ui->trying() < 0, "gone home");
+    r.at("**Nearly right?**");
+    {
+        const Sound was = r.snd();
+        r.press("SOUNDS");
+        const auto vary = [&](int by) {
+            r.hold("KNOBS");
+            r.turn("VARY", by);
+            r.letGo("KNOBS");
+            r.wait(400);
+        };
+        vary(5);
+        r.is(r.ui->browse().varied() == 5 && !memcmp(&was, &r.snd(), sizeof was), "heard, not kept");
+        r.press("OK");
+        const Sound first = r.snd();
+        r.is(memcmp(first.params, was.params, sizeof was.params) != 0, "OK keeps it");
+        r.is(!r.ui->browse().varied(), "and VARY is home");
+        r.press("UNDO");
+        vary(5);
+        r.press("OK");
+        r.is(memcmp(first.params, r.snd().params, sizeof was.params) != 0, "another direction");
+        r.press("UNDO");
+    }
     r.at("goes to the kits");
     r.press("HOME");
     r.with("SHIFT", "SOUNDS");
@@ -2682,7 +2704,12 @@ void readEngines() {
     r.press("EXCITE");
     r.hold("KNOBS");
     r.is(r.knob("TYPE"), "on EXCITE too");
+    r.turnTo("TYPE", "LIVE");
+    r.wait(400);
+    r.is(r.snd().engine == core::unit::Live, "to the last engine there");
     r.letGo("KNOBS");
+    r.press("UNDO");
+    r.is(!memcmp(r.pj, &locked, sizeof locked), "one UNDO, the whole turn");
     r.press("SOUNDS");
     r.wait(1000);
     r.hold("KNOBS");
@@ -2831,8 +2858,9 @@ void readRecording() {
     r.press("REC");
     r.is(r.sv.recNow.state == REC_ARMED && r.sv.recNow.bars == 2 && r.sv.recAsked.need > 0,
          "it waits for the bar line, two bars of it");
-    r.at("keeps it, {{key:CLEAR}} drops it");
+    r.at("keeps it. {{key:CLEAR}}, pressed twice, drops it");
     r.sv.recNow.state = REC_DONE;
+    r.press("CLEAR");
     r.press("CLEAR");
     r.is(r.sv.recDrops == 1, "dropped");
     r.press("REC");
@@ -2866,6 +2894,7 @@ void readRecording() {
     r.is(r.sv.recNow.from == 1, "earlier");
     r.press("FACE ON");
     r.is(r.sv.recNow.from == 2, "and later");
+    r.press("CLEAR");
     r.press("CLEAR");
     r.is(r.sv.recNow.state == REC_IDLE, "dropped like any take");
     r.at("**Three lanes from one take**");

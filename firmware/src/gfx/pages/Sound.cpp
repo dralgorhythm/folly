@@ -109,6 +109,7 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
 
 static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     if (!f.tp.playing || f.sounding) return;
+    if (f.heard.bench && !f.heard.bench->heard()) return;   // a LIVE lane says that first, in the same place
     if (!ui.laneHeard(ui.part())) note(cv, "MUTED");
     else if (!lanePlaysOn(ui.project(), ui.pattern(), ui.part())) note(cv, "NO NOTES");
 }
@@ -198,7 +199,11 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
                 inRange(so.engine, v, nd);
                 for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);
                 scene(cv, in, kPartHex[ui.part()]);
-                if (f.heard.bench && !f.heard.bench->heard()) note(cv, "NOTHING COMES IN YET");
+                if (f.heard.bench && !f.heard.bench->heard()) {
+                    Text t;
+                    nothingFrom(t, ui.project());
+                    note(cv, t.add(": " GLYPH_SHIFT " + " GLYPH_REC " PICKS WHAT LIVE HEARS").c_str());
+                }
                 drawNeeds(cv, waits, kPartHex[ui.part()]);
                 return;
             }
