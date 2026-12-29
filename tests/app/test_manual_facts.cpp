@@ -179,6 +179,7 @@ std::string facts() {
             {"HARMONY GROUND", "harmony_upper"},
             {"HAND KNOBS", "hand_knobs"},
             {"SOUNDS KNOBS", "browse-vary"},
+            {"MIX KNOBS", "mix_choke"},
             {"SONG CHANGES", "deck-changes-empty"},
             {"MIX CHORUS", "mix_chorus"},
             {"SLICE EDIT", "slice_edit"},

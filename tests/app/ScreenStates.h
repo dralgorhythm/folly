@@ -779,6 +779,7 @@ inline const ScreenStateList& screenStates() {
         {"home_rings_muted", [](Rig& r) { homeRings(r, 1000, true); }},
         {"movers_behind", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Amp); r.ui->keyDown(Key::Spare); r.rests(); }},
         {"prism_behind", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 600}}); r.ui->keyDown(Key::Spare); r.rests(); }},
+        {"mix_choke", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.ui->keyDown(Key::Spare); for (int l : {2, 3}) r.ui->layerDown(l); r.ui->turn(5, 1); for (int l : {2, 3}) r.ui->layerUp(l); r.rests(); }},
         {"mix_eq_behind", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->keyDown(Key::Spare); r.ui->turn(0, 5); r.rests(); }},
         {"mix_eq_lane", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
         // a lane's TILT, LOW CUT and WIDTH

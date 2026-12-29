@@ -216,6 +216,7 @@
     X(NoLaneSends, "NO LANE SENDS HERE") \
     X(TurnFirst, "TURN @ FIRST") \
     X(LaneIsPump, "LANE # PUMPS OTHERS") \
+    X(ChokeAlone, "ALONE IN ITS GROUP") \
     X(PumpDepthOff, "PUMP'S PAGE: DEPTH 0") \
     X(IntoNeedsBoth, "NEEDS DELAY AND REVERB") \
     X(LockStep, "LOCK STEP #") \
