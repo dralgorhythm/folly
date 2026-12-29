@@ -34,6 +34,7 @@ constexpr uint8_t kQuiet = 255;
 constexpr int kPolite = 2;   // steps it leaves you
 constexpr uint16_t kOne = 256;
 constexpr int kBuysFor = 4;   // of a term, the part in which it buys hits: 1 / this
+constexpr int kLearns = 16;   // bars, where no term ends
 constexpr uint8_t kPercent[] = {0, 15, 20, 26, 33, 41, 60, 100};   // 26 doubles a debt in three bars, 41 in two
 constexpr uint8_t kTerms[] = {2, 4, 8, 16, 0};
 constexpr uint8_t kShare[kRows] = {115, 192, 255};   // of RATE, in 256ths
@@ -99,7 +100,8 @@ void forget(State& s, uint8_t oldest) {
 void buy(State& s, int most, bool all) {
     for (; most > 0; --most) {
         int best = -1, had = 0;
-        for (int r = 0; r < kRows; ++r) {
+        for (int k = 0; k < kRows; ++k) {
+            const int r = s.named ? k : (k + s.turn) % kRows;   // of equals, another shelf's each bar
             const int want = s.eye[r].vel + (!s.named && empty(s, r) ? 128 : 0);
             if (s.eye[r].name && want > had && (all || want > 127)) best = r, had = want;
         }
@@ -137,6 +139,8 @@ void newBar(State& s, const WorldIn& in) {
         s.age = (uint8_t)(in.tick / kTicksPerBar % (Tick)term);
         s.called = s.age == term - 1 && anything(s);
     }
+    // HEARS may have turned: low and high are learnt again
+    if (s.called || (!term && in.tick / kTicksPerBar % kLearns == 0)) s.low = kQuiet, s.high = 0;
     for (int r = 0; r < kRows; ++r)
         for (uint16_t& d : s.owes[r]) {
             uint32_t n = fresh ? kOne : s.played ? d / 2 : d + (d * (uint32_t)(rate * kShare[r]) + 12800) / 25600;
@@ -144,7 +148,6 @@ void newBar(State& s, const WorldIn& in) {
             d = (uint16_t)(n < kOne ? kOne : n > top ? top : n);
         }
     s.played = 0;
-    s.turn = 0;
     s.fresh = 0;
     for (int r = 0; r < kRows; ++r) {
         s.yours[r] = 0;

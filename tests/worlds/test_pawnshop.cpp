@@ -317,6 +317,30 @@ void testAnyLane() {
     }
 }
 
+// HEARS turned from a melody to a kick: within two terms the kick is on every shelf that has room
+void testAnotherLane() {
+    for (int p = 0; p < kPresets; ++p) {
+        const int term = termBars(stopAt(kTerm, kPreset[p].knobs[kTerm])), turns = term ? 2 * term : 16;
+        Slot s;
+        start(s, &pawnshop::kDesc, 1, kPreset[p].knobs);
+        TimedHit h[64];
+        for (Tick t = 0; t < (Tick)(turns + 32) * kBar; ++t) {
+            const int bar = (int)(t / kTicksPerBar), step = (int)(t % kTicksPerBar) / kStep;
+            const bool on = !(t % kStep) && !(step % 4);
+            const WorldHit hit{0, 100, bar < turns ? heightOf(step / 2 - 2) : heightOf(0), 0};
+            worlds::tick(s, t, h, 64, on ? &hit : nullptr, on);
+        }
+        const State& now = *reinterpret_cast<const State*>(s.state);
+        CHECK(now.low == now.high, "%s: it still counts from %d to %d", kPreset[p].name, now.low, now.high);
+        for (int r = 0; r < kRows; ++r) {
+            bool kick = false;
+            for (const Thing& x : now.on[r]) kick |= x.name == heightOf(0);
+            CHECK(kick || !room(stopAt(kShelves, kPreset[p].knobs[kShelves]) + 1, r), "%s: no kick on shelf %d",
+                  kPreset[p].name, r);
+        }
+    }
+}
+
 // The strip keeps the last few sounds only: what is gone is never played
 void testNamesEnd() {
     for (int kept : {3, 8, 20}) {
@@ -549,6 +573,7 @@ int main() {
     testInterest();
     testYouPay();
     testAnyLane();
+    testAnotherLane();
     testNamesEnd();
     testEveryStopIsHeard();
     testMischief();
