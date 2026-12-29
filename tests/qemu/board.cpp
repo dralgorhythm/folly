@@ -5,8 +5,8 @@
 // "control <the mean rung, in tenths> <the deepest> <the cost of the lanes' own effects that ran, in thousandths of a
 // voice, the mean of a block>" and "lane <each lane's part cycles, the mean of a block>". LANES lanes hold the three
 // effects (core/Id.h; 0: none). LOAD: the load control is 0 off, 1 fed as main.cpp feeds it, 2 as with
-// DBOY_AUDIO_AHEAD. KNOBS 1: allKnobs(). FILL: the block in which the FILL key goes down, for 13 s, as in a card's
-// SONGS part (board/SessionParts.cpp, fillHalf); 0: never.
+// DBOY_AUDIO_AHEAD. KNOBS 1: allKnobs(), 2: liveLanes(), 3: both. FILL: the block in which the FILL key goes down, for
+// 13 s, as in a card's SONGS part (board/SessionParts.cpp, fillHalf); 0: never.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,7 +25,10 @@
 #include "app/Slicer.h"
 #include "app/Spelling.h"
 #include "app/Starters.h"
+#include "audio/Hearing.h"
 #include "audio/Instrument.h"
+#include "board/LoadScenes.h"
+#include "worlds/Registry.h"
 #include "BoardClock.h"
 
 namespace {
@@ -43,6 +46,10 @@ uint32_t laneLines[cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))]
 int withSlots;   // lanes that hold `put`, over their own effects
 core::UnitId put[cap::kLaneFx];
 int control, knobs, fill;
+audio::LineIn lineIn;
+audio::Hearing hearing;
+int16_t stripOwn[audio::Strip::kOwn] IN_SDRAM, stripRoom[20 * 44100] IN_SDRAM;
+uint32_t lineWords[8][2 * kBlock];
 float load01;   // of the block before
 audio::AheadLoad aheadLoad;
 app::Transport tp;
@@ -62,11 +69,7 @@ const char* load(int row) {
     }
     app::makeStressProject(pj);
     if (row == STRESS) return "STRESS";
-    pj.fx.comp[0] = 1;
-    pj.fx.slots[0] = app::SLOT_CHORUS;
-    for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 40);
-    pj.fx.amp[0][0] = 2;   // CRUNCH
-    pj.fx.amp[0][1] = 50;
+    board::fullMixFx(pj);
     return "FULL MIX";
 }
 
@@ -93,6 +96,22 @@ void allKnobs() {
             app::Mover{(uint8_t)(app::MSRC_WAVE + i), kTo[i], 0, 0, 500, (int16_t)(-70 - 30 * i), 0, 0, 0};
 }
 
+void liveLanes() {
+    if (!board::makeLiveLanes(pj)) {
+        printf("no LIVE in this build: -DDBOY_LIVE=ON\n");
+        exit(1);
+    }
+    // what comes in: a burst of noise four times a second (hear())
+    uint32_t r = 1;
+    for (auto& block : lineWords)
+        for (uint32_t& w : block) w = (uint32_t)((int32_t)(r = r * 1664525u + 1013904223u) >> 2);
+}
+void hear(const audio::Instrument& in, int b) {   // as AudioEngine::renderBlock
+    static uint32_t silence[2 * kBlock];
+    lineIn.block(b % 344 < 90 ? lineWords[b % 8] : silence, kBlock);
+    hearing.block(lineIn, nullptr, kBlock, in.barNow(kBlock), 120);
+}
+
 void holdFill(bool down) {   // as Ui does with the key
     tp.fill = down;
     app::postLanding(
@@ -111,10 +130,19 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
             s.rec[i].v[fx::lane::WET] = 500;
         }
     }
-    if (knobs) allKnobs();
+    if (knobs & 1) allKnobs();
+    const bool live = knobs & 2;
+    if (live) liveLanes();
     auto* in = new (room) audio::Instrument;
     in->setLaneLines(laneLines, cap::kLaneFxRunning);
     in->init(44100.0, pj, tp, lib);
+    if (live) {
+        hearing.init(stripOwn, 44100);
+        hearing.strip.lend(stripRoom, sizeof stripRoom / sizeof stripRoom[0]);
+        lineIn.want(audio::LineIn::Strip, true);
+        hearing.listen(audio::Hearing::Line, audio::Hearing::Both);
+        in->setStrip(&hearing.strip, 120);
+    }
     in->setAutoDegrade(control);
     in->setLoadSource([] { return load01; });
     aheadLoad = {};
@@ -145,6 +173,7 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
         const uint32_t from = boardClock();
         in->beginBlock();   // the interrupt's as well
         in->render(outL, outR, kBlock);
+        if (live) hear(*in, b);
         const uint32_t cycles = boardClock() - from;
         boardRest();
         behind = (behind > budget ? behind - budget : 0) + cycles;

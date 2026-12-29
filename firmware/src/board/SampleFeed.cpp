@@ -85,11 +85,12 @@ bool stripBack() {
 // The strip has the samples' room that no lane needs, a second after the last sample came. Once there is sound on it,
 // it keeps what it has.
 void stripRoom(uint32_t now) {
+    if (rendering) return;   // Folly hears nothing then, but keeps what it heard
     if (!hearing.on()) {
         stripBack();
         return;
     }
-    if (recording() || rendering || waiting || board::card.reading() || now - board::card.movedAt() < 1000) return;
+    if (recording() || waiting || board::card.reading() || now - board::card.movedAt() < 1000) return;
     if (board::card.top() && !hearing.strip.blank()) return;
     const uint32_t rate = (uint32_t)AUDIO_SAMPLE_RATE,
                    bar = rate * 240u /

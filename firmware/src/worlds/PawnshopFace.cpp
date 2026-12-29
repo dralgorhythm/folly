@@ -6,6 +6,7 @@
 #include "gfx/Canvas.h"
 #include "gfx/Cast.h"
 #include "gfx/Pets.h"
+#include "worlds/Mine.h"
 #include "worlds/Pawnshop.h"
 
 namespace worlds {
@@ -133,6 +134,9 @@ void shutter(gfx::Canvas& c, int down) {   // art pixels. Its slats stay where t
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const State& s = *static_cast<const State*>(in.st);
+    for (int r = 0; r < kRows; ++r)
+        if (in.channel == r || in.channel == kAll)   // the shelf the lane hears
+            block(c, kLeft + 2, kShelf[r] + 1, kRight - kLeft - 4, 2, mineIn(in));
     if (!in.cast) return;
     const int now = (int)(in.now % (Tick)kBar), step = now / kStep, rest = in.plays ? 0 : in.rest;
     const int shelves = stopAt(kShelves, in.knobs[kShelves]) + 1, buys = stopAt(kBuys, in.knobs[kBuys]),

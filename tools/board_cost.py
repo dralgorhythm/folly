@@ -11,6 +11,8 @@
     ... --control --ahead  spending the block made ahead (DBOY_AUDIO_AHEAD), as the firmware does
     ... --slots 4 --control --ahead --knobs    also LOW CUT, TILT and WIDTH up on ten lanes, DIFFUSION, LOOP IN and four
                            Movers on the mix
+    ... --live             the last two lanes play the line input (LIVE), with SHORTWAVE and PAWNSHOP where the build has
+                           them: configure one with -DDBOY_LIVE=ON -DDBOY_SHORTWAVE=ON -DDBOY_PAWNSHOP=ON
     ... --as-card          as a card's SONGS part plays them, 30 s each, FILL held from the middle on. Only this
                            compares with a card's log, and only with DBOY_BOARD_SESSION and DBOY_SEQ_CYCLES on in the
                            build. With --why, a block of that table
@@ -504,6 +506,7 @@ def main():
     ap.add_argument("--control", action="store_true")
     ap.add_argument("--ahead", action="store_true")
     ap.add_argument("--knobs", action="store_true")
+    ap.add_argument("--live", action="store_true")
     ap.add_argument("--as-card", action="store_true")
     ap.add_argument("--cold", action="store_true")
     ap.add_argument("--bare", action="store_true")
@@ -518,6 +521,7 @@ def main():
     if a.self_test:
         return self_test()
     slots, control = (a.slots, *lane_effects(a.fx)), a.control * (1 + a.ahead)
+    knobs = a.knobs + 2 * a.live
     with tempfile.TemporaryDirectory() as tmp:
         if a.itcm:
             return itcm(os.path.abspath(a.build), tmp)
@@ -533,7 +537,7 @@ def main():
             return watch(board, tmp, os.path.abspath(a.watch))
         cards = {} if a.bare else on_card(board, tmp)
         blocks, held = (CARD_BLOCKS, CARD_FILL) if a.as_card else (a.blocks, 0)
-        why(board, tmp, int(a.why[0]), a.why[1], blocks, slots, control, cards, int(a.knobs), held) if a.why else table(board, blocks, a.rows, slots, control, cards, int(a.knobs), held)
+        why(board, tmp, int(a.why[0]), a.why[1], blocks, slots, control, cards, knobs, held) if a.why else table(board, blocks, a.rows, slots, control, cards, knobs, held)
 
 
 if __name__ == "__main__":

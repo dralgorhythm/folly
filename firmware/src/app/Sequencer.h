@@ -114,7 +114,8 @@ class Sequencer {
         worlds_.names(lanes, (uint8_t)oldest);
     }
     // One of them, once it is told low (0), middle or high from the others: it began at `sample` of sampleClock().
-    void found(double sample, int vel, int number, int channel);
+    // `source`: the lane it was heard on, -1 for the line input.
+    void found(double sample, int vel, int number, int channel, int source = -1);
     // REC is on. `pitch`: a note, or a sampler's semitones; kLiveBase: the lane's own sound
     void midiKeyDown(int li, int vel, int pitch);
     static constexpr int kHeldSteps = 16 * cap::kMaxSteps;

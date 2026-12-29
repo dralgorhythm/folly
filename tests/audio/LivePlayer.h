@@ -15,8 +15,7 @@
 #include "app/Spelling.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
-#include "audio/Marks.h"
-#include "audio/Strip.h"
+#include "audio/Hearing.h"
 #include "engines/Live.h"
 #undef DBOY_LIVE
 #define DBOY_LIVE 1
@@ -48,8 +47,11 @@ struct Player {
     std::unique_ptr<SampleLib> lib{new SampleLib};
     std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames), ring = std::vector<int16_t>(8 * 4 * kBeat),
                          own = std::vector<int16_t>(audio::Strip::kOwn);
-    audio::Strip strip;
-    audio::Marks marks;
+    audio::Hearing hearing;
+    audio::Strip& strip = hearing.strip;
+    audio::Marks& marks = hearing.marks;
+    audio::LineIn line;   // unused: the input goes on the strip as it is
+    bool byLane = false;   // the strip has the lane Instrument::hearLane says
     std::unique_ptr<audio::Instrument> inst{new audio::Instrument};
     std::vector<float> in, out;
     BarNow now{};
@@ -80,7 +82,8 @@ struct Player {
     void block() {
         float x[kBlock], l[kBlock], r[kBlock];
         for (float& v : x) v = plugged((uint32_t)in.size()), in.push_back(v);
-        if (fed) {
+        if (byLane) hearing.block(line, inst->heardLane(), kBlock, now, 0);
+        else if (fed) {
             strip.block(x, kBlock, now, 0);
             marks.block(strip, x, kBlock);
         }

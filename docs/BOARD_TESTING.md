@@ -111,7 +111,7 @@ A card's build has `-DDBOY_BOARD_SESSION=ON -DDBOY_SEQ_CYCLES=ON`; a normal buil
 say. The build plays that table of `board/Session.cpp` by itself: for each run it builds the scene, plays it and appends a block to `NEMDIAG.TXT`.
 `board/SessionParts.h` plays songs, chords and moves (a `part` line each), `board/SessionViews.h` the pages, still and with a knob turning (a `view`
 line each). While a run plays, the file names the next one, so after a hang a power cycle logs it and moves on; only a run by hand comes back. The
-runs that save songs play in `_HANDS`, so the player's songs stay as they are.
+runs that save songs play in `_HANDS`, and all of K25 in `_LIVE`, so the player's songs stay as they are.
 
 **To compare builds,** put up to six of one commit on a card: the first in the root, the others in `_next/` as `Drumboy_Pro_Fw_K21B.bin` (built with
 `-DDBOY_CARD_BUILD=B`, to E). Each installs the next at its end; if the screen asks for a power cycle there, the bootloader did not see the file. A
@@ -146,6 +146,13 @@ there is no second build.
 `projects first` (a clean start), `live pages` (SCOPE under a full song; LIVE FX, EMPTY draws the evening lake, as the empty WORLD page does),
 `songs` and `worlds`, all from K23 and none by hand: held against K23's own lines. A Starter whose notes changed since can't be compared;
 KITE SEASON, the dearest, is the one to read.
+
+### K25: live input's load, by itself
+
+A build with `-DDBOY_LIVE=ON -DDBOY_SHORTWAVE=ON -DDBOY_PAWNSHOP=ON` beside the card's own options. `live gov`: KITE SEASON, LEMON SODA, RUSH HOUR and the
+full mix with two LIVE lanes, a hit on top of each, SHORTWAVE on one and PAWNSHOP hearing it. No cable: in a card's build LIVE hears the song's first
+lane, with the line input's converter on. `songs` and `live pages` are K23's, for `docs/board_checks/picture-list-in-sdram.md` and to hold `live gov`
+against. Pass: nothing late in any part. Note `load_max` and `degrade` beside `tools/board_cost.py --live --control --ahead`.
 
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
 line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two; `pass_at` (from K23) says where a pass of

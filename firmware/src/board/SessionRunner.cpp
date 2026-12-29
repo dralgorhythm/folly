@@ -13,6 +13,7 @@
 #include "board/Device.h"
 #include "board/Diag.h"
 #include "board/Input.h"
+#include "board/LoadScenes.h"
 #include "board/PassLog.h"
 #include "board/SampleFeed.h"
 #include "board/Recovery.h"
@@ -70,16 +71,6 @@ static SessionState* gS = nullptr;
 
 static uint32_t projectCrc(const app::Project& pj, uint32_t* bytes = nullptr) {
     return board::card.songCrc(pj, *samples, bytes);
-}
-static void sessionFx(app::Project& pj, uint8_t fx) {
-    if (fx != board::FxFull) return;
-    pj.fx.comp[0] = 1;
-    // The costlier pair, chorus + reverb, stays.
-    pj.fx.slots[0] = app::SLOT_CHORUS;
-    for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 40);
-    constexpr int kCrunch = 2, kDrivePct = 50;   // FxParams.cpp kAmpModel, DRIVE
-    pj.fx.amp[0][0] = kCrunch;
-    pj.fx.amp[0][1] = kDrivePct;
 }
 static const char* sceneName(board::SessionScene s) {   // the names must stay: board logs are compared by them
     static const char* const kNames[] = {"stress", "demoset", "demofull", "kept", "views", "engines", "atonce", "song"};
@@ -487,7 +478,7 @@ bool sessionScene() {
     switch (gRun->scene) {
         case SessionScene::Stress:
             app::makeStressProject(*project);
-            sessionFx(*project, gRun->fx);
+            if (gRun->fx == board::FxFull) fullMixFx(*project);
             break;
         case SessionScene::Demo: app::makeDemo(*project); break;
         case SessionScene::DemoFull:
