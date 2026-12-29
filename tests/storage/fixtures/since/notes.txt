@@ -1,6 +1,0 @@
-# Songs saved by the builds since 113d3e47 (the four from 64b9fda98 on that were here, opened and saved there): the song, how many notes it plays there
-# from PLAY (24 bars of its row), and their hash.
-113d3e47-1 611 84b3fc8f
-113d3e47-2 227 591aa5e7
-113d3e47-3 375 9b43246f
-113d3e47-4 365 caf458be

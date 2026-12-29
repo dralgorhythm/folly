@@ -33,6 +33,7 @@ constexpr int kBlock = 32, kRate = 44100;
 constexpr int kLane = 9;
 
 struct Services : HostServices {
+    audio::LineIn line;
     audio::Recorder recorder;
     SampleLib* lib = nullptr;
     std::vector<int16_t> room = std::vector<int16_t>(20 * kRate), kept;
@@ -46,6 +47,7 @@ struct Services : HostServices {
     void recListen(const RecSettings& s, bool on) override {
         recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
         recorder.setListening(on);
+        line.want(audio::LineIn::Page, on && s.source == 0);
     }
     bool recStart(const RecSettings& s) override {
         if (s.need > room.size()) return false;
@@ -132,7 +134,8 @@ struct Player {
                 (uint32_t)(int32_t)(0.25f * sinf((float)(samples + (uint32_t)i) * 0.05f) * 2147483000.0f);
         inst->beginBlock();
         inst->render(l, r, kBlock);
-        sv.recorder.block(rx, l, r, kBlock, inst->barNow(kBlock));
+        if (sv.line.on()) sv.line.block(rx, kBlock);
+        sv.recorder.block(sv.line, l, r, kBlock, inst->barNow(kBlock));
         out.insert(out.end(), l, l + kBlock);
         samples += kBlock;
     }
@@ -340,7 +343,8 @@ void lineIn() {
 
 // Kept between its end and the line where it begins again: the recorder alone
 void turnedAtItsEnd() {
-    static audio::Recorder r;
+    static audio::LineIn line;
+    audio::Recorder r;
     constexpr int kBars = 4 * kBlock;   // four blocks
     static int16_t room[3 * kBars];
     audio::Recorder::Config c;
@@ -353,7 +357,7 @@ void turnedAtItsEnd() {
         now.playing = true;
         if (b % 4 == 0) now.at = 0, now.bar = b / 4;
         for (int i = 0; i < kBlock; ++i) l[i] = rr[i] = b / 4 % 2 ? 0.25f : 0.5f;   // the two bars differ
-        r.block(nullptr, l, rr, kBlock, now);
+        r.block(line, l, rr, kBlock, now);
     };
     int b = 4;
     while (r.state() != audio::Recorder::Done) block(b++);
