@@ -100,6 +100,7 @@ class Canvas {
     // in it. Equal signatures mean equal pixels (up to a collision). A command's footprint here must never be smaller
     // than what raster() draws. `ink`, when given: each tile's ink box (tile-local). Between two frames with the same
     // base() a tile can differ only inside the union of its two boxes.
+    // Also notes which rows each part of the list reaches, so that raster() after it reads less.
     void signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY, uint32_t* ink = nullptr) const;
     uint32_t base() const;
     // columns [x0, x1) and rows [y0, y1) of a tile, a byte each; 0: empty
@@ -118,6 +119,7 @@ class Canvas {
     void keepUnder() { under_ = fills_ = len_; }
     void backToUnder() {
         if (under_ < len_) len_ = fills_ = under_;
+        marked_ = 0;
     }
     bool overflowed() const { return overflow_; }
     // texts cut with an ellipsis since begin()
@@ -197,6 +199,19 @@ class Canvas {
     }
     bool join(const Fill& f);
     size_t fills_ = 0;
+    // Which bands of kBand rows each part of the list draws in, and its first command (in 8 bytes): signatures() notes
+    // it, so that raster() reads only the parts that reach its rows. Good while the list is marked_ long.
+    static constexpr int kPart = 256, kBand = 20;
+    struct Part {
+        uint32_t bands;
+        uint16_t first;
+    };
+    static_assert(kHeight <= 32 * kBand);
+    static uint32_t bandsOf(int y0, int y1) {   // rows [y0, y1), of which some are on the screen
+        return ~0u >> (31 - (y1 - 1) / kBand) & ~0u << y0 / kBand;
+    }
+    mutable Part parts_[kFrameArenaBytes / kPart];
+    mutable size_t marked_ = 0;
 };
 
 }   // namespace gfx
