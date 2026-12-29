@@ -72,6 +72,7 @@ class Undo {
             {&pj_, sizeof(Project)}, {&tp_.cards, sizeof(CardTable)}, {&beside, sizeof(Beside)}};
         j_.init(parts, 3, shadow_, ring_, sizeof(ring_));
         j_.cells(parts::kGroundsAt, sizeof(Ground), kGrounds);
+        j_.watch(kCards, kBeside);
         seen();
         seenKit_ = tp_.songKit.moved;
         landsBare_ = onKit_ = kitIn_ = false;
@@ -307,7 +308,35 @@ class Undo {
     int late() const { return late_; }
 
    private:
-    using Journal = UndoJournal<Tag, cap::kUndoGestures>;
+    // Not a kit's: what it leaves with the lane (LaneWired), [kMute, kAfter) and from kOut on.
+    static constexpr size_t kMute = offsetof(Sound, mute), kAfter = offsetof(Sound, midiNote) + sizeof(Sound::midiNote),
+                            kOut = offsetof(Sound, out);
+    struct InKit {   // where a kit's bytes of the project are in a Kit
+        static size_t at(size_t at, size_t& end) {
+            static_assert(offsetof(Kit, mixMovers) - offsetof(Kit, fx) == parts::kMixMovers - parts::kFx,
+                          "one piece in both");
+            constexpr size_t kKit = offsetof(Project, kit);
+            if (at >= parts::kFxTo && end <= kKit) return kNotLent;   // most runs, and the audio waits
+            const auto cut = [&](size_t to) { end = end < to ? end : to; };
+            if (at - parts::kSounds < sizeof(Project::sounds)) {
+                const size_t sound = parts::soundAt((int)parts::laneOf(at)), in = at - sound;
+                cut(sound + (in < kMute ? kMute : in < kAfter ? kAfter : in < kOut ? kOut : sizeof(Sound)));
+                if (in >= kOut || (in >= kMute && in < kAfter)) return kNotLent;
+                return offsetof(Kit, sounds) + (at - parts::kSounds);
+            }
+            if (at - parts::kFx < parts::kFxTo - parts::kFx) {
+                cut(parts::kFxTo);
+                return offsetof(Kit, fx) + (at - parts::kFx);
+            }
+            if (at == kKit) {
+                cut(kKit + 1);
+                return offsetof(Kit, kit);
+            }
+            cut(at < parts::kSounds ? parts::kSounds : at < parts::kFx ? parts::kFx : at < kKit ? kKit : end);
+            return kNotLent;
+        }
+    };
+    using Journal = UndoJournal<Tag, cap::kUndoGestures, InKit>;
     static_assert(std::is_trivially_copyable<Project>::value && std::is_trivially_copyable<CardTable>::value &&
                       std::is_trivially_copyable<Beside>::value,
                   "an undo is a byte copy");
@@ -378,11 +407,9 @@ class Undo {
     }
     static bool ofKit(size_t from, size_t to) { return parts::ofKit(from, to); }
     void absorbKit(bool home = false);
+    bool cardsInKit() const;
     template <class Fn>
     static void kitBytes(Fn&& absorbs) {
-        // Left out: what a kit leaves with the lane (LaneWired).
-        constexpr size_t kMute = offsetof(Sound, mute), kAfter = offsetof(Sound, midiNote) + sizeof(Sound::midiNote),
-                         kOut = offsetof(Sound, out);
         static_assert(kMute < offsetof(Sound, midiCh) && offsetof(Sound, midiCh) < kAfter && kAfter - kMute == 3,
                       "the lane's own three, side by side");
         static_assert(kOut + sizeof(LaneOut) == sizeof(Sound), "and what it sends, last");
@@ -442,6 +469,7 @@ class Undo {
     size_t at_ = kDone;
     const std::unique_ptr<Project> gone_;   // taken at start-up, before the heap is sealed
     const std::unique_ptr<Kit> aside_;   // what sounds, while a gesture made on other sounds is undone
+    uint32_t asideOf_ = 0;   // the epoch at which *aside_ is *songKit.home; 0: it is not
     alignas(8) uint8_t shadow_[kAllBytes];
     uint8_t ring_[cap::kUndoRing];
 };

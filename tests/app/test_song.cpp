@@ -1102,6 +1102,77 @@ static void testSongKit() {
         r.stop();
         ok(same(*r.pj, *was), "and the player's sounds have nothing of it");
     }
+    // Edits of all kinds on the player's own sounds, then UNDO and REDO at random with the song's kit on: the kit is
+    // never touched, and the song is each time what it was after that many edits. With a card on the table too.
+    int turned = 0;
+    for (uint32_t seed = 1; seed <= 24; ++seed) {
+        uint32_t x = seed * 2654435761u;
+        const auto rnd = [&](int n) {
+            x = x * 1664525u + 1013904223u;
+            return (int)((x >> 8) % (uint32_t)n);
+        };
+        const std::string who = "seed " + std::to_string(seed);
+        KitRig r;
+        const auto clean = [&](std::vector<Project>& to) {
+            copyClean(*r.pj, r.tp, r.sv, *copy);
+            to.resize((size_t)r.ui->undoing().undos());   // an edit that changes nothing is no gesture
+            to.push_back(*copy);
+        };
+        std::vector<Project> after;
+        clean(after);
+        for (int e = 0; e < 6; ++e) {
+            r.sv.now += 5000;
+            r.ui->undoing().begin(r.sv.now);
+            r.ui->undoing().wide();
+            for (int k = 0, n = 1 + rnd(5); k < n; ++k) {
+                Sound& so = r.pj->sounds[rnd(cap::kLanes)];
+                const int v = 1 + e * 5 + k;
+                switch (rnd(7)) {
+                    case 0: so.colour[col::LEVEL] = (int16_t)-v; break;
+                    case 1: so.params[rnd(cap::kSoundParams)] = (int16_t)v; break;
+                    case 2: so.mute = !so.mute; break;
+                    case 3: so.movers[rnd(cap::kMovers)].rate = (int16_t)v; break;
+                    case 4: r.pj->fx.comp[0] = (int16_t)v; break;
+                    case 5: r.pj->mixMovers[rnd(cap::kMovers)].rate = (int16_t)v; break;
+                    default: {
+                        Kit other;
+                        if (factoryKitInto(rnd(kFactoryKitCount), other)) applyKit(*r.pj, other);
+                    }
+                }
+                r.pj->grounds[rnd(4)].bpm = (uint16_t)(90 + v);
+            }
+            r.go(200);
+            clean(after);
+        }
+        r.play(1);
+        r.to(2);
+        if (seed % 3 == 0) {
+            r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});
+            r.to(6);
+            r.go(200);
+        }
+        const int edits = (int)after.size() - 1;
+        for (int k = 0; k < 16; ++k) {
+            r.sv.now += 5000;
+            const int at = r.ui->undoing().undos();
+            const bool again = r.ui->undoing().redos() && (!at || rnd(2));
+            if (!again && !at) continue;
+            if (again) r.ui->keyDown(Key::Shift);
+            r.key(Key::SongK);
+            r.ui->keyUp(Key::Shift);
+            r.go(20);
+            const int now = r.ui->undoing().undos();
+            turned += now == at + (again ? 1 : -1);   // not all: an older one asks first
+            ok(r.tp.songKit.on == 2, who + ": the song's kit stays on");
+            if (r.tp.cards.any() || now > edits) continue;
+            copyClean(*r.pj, r.tp, r.sv, *copy);
+            ok(same(*copy, after[(size_t)now]), who + ": as after " + std::to_string(now) + " edits");
+            ok(r.plays(2), who + ": the kit is untouched");
+        }
+        const int now = r.ui->undoing().undos();
+        r.stop();
+        if (now <= edits && !r.tp.cards.any()) ok(same(*r.pj, after[(size_t)now]), who + ": and so it is after STOP");
+    }
     // A card that moves COLOUR lifts by itself while the song's kit is on, after a gesture on the player's own sounds.
     int lives = 0;
     for (const CardDef& d : kDeck) {
