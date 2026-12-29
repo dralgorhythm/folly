@@ -21,6 +21,7 @@ class Hearing {
     // Main loop. The host wants LineIn for as long as the source is Line (LineIn::Strip)
     void listen(Source s, Channel c) {
         strip.gate(s == Line);
+        strip.cancel(false);
         channel_ = c, source_ = s;
     }
     bool on() const { return source_ != Nothing; }
@@ -34,6 +35,10 @@ class Hearing {
     Marks marks;
 
    private:
+    static constexpr uint32_t kLong = 16384;   // samples: 0.37 s
+    void compare(float sum, float apart, int frames);
+    float sum_ = 0.0f, apart_ = 0.0f;   // the energy of both sides together, and of what they differ by
+    uint32_t seen_ = 0;
     volatile uint8_t source_ = Nothing, channel_ = Both;
 };
 

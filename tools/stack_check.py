@@ -53,6 +53,7 @@ CALLS = [  # (who calls through a pointer, whom it can reach): demangled names, 
     (r"^app::Sequencer::", r"^audio::Instrument::(noteOn|noteOff|reserveAhead|releaseAhead|fx\w+|sliceCut|keepSounding)\("),
     (r"^app::WorldSlots::", r"^app::Sequencer::worldTap\("),   # its Tap
     (r"^worlds::(start|tick)\(", r"^worlds::.*::(start|tick)\("),
+    (r"^app::CardTable::", r"^app::(TempOverlay|Performers)::(add|home|swapWorlds)\("),   # app/Cards.h Overlay
     (r"^audio::(EngineLanes|Instrument)::", ENGINE + r"(compile|start|render|release|level|shed|tail|init)\("),
 ]
 

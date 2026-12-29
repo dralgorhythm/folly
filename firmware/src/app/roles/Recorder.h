@@ -35,6 +35,7 @@ struct RecStatus {
     const int16_t* data = nullptr;
     uint8_t bars = 0;   // from a line to a line; 0: not in bars
     uint8_t took = 0, from = 0;   // a take of recLast in bars: how many it has, and the first of the `bars` that count
+    int8_t lane = -1;   // the one the take is of; -1: LINE IN or FOLLY
     int playing = -1;   // the frame of a finished take that sounds now; -1 none
 };
 
