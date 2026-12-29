@@ -16,7 +16,7 @@ namespace {
 // One body for both entry points. A world that hears nothing takes the four-argument call: on the M7 a fifth and sixth
 // argument go on the stack, about 6 instructions a tick.
 __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard,
-                                              uint8_t nHeard) {
+                                              uint8_t nHeard, const uint8_t* ago) {
     if (!s.desc) return 0;
     const uint32_t bytes = s.desc->stateBytes;
     if (s.cycleBars && t % kTicksPerBar == 0) {
@@ -30,7 +30,7 @@ __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, in
     }
     WorldHit hits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
     WorldOut o{hits, (uint8_t)(cap::kWorldChannels * cap::kHitsPerChannelPerStep), 0, 0, {}};
-    const WorldIn in{t, s.knobs, s.mischief, s.seed, heard, nHeard, s.held(), s.pressed};
+    const WorldIn in{t, s.knobs, s.mischief, s.seed, heard, nHeard, s.held(), s.pressed, s.oldest, ago};
     if (s.pressed) {
         s.pressed = 0;
         s.armed = false;
@@ -67,9 +67,9 @@ uint16_t ride(const Slot& s, Tick t) {
     const WorldIn in{t, s.knobs, s.mischief, s.seed, nullptr, 0, s.held()};
     return s.desc->ride(s.state, in);
 }
-int tick(Slot& s, Tick t, TimedHit* out, int cap) { return run(s, t, out, cap, nullptr, 0); }
-int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard) {
-    return run(s, t, out, cap, heard, heard ? nHeard : (uint8_t)0);
+int tick(Slot& s, Tick t, TimedHit* out, int cap) { return run(s, t, out, cap, nullptr, 0, nullptr); }
+int tick(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard, const uint8_t* ago) {
+    return run(s, t, out, cap, heard, heard ? nHeard : (uint8_t)0, ago);
 }
 
 void view(const Slot& s, Tick now, SlotView& out) {
