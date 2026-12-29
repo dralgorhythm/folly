@@ -56,6 +56,9 @@ class Recorder {
     // silence, and so is no `lane`.
     void block(const LineIn& line, float* left, float* right, int frames, const BarNow& now = {},
                const float* lane = nullptr);
+    // Audio interrupt, before block(): a take of the heard lane is from before its LEVEL and MAIN, and sounds through
+    // them
+    void laneGain(float gain) { laneGain_ = gain; }
     // Audio interrupt, after block(): false while a take of the heard lane sounds in that lane's place
     bool lanePlaysOn() const { return c_.source != Lane || state_ != Done || turning_ || playAt_ >= used_; }
 
@@ -90,6 +93,7 @@ class Recorder {
     volatile uint8_t source_ = Line;
     volatile bool listening_ = false, clipped_ = false;
     volatile float monitor_ = 0.0f;
+    float laneGain_ = 1.0f;
     volatile float peak_ = 0.0f;
     float env_ = 0.0f, decay_ = 0.999f;
     int above_ = 0;
