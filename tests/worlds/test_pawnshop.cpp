@@ -1,0 +1,378 @@
+// PAWNSHOP: what it buys and when it plays it, interest, the calling in, playing that pays; every stop of every knob is
+// heard by at least PawnshopBounds.h; what every World must hold.
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <algorithm>
+#include <map>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../core/Check.h"
+#include "GrooveProxy.h"
+#include "HitGolden.h"
+#include "PawnshopBounds.h"
+#include "worlds/Pawnshop.h"
+#include "worlds/Registry.h"
+#include "worlds/WorldHost.h"
+
+using namespace worlds;
+using namespace worlds::pawnshop;
+using groove::Hits;
+
+namespace {
+constexpr uint32_t kSeed[bounds::kSeeds] = {1, 0xC0FFEE, 20261229};
+constexpr int kStep = cap::kTicksPerStep, kBar = (int)kTicksPerBar, kSteps = cap::kStepsPerBar;
+constexpr int kTold = 5;   // ticks from a sound's start until it is judged
+
+struct Sound {
+    int step, row, vel;
+};
+using Bar = std::vector<Sound>;
+// a beatbox bar and a guitar's
+const Bar kBeat = {{0, 0, 120}, {3, 2, 50},   {4, 1, 110},  {6, 2, 70},
+                   {7, 0, 70},  {10, 0, 100}, {12, 1, 110}, {14, 2, 70}};
+const Bar kChops = {{0, 0, 96}, {2, 1, 64}, {5, 1, 88}, {8, 0, 80}, {9, 2, 72}, {11, 2, 99}, {14, 1, 90}, {15, 2, 60}};
+const Bar kSix = {{1, 0, 100}, {3, 1, 100}, {5, 2, 100}, {9, 0, 90}, {11, 1, 90}, {13, 2, 90}};
+
+struct Take {
+    const char* name;
+    const Bar* bars[2];
+    int plays, rests;   // bars, over and over; rests 0: never stops, plays 0: once
+    int once;
+};
+const Take kTakes[] = {
+    {"four bars, then nothing", {&kBeat, &kBeat}, 0, 0, 4},  {"two on, two off", {&kBeat, &kChops}, 2, 2, 0},
+    {"one bar of chops", {&kChops, &kChops}, 0, 0, 1},       {"never stops", {&kChops, &kBeat}, 1, 0, 0},
+    {"eight bars of two kinds", {&kBeat, &kChops}, 0, 0, 8},
+};
+bool playsIn(const Take& t, int bar) { return t.once ? bar < t.once : bar % (t.plays + t.rests) < t.plays; }
+
+struct Run {
+    Hits hits;
+    std::vector<uint16_t> reading[3];
+    std::vector<std::vector<int>> owes;   // a bar: the strikes of each thing that is there
+    std::map<int, std::pair<int, int>> named;   // name: its row and step
+    int mischief = 0, dead = 0;
+    uint32_t dropped = 0;
+    int perBar(int bar, int ch = kAll) const { return groove::hitsIn(hits, bar, ch); }
+};
+struct How {
+    uint32_t seed = kSeed[0];
+    uint8_t mischief = 0, cycle = 0;
+    int bars = bounds::kBars;
+    int kept = 60;   // sounds the strip still holds
+};
+Run run(const uint8_t* knobs, const Take& take, How how = {}) {
+    Run r;
+    Slot s;
+    start(s, &pawnshop::kDesc, how.seed, knobs);
+    s.mischief = how.mischief;
+    setCycle(s, how.cycle);
+    TimedHit h[64];
+    int told = 0;
+    for (Tick t = 0; t < (Tick)(how.bars * kBar); ++t) {
+        const int bar = (int)(t / kTicksPerBar);
+        WorldHit heard[4];
+        uint8_t ago[4], n = 0;
+        if (playsIn(take, bar))
+            for (const Sound& x : *take.bars[bar & 1])
+                if ((int)(t % kTicksPerBar) == x.step * kStep + kTold) {
+                    const int name = told++ % kNames + 1;
+                    r.named[name] = {x.row, x.step};
+                    ago[n] = kTold;
+                    heard[n++] = WorldHit{(uint8_t)x.row, (uint8_t)x.vel, (uint8_t)name, 0};
+                }
+        s.oldest = (uint8_t)(!told ? 0 : told <= how.kept ? 1 : (told - how.kept) % kNames + 1);
+        const int out = worlds::tick(s, t, h, 64, n ? heard : nullptr, n, ago);
+        for (int i = 0; i < out; ++i) {
+            r.hits.push_back({h[i].tick, h[i].channel, h[i].vel, h[i].value, h[i].rank});
+            r.dead += !alive(h[i].value, s.oldest);
+        }
+        for (int i = 0; i < 3; ++i) r.reading[i].push_back(s.readings[i]);
+        r.mischief += s.mischiefFired;
+        if (t % kTicksPerBar == kTicksPerBar - 1) {
+            const State& st = *reinterpret_cast<const State*>(s.state);
+            std::vector<int> o;
+            for (int row = 0; row < kRows; ++row)
+                for (int i = 0; i < kOnRow; ++i)
+                    if (st.on[row][i].name) o.push_back(strikes(st, row, i));
+            r.owes.push_back(o);
+        }
+    }
+    r.dropped = s.dropped;
+    return r;
+}
+
+struct Set {
+    int at[kKnobs];
+};
+struct Knobs {
+    uint8_t v[kKnobs];
+};
+Knobs knobsOf(const Set& s) {
+    Knobs k;
+    for (int i = 0; i < kKnobs; ++i) k.v[i] = (uint8_t)((s.at[i] * 256 + 128) / (2 * stopsOf(i)));
+    return k;
+}
+constexpr int kNever = 4;   // TERM's stop
+const Set kFullShop = {{3, 3, 2, 8}};
+
+int changed(const Hits& a, const Hits& b) {   // percent: another moment or another sound
+    std::set<std::pair<uint32_t, int>> A, B;
+    for (const groove::Hit& h : a) A.insert({h.tick, h.channel << 8 | h.value});
+    for (const groove::Hit& h : b) B.insert({h.tick, h.channel << 8 | h.value});
+    int same = 0;
+    for (const auto& x : A) same += (int)B.count(x);
+    const int either = (int)(A.size() + B.size()) - same;
+    return either ? 100 * (either - same) / either : 0;
+}
+std::string drawn(const Run& r, int bar, int ch) {
+    std::string s((size_t)kSteps, '.');
+    for (const groove::Hit& h : r.hits)
+        if ((int)h.tick / kBar == bar && h.channel == ch) s[h.tick % (Tick)kBar / kStep] = 'x';
+    return s;
+}
+
+// BUYS 1, three bars, no interest: each sound comes back once a bar, where it stood
+void testWhatItBuys() {
+    const Run r = run(knobsOf({{1, 0, kNever, 8}}).v, kTakes[0]);
+    for (const groove::Hit& h : r.hits) {
+        const auto& was = r.named.at(h.value);
+        CHECK((int)(h.tick % (Tick)kBar) == was.second * kStep, "sound %d stood on step %d, comes back at tick %u",
+              h.value, was.second, h.tick % (Tick)kBar);
+        CHECK(h.channel == kAll || h.channel == was.first, "sound %d of shelf %d on channel %d", h.value, was.first,
+              h.channel);
+    }
+    CHECK(r.perBar(0) == 0 && r.perBar(6) > 0, "nothing before it bought, %d hits in bar 7", r.perBar(6));
+    const Run none = run(knobsOf({{0, 3, 2, 8}}).v, kTakes[0]);
+    CHECK(none.hits.empty(), "BUYS NOTHING, and %zu hits", none.hits.size());
+    // it learns a bar that repeats: a sound of each height a bar, each time from another place
+    const Run three = run(knobsOf({{3, 0, kNever, 8}}).v, kTakes[0]);
+    for (const auto& want : {std::make_pair((int)kLow, "x......x..x....."),
+                             {(int)kMiddle, "....x.......x..."},
+                             {(int)kHigh, "...x..x.......x."}})
+        CHECK(drawn(three, 6, want.first) == want.second, "shelf %d plays %s", want.first,
+              drawn(three, 6, want.first).c_str());
+}
+
+// A thing that owes n strikes n times, nearly even, itself first
+void testSpread() {
+    const char* const want[] = {"x...............", "x.......x.......", "x.....x.....x...",
+                                "x...x...x...x...", "x..x..x...x.x...", "x..x..x.x..x..x."};
+    for (int n = 1; n <= kSteps; ++n) {
+        std::string s;
+        int count = 0, last = 0, near = kSteps, far = 0;
+        for (int q = 0; q < kSteps; ++q) {
+            const bool on = falls(n, q);
+            s += on ? 'x' : '.';
+            if (on && q) near = std::min(near, q - last), far = std::max(far, q - last);
+            if (on) last = q, ++count;
+        }
+        near = std::min(near, kSteps - last), far = std::max(far, kSteps - last);
+        CHECK(count == n && s[0] == 'x' && far - near <= 2, "%d strikes: %s", n, s.c_str());
+        if (n <= 6) CHECK(s == want[n - 1], "%d strikes: %s", n, s.c_str());
+    }
+}
+
+void testInterest() {
+    for (int p = 0; p < kPresets; ++p) {
+        const uint8_t* const k = kPreset[p].knobs;
+        const int term = termBars(stopAt(kTerm, k[kTerm])), rate = percent(stopAt(kRate, k[kRate]));
+        const Take& t = kTakes[0];
+        const Run r = run(k, t);
+        printf("  %-13s", kPreset[p].name);
+        for (int b = 0; b < bounds::kBars; ++b) printf(" %d", r.perBar(b));
+        printf("\n");
+        if (!rate || !term) continue;
+        const int first = t.once, call = first + term;   // the bar in which all is called in
+        if (call + 1 >= bounds::kBars) continue;
+        int called = -1;
+        for (int b = first; b < bounds::kBars && called < 0; ++b)
+            if (r.perBar(b) == 1 && r.perBar(b, kLow) == 1 && r.perBar(b, kHigh) == 1) called = b;
+        CHECK(abs(called - call) <= bounds::kTermOff, "%s: called in in bar %d, not %d", kPreset[p].name, called + 1,
+              call + 1);
+        for (int b = first + 1; b < call; ++b)
+            CHECK(r.perBar(b) + bounds::kDip >= r.perBar(b - 1), "%s: bar %d has %d hits after %d", kPreset[p].name,
+                  b + 1, r.perBar(b), r.perBar(b - 1));
+        CHECK(100 * r.perBar(call - 1) >= bounds::kClimbMin * r.perBar(first), "%s climbs from %d to %d",
+              kPreset[p].name, r.perBar(first), r.perBar(call - 1));
+        for (int b = 0; b < bounds::kBars; ++b)
+            CHECK(r.perBar(b) <= bounds::kFullMost || (b + 1 < bounds::kBars && r.perBar(b + 1) == 1),
+                  "%s: bar %d is full, and nothing is called in after it", kPreset[p].name, b + 1);
+        for (const groove::Hit& h : r.hits)
+            if ((int)h.tick / kBar == call) CHECK(h.tick % (Tick)kBar == 0 && h.vel == 127, "a stroke, then silence");
+        for (int n : r.owes[(size_t)call + 1]) CHECK(n == 1, "%s: still owes %d after", kPreset[p].name, n);
+    }
+}
+
+// Every bar played halves the debts; it plays under you only on beats 1 and 3, and never while you play every step
+void testYouPay() {
+    const uint8_t* const k = kPreset[kLoanShark].knobs;
+    const Run never = run(k, kTakes[3]), halves = run(k, kTakes[1]);
+    for (const auto& bar : never.owes)
+        for (int n : bar) CHECK(n == 1, "you never stop, and something owes %d", n);
+    for (int b = 1; b < bounds::kBars; ++b)
+        CHECK(never.perBar(b) <= bounds::kUnderYouMost, "%d hits under your bar %d", never.perBar(b), b + 1);
+    int most = 0, called = 0;
+    for (size_t b = 0; b < halves.owes.size(); ++b)
+        for (int n : halves.owes[b]) most = std::max(most, n);
+    for (int b = 4; b < bounds::kBars; ++b) called += halves.perBar(b) == 0;
+    CHECK(most >= 2 && !called, "two on, two off: owes %d at most, %d silent bars", most, called);
+    for (const Take& t : kTakes)
+        for (const groove::Hit& h : run(k, t).hits) {
+            const int bar = (int)h.tick / kBar, step = (int)(h.tick % (Tick)kBar) / kStep;
+            if (!playsIn(t, bar)) continue;
+            bool you = false;   // in the 16th before
+            for (const Sound& x : *t.bars[bar & 1]) you = you || x.step == step - 1;
+            CHECK(!you || step % 8 == 0, "%s: over you in bar %d, step %d", t.name, bar + 1, step + 1);
+        }
+}
+
+// The strip keeps the last few sounds only: what is gone is never played
+void testNamesEnd() {
+    for (int kept : {3, 8, 20}) {
+        How h;
+        h.kept = kept;
+        h.bars = 96;
+        CHECK(run(kPreset[kLoanShark].knobs, kTakes[1], h).dead == 0, "%d kept: a sound that is gone was played", kept);
+    }
+    Slot s;
+    start(s, &pawnshop::kDesc, 1, kPreset[kLoanShark].knobs);
+    TimedHit h[64];
+    const WorldHit nameless{0, 100, 0, 0};
+    int n = 0;
+    for (Tick t = 0; t < 8 * kTicksPerBar; ++t)
+        n += worlds::tick(s, t, h, 64, t % 96 ? nullptr : &nameless, t % 96 == 0);
+    CHECK(!n, "a lane that names no sound sells nothing, and %d hits", n);
+}
+
+void testEveryStopIsHeard() {
+    How how;
+    how.bars = 32;
+    for (int k = 0; k < kKnobs; ++k) {
+        int least = 100;
+        for (int stop = 0; stop + 1 < stopsOf(k); ++stop) {
+            Set a = kFullShop, b = a;
+            a.at[k] = stop;
+            b.at[k] = stop + 1;
+            const int c = changed(run(knobsOf(a).v, kTakes[4], how).hits, run(knobsOf(b).v, kTakes[4], how).hits);
+            printf(" %d", c);
+            CHECK(c >= bounds::kHeard[k], "%s, stop %d to %d: %d%% of the hits change, not %d",
+                  pawnshop::kDesc.knob[k].name, stop + 1, stop + 2, c, bounds::kHeard[k]);
+            least = std::min(least, c);
+        }
+        printf("  %-8s least change of a stop: %d%% of the hits\n", pawnshop::kDesc.knob[k].name, least);
+    }
+}
+
+void testMischief() {
+    How some, full;
+    some.mischief = 64;
+    full.mischief = 127;
+    const uint8_t* const k = kPreset[kFlatFee].knobs;
+    const Run none = run(kPreset[kLoanShark].knobs, kTakes[0]), a = run(kPreset[kLoanShark].knobs, kTakes[0], some),
+              b = run(kPreset[kLoanShark].knobs, kTakes[0], full);
+    CHECK(!none.mischief && a.mischief > 0 && b.mischief > a.mischief, "MISCHIEF acts %d, %d times", a.mischief,
+          b.mischief);
+    CHECK(changed(none.hits, b.hits) >= 5, "MISCHIEF changes %d%%", changed(none.hits, b.hits));
+    CHECK(changed(run(k, kTakes[0]).hits, run(k, kTakes[0], full).hits) >= 0, "runs");
+}
+
+void testPresets() {
+    for (int p = 0; p < kPresets; ++p)
+        for (const Take& t : kTakes)
+            for (const uint8_t m : {(uint8_t)0, (uint8_t)127}) {
+                How how;
+                how.mischief = m;
+                how.seed = kSeed[1];
+                const Run r = run(kPreset[p].knobs, t, how);
+                CHECK(!r.dropped, "%s, %s: the host dropped %u", kPreset[p].name, t.name, r.dropped);
+                for (int ch = 0; ch < kChannels; ++ch)
+                    CHECK(groove::minSameChannelGap(r.hits, ch) >= bounds::kMinSameChannelGap, "%s, %s, channel %d",
+                          kPreset[p].name, t.name, ch);
+                CHECK(!r.hits.empty(), "%s, %s: silent", kPreset[p].name, t.name);
+            }
+}
+
+void testReadings() {
+    const Run r = run(kPreset[kLoanShark].knobs, kTakes[0]);
+    for (int i = 0; i < 3; ++i) {
+        const auto e = std::minmax_element(r.reading[i].begin(), r.reading[i].end());
+        CHECK(*e.second - *e.first > 65535 * 15 / 100, "reading %s moves only %d", pawnshop::kDesc.readingName[i],
+              *e.second - *e.first);
+    }
+}
+
+void testRanks() {
+    int ranks[cap::kRanks] = {};
+    const Run r = run(kPreset[kLoanShark].knobs, kTakes[0]);
+    for (const groove::Hit& h : r.hits) ++ranks[h.rank];
+    for (int k = 0; k < cap::kRanks; ++k) CHECK(ranks[k] > 0, "no hits of rank %d", k);
+}
+
+// What it keeps is wiped by nothing but PLAY, so an hour's silence and wild knobs must leave it whole.
+void testLongAndRestless() {
+    Slot s;
+    start(s, &pawnshop::kDesc, 1, kPreset[kLoanShark].knobs);
+    TimedHit h[64];
+    const WorldHit one{1, 100, 1, 0};
+    s.oldest = 1;
+    int n = 0;
+    constexpr Tick kLong = 400 * kTicksPerBar;
+    for (Tick t = 0; t < kLong; ++t) n += worlds::tick(s, t, h, 64, t ? nullptr : &one, t == 0);
+    CHECK(n > 800, "a sound left for 400 bars: %d hits", n);
+    for (Tick t = 0; t < 64 * kTicksPerBar; ++t) {
+        for (int k = 0; k < kKnobs; ++k) s.knobs[k] = (uint8_t)((t * (Tick)(7 + 6 * k)) >> 3 & 127);
+        const int m = worlds::tick(s, kLong + t, h, 64, t % 24 == 0 ? &one : nullptr, t % 24 == 0);
+        for (int i = 0; i < m; ++i)
+            CHECK(h[i].channel < kChannels && h[i].vel >= 1 && h[i].vel <= 127 && h[i].value == 1,
+                  "a hit out of range");
+    }
+    CHECK(!s.dropped, "dropped %u", s.dropped);
+}
+
+void testWhySilent() {
+    for (int on = 0; on < stopsOf(kShelves); ++on)
+        for (int buys = 0; buys < stopsOf(kBuys); ++buys) {
+            const Knobs k = knobsOf({{buys, 3, 2, on}});
+            int rang[kChannels] = {};
+            for (const Take& t : kTakes)
+                for (const groove::Hit& h : run(k.v, t).hits) ++rang[h.channel];
+            for (uint8_t ch = 0; ch < kChannels; ++ch) {
+                const char* const w = pawnshop::kDesc.why(k.v, ch, 0);
+                CHECK(!rang[ch] == (w != nullptr),
+                      "BUYS %d, SHELVES %d: channel %d rang %d times, the title says \"%s\"", buys, on + 1, ch,
+                      rang[ch], w ? w : "");
+            }
+        }
+}
+
+}   // namespace
+
+int main() {
+    CHECK(!find(core::unit::Pawnshop) || find(core::unit::Pawnshop) == &pawnshop::kDesc,
+          "its row, while an option holds it");
+    testWhatItBuys();
+    testSpread();
+    testInterest();
+    testYouPay();
+    testNamesEnd();
+    testEveryStopIsHeard();
+    testMischief();
+    testPresets();
+    testReadings();
+    testRanks();
+    testLongAndRestless();
+    testWhySilent();
+    groove::testGolden(pawnshop::kDesc, kSeed, [](int p, uint32_t seed, uint8_t mischief) {
+        How how;
+        how.seed = seed;
+        how.mischief = mischief;
+        return run(kPreset[p].knobs, kTakes[1], how).hits;
+    });
+    return done();
+}
