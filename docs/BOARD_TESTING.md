@@ -160,7 +160,7 @@ line does; `pictures_cut` counts the pictures that ended with a rest to come, so
 
 | Where | Pass |
 |---|---|
-| every run | none skipped, no crash; `late_blocks` 0 in the block and on each `part` and `view` line; `late_allocs` 0; `sdram_free_kb` 14 (31 before LIVE and SPREAD took their room at the start) |
+| every run | none skipped, no crash; `late_blocks` 0 in the block and on each `part` and `view` line; `late_allocs` 0; `sdram_free_kb` 4 (14 up to K26) |
 | every part | `behind_us_max` under 1,451: what it borrowed was paid back, so an `overruns` alone is not heard. `busy_us_max` at most 6,000. `seq_worst`'s `step` at most 125,000 cycles |
 | songs, demo full | `load_max` 80% or less, `governor=0`. Over it on K23 and not late: KITE SEASON, LEMON SODA (80.6). Average no higher than on K17 (its row in the log; on K23 SUNDAY RADIO is 0.7 points over) |
 | `songs`, `twelve effects gov` and `views` beside K23's | no average more than 0.5 points up, no peak more than 2, no page's picture more than 0.3 ms longer |

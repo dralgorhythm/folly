@@ -115,7 +115,7 @@ void mpuSealPacked() {
     constexpr uint32_t ramD1 = 0x24000000;
     const uint32_t copied = (uint32_t)(uintptr_t)_ed1code - ramD1;
     cleanBeforeDma((const void*)ramD1, copied);   // some of it is code, which is fetched past the D-cache
-    const uint32_t fast = (copied <= 64 * 1024 ? 64 : 128) * 1024;
+    const uint32_t fast = 2u << sizeField(copied);   // the last eighth that is not full stays open
     setRegion(10, ramD1, fast, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false,
               (uint8_t)(0xFF << copied / (fast / 8)));
 #ifdef DBOY_SOUND_IN_SRAM
