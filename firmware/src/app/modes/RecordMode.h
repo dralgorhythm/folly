@@ -41,6 +41,7 @@ class RecordMode final : public ModeController {
     uint32_t turnedMs_ = 0;
     int16_t whole_ = 0;   // tenths of a dB: LEVEL and TRIM together at which the take is as loud as it was heard
     uint8_t swing_ = 0;
+    fx::lane::Record tuned_ = {core::kNoUnit, {}};   // the VOICE TUNE the singer heard, which a take of the line gets
 };
 
 }   // namespace app
