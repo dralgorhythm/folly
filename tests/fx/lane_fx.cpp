@@ -49,7 +49,9 @@ float source(int kind, int i, uint32_t& rng) {
 bool edgy(const EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp; }
 
 // new harmonics are the effect here too, but only as far as they are there with nothing moved
-bool rich(const EffectDesc& d) { return d.id == core::unit::LaneSinger || d.id == core::unit::LaneCrease; }
+bool rich(const EffectDesc& d) {
+    return d.id == core::unit::LaneSinger || d.id == core::unit::LaneCrease || d.id == core::unit::LaneShortwave;
+}
 
 struct Lane {
     std::unique_ptr<fx::FxAmp[]> amps{new fx::FxAmp[cap::kLaneFx]};
