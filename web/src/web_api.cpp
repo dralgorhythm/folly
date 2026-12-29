@@ -401,6 +401,7 @@ struct WebServices : HostServices {
         if (kept.size() >= 64) return false;   // a minute each at most: the page has a heap to live in
         audio::Recorder::Config c;
         c.source = s.source;
+        c.lane = (int8_t)heard;
         c.channel = (uint8_t)side;
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
@@ -428,6 +429,7 @@ struct WebServices : HostServices {
         o.data = recorder.data();
         o.bars = (uint8_t)recorder.bars();
         o.playing = recorder.playing();
+        o.lane = (int8_t)recorder.lane();
         o.took = (uint8_t)recorder.kept().bars;
         o.from = (uint8_t)recorder.windowFrom();
     }
@@ -475,7 +477,7 @@ struct WebServices : HostServices {
     // As the board
     void keepListening(audio::Instrument& inst) {
         const bool plays = inst.listens(), on = plays || (recHears && !inst.rendering());
-        const int asked = on ? inst.hears() : -1;
+        const int ofTake = recorder.lane(), asked = !on ? -1 : ofTake >= 0 ? ofTake : inst.hears();
         lineGain = powf(10.0f, (float)inst.lineGain() * 1.5f / 20.0f);
         if (on == hearing.on() && plays == played && asked == heard && inst.lineSide() == side) return;
         lineIn.want(audio::LineIn::Strip, on && asked < 0);
@@ -715,6 +717,7 @@ bool WebServices::recLast(const RecSettings& s) {
     if (!audio::copyLast(hearing.strip, what, take.data(), k)) return false;
     audio::Recorder::Config c;
     c.source = W->inst->hears() < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
+    c.lane = (int8_t)W->inst->hears();
     c.rate = (uint32_t)kSr;
     recorder.begin((uint32_t)take.size(), c, k);
     return true;
