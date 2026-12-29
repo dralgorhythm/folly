@@ -158,6 +158,10 @@ class BoardServices : public app::Services {
     void recListen(const app::RecSettings& s, bool on) override {
         const bool line = on && s.source == 0;
         lineIn.want(audio::LineIn::Page, line);
+        if (line) {   // from the first visit on, for recLast
+            hearing.listen(audio::Hearing::Line, (audio::Hearing::Channel)s.channel);
+            lineIn.want(audio::LineIn::Strip, true);
+        }
         switchLineIn();
         if (line) dac.setLineInGain(s.gain);
         recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
@@ -190,6 +194,50 @@ class BoardServices : public app::Services {
         }
         return true;
     }
+    bool recHasLast(const app::RecSettings& s) override {
+        audio::Strip::Last what;
+        const app::AudioHold hold(*this);
+        return hearing.on() && hearing.strip.last(app::kRecBars[s.bars] != 0, transport.playing, what);
+    }
+    bool recLast(const app::RecSettings& s) override {
+        audio::Strip& strip = hearing.strip;
+        size_t room = 0;
+        int16_t* const at = board::card.lendPool(room);
+        audio::Strip::Last what;
+        bool there, beside;
+        {
+            const app::AudioHold hold(*this);
+            there = strip.last(app::kRecBars[s.bars] != 0, transport.playing, what);
+            beside = there && what.frames() <= room;
+            strip.stay(beside);
+            strip.freeze(there && !beside);
+        }
+        audio::Kept k;
+        if (beside) {
+            there = audio::copyLast(strip, what, at, k);
+            strip.stay(false);
+        } else if (there && board::card.top()) {   // the strip itself becomes the take, and is lent anew after it
+            audio::takeRing(strip, what, const_cast<int16_t*>(strip.ring()), at, k);
+            stripBack();
+            board::card.lendPool(room);
+        } else {
+            there = false;
+            strip.freeze(false);
+        }
+        if (!there) {
+            board::card.endLend();
+            return false;
+        }
+        audio::Recorder::Config c;
+        c.rate = (uint32_t)AUDIO_SAMPLE_RATE;
+        const app::AudioHold hold(*this);
+        recorder.begin((uint32_t)room, c, k);
+        return true;
+    }
+    void recWindow(int from, int bars) override {
+        const app::AudioHold hold(*this);
+        recorder.window(from, bars);
+    }
     void recStop() override {
         recorder.stop();
         // a recording may have just begun
@@ -205,10 +253,13 @@ class BoardServices : public app::Services {
         o.data = recorder.data();
         o.bars = (uint8_t)recorder.bars();
         o.playing = recorder.playing();
+        o.took = (uint8_t)recorder.kept().bars;
+        o.from = (uint8_t)recorder.windowFrom();
     }
     int recKeep() override {
         if (recorder.state() != audio::Recorder::Done) return -1;
-        recorder.fromTheTop();
+        size_t room = 0;
+        recorder.fromTheTop(board::card.lendPool(room));
         showBusy(app::Toast::Saving);
         const int n = board::card.keepRecording(*samples, recorder.frames(), (uint32_t)AUDIO_SAMPLE_RATE);
         recorder.clear();

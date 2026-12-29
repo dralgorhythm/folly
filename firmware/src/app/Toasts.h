@@ -295,6 +295,8 @@
     X(TakeKept, "@ KEPT IN REC") \
     X(RecDisarmed, "REC DISARMED") \
     X(RecAgainDrops, GLYPH_REC " AGAIN DROPS TAKE") \
+    X(DotAgainDrops, GLYPH_KEEP " AGAIN DROPS TAKE") \
+    X(NothingHeardYet, "NOTHING TO KEEP YET") \
     X(NoRoomForTakes, "NO ROOM FOR TAKES") \
     X(SampleListFull, "SAMPLE LIST FULL") \
     X(WaitingForSound, "WAITING FOR SOUND") \

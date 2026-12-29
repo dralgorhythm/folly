@@ -1913,7 +1913,9 @@ void Ui::pressKey(Key k) {
             dirty();
             break;
         case Key::Lane: setMode(Mode::Play); break;
-        case Key::SongK: undo(ps.shift); break;
+        case Key::SongK:
+            if (ps.mode != Mode::Record || ps.shift || !recordMode_.undo()) undo(ps.shift);
+            break;
         case Key::Left:
         case Key::Right:
             if (!stepFace(k == Key::Right ? 1 : -1)) say(Toast::OnePage);

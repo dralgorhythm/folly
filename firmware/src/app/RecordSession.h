@@ -38,6 +38,11 @@ class RecordSession {
 
     // On a finished take it asks first.
     Toast key(int sampleCount);
+    // A take of what was played last. It asks first over any other
+    Toast last(int sampleCount);
+    // Which of its bars count: BARS says how many, the last ones first, and this moves them. False: no such take
+    bool move(int bars);
+    bool ofLast() const { return rec_.state == REC_DONE && ofLast_; }
 
     // False: no finished take. `sample`: -1 if it could not be kept; the caller must name it, place it, and add
     // saveNote().
@@ -81,7 +86,8 @@ class RecordSession {
     RecStatus rec_;
     float level_ = 0.0f;
     uint8_t seen_ = REC_IDLE, waits_ = 0;   // waits_: BARS as REC was pressed
-    bool dropAsked_ = false;
+    void fit();
+    bool dropAsked_ = false, ofLast_ = false;
     uint32_t last_ = 0;
 };
 

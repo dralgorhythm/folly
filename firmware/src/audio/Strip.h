@@ -29,6 +29,7 @@ class Strip {
         static constexpr int kMost = 8;
         uint32_t line[kMost + 1];
         int bars, firstBar;   // counted as the song counts them now
+        uint32_t frames() const { return line[bars ? bars : 1] - line[0]; }
     };
     static constexpr int kMarks = 64;
     static constexpr int kLines = 10;   // eight whole bars, and the one that comes in
