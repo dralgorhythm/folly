@@ -4269,6 +4269,17 @@ static void testCheckInPieces() {
     project(4);
     CHECK(board::card.saveSlot(0, *pj, *lib) && loaded(0) == 4 && problems(true) == 0);
 
+    // A song compared with its slot takes the check's memory: the check begins again, and finds nothing wrong.
+    for (int at = 1; at < pieces; at += 7) {
+        sd::restore(base);
+        CHECK(boot());
+        for (int i = 0; i < at; ++i) piece();
+        project(1);
+        CHECK(board::card.slotHas(0, *pj, *lib));
+        while (piece()) {}
+        CHECK(board::card.writeProblem() == nullptr);
+    }
+
     sd::restore(base);
     uint8_t* img = sd::image();
     const uint32_t part = FatAudit::r32(img + 446 + 8);
