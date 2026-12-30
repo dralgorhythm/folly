@@ -111,7 +111,7 @@ A card's build has `-DDBOY_BOARD_SESSION=ON -DDBOY_SEQ_CYCLES=ON`; a normal buil
 say. The build plays that table of `board/Session.cpp` by itself: for each run it builds the scene, plays it and appends a block to `NEMDIAG.TXT`.
 `board/SessionParts.h` plays songs, chords and moves (a `part` line each), `board/SessionViews.h` the pages, still and with a knob turning (a `view`
 line each). While a run plays, the file names the next one, so after a hang a power cycle logs it and moves on; only a run by hand comes back. The
-runs that save songs play in `_HANDS`, and all of K25 in `_LIVE`, so the player's songs stay as they are.
+runs that save songs play in `_HANDS`, and all of K26 and K27 in `_LIVE`, so the player's songs stay as they are.
 
 **To compare builds,** put up to six of one commit on a card: the first in the root, the others in `_next/` as `Drumboy_Pro_Fw_K21B.bin` (built with
 `-DDBOY_CARD_BUILD=B`, to E). Each installs the next at its end; if the screen asks for a power cycle there, the bootloader did not see the file. A
@@ -147,18 +147,27 @@ there is no second build.
 `songs` and `worlds`, all from K23 and none by hand: held against K23's own lines. A Starter whose notes changed since can't be compared;
 KITE SEASON, the dearest, is the one to read.
 
-### K25: live input's load, by itself
-
-`live gov`: KITE SEASON, LEMON SODA, RUSH HOUR and the
-full mix with two LIVE lanes, a hit on top of each, SHORTWAVE on one and PAWNSHOP hearing it. No cable: in a card's build LIVE hears the song's first
-lane, with the line input's converter on. `songs` and `live pages` are K23's, to hold `live gov`
-against. Pass: nothing late in any part. Note `load_max` and `degrade` beside `tools/board_cost.py --live --control --ahead`.
-
 ### K26: 1.1 before its release, played, its answers are in the log below
 
 `by hand` first, with a cable into LINE IN: only there does a card's build hear it (`sessionByHand`). `newest gov` plays what 1.1 brought, a part each:
 its songs, LIVE's page and REC's, takes of four and eight bars kept while the song plays, MOVE, VARY, CHOKE, SHORTWAVE on one lane and on three. Then
 `worlds` and ten minutes of hands (seeds 400 to 409). All of it plays in `_LIVE`; the release follows.
+
+### K27: 1.2, and what the card costs a page of files
+
+Nobody is needed. `files gov` times the card for the file manager (#2546), a `part` line each and a `files` line after it (`board/CardTimes.h`).
+All it makes lies in `/_TIMES`, which it removes, and the next run does so if the power was cut. It writes about 3,900 files: leave the power on
+during this run, and look for `/_TIMES` when the card is back. In each line `most_us` is the longest that one pass spent on the card.
+
+- `check`: the check before the first write, in slices over a song (`ms`, `wall_ms`), then at once, as a save asks for it (`at_once_ms`). A second
+  time with 300 folders and 3,000 files more.
+- `list`: a folder of 600 names of 28 letters: its first page, half and all of it. A bigger folder costs in proportion.
+- `copy`: 1 MB written, copied and read back by 4 KB.
+- `audition`: a sampler lane that plays files straight from the preview's buffer, held against `listen`, the same song with its own samples.
+
+Then K26's `newest gov`, with VOICE TUNE on both LIVE lanes; `slots`, where VOICE TUNE is on one lane and on three; K25's `live gov`, whose FULL MIX
+is the one song here with CHORUS up; `saves and loads`, `songs`, the pages, the lane effects, `worlds` and hands (seeds 410 to 419), each held
+against the last card that had it. All of it plays in `_LIVE`.
 
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
 line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two; `pass_at` (from K23) says where a pass of

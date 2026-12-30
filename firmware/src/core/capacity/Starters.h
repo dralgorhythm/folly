@@ -4,6 +4,6 @@
 
 namespace cap {
 
-constexpr int kStarters = 36;   // a row each on PROJECTS, after DEMO
+constexpr int kStarters = 37;   // a row each on PROJECTS, after DEMO
 
 }  // namespace cap

@@ -32,6 +32,7 @@ class Recorder final : public LaneTake {
         // samples from a bar line to its sound coming back in, through the DAC and the ADC
         uint8_t late = 0;
         uint32_t rate = 44100;
+        float gain = 0.0f;   // a take with parts of more than one source: levelParts()
     };
 
     // Main loop, with the audio held. `capacity`: frames.
@@ -45,6 +46,7 @@ class Recorder final : public LaneTake {
     // The lane that a take is of, waited for, under way or done. The hosts' keepListening hears it, not the song's,
     // till then. -1: none
     int lane() const { return state_ != Idle && c_.source == Lane ? c_.lane : -1; }
+    float gain() const { return state_ == Idle ? 0.0f : c_.gain; }
     int windowFrom() const { return from_; }
     void stop();   // Armed: back to Idle. Capturing: Done with what there is
     void clear();
@@ -62,7 +64,7 @@ class Recorder final : public LaneTake {
                const float* lane = nullptr);
     // A take of the heard lane is from before its fader, so it sounds there and not in block(). From the block after
     // the one it ended in, whose rest the lane itself plays
-    void inMix(float* left, float* right, int frames, const BarNow& now, float gain) override;
+    void inMix(float* left, float* right, int frames, const BarNow& now, float gain, float main) override;
     // Audio interrupt, after block(): false while a take of the heard lane sounds in that lane's place
     bool lanePlaysOn() const { return c_.source != Lane || state_ != Done || turning_ || playAt_ >= used_; }
 

@@ -52,7 +52,8 @@ constexpr size_t kClusterMapBytes = 256u * 1024u;
 
 static FIL gFile;   // all static, in AXI RAM: the SD DMA reaches them
 static FIL gSample;   // stays open over many passes
-static FIL gExport;
+static FIL gExport;   // and a take's, never at once
+static bool gExportOpen = false;
 static FIL gPack;   // open from boot
 static FIL gKeepFile;
 alignas(32) static uint8_t gBuf[4096];
@@ -105,8 +106,20 @@ static bool cardPresent() {
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 namespace {
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+constexpr bool kIoTiming = true;   // off by default: the host tests' SD model counts HAL_GetTick calls
+#else
+constexpr bool kIoTiming = false;
+#endif
 struct CardSectors : storage::SectorReader {
-    bool read(uint32_t lba, uint8_t* buf, uint32_t count) override { return disk_read(0, buf, lba, count) == RES_OK; }
+    uint32_t reads = 0, sectors = 0;   // counted by a session's build
+    bool read(uint32_t lba, uint8_t* buf, uint32_t count) override {
+        if (kIoTiming) {
+            ++reads;
+            sectors += count;
+        }
+        return disk_read(0, buf, lba, count) == RES_OK;
+    }
 };
 storage::CardFault gFault = storage::CardFault::None;
 uint32_t gVolume = 0;   // counts the mounts: a file of an earlier one must be opened again
@@ -210,6 +223,7 @@ bool Card::mount() {
 constexpr uint32_t kCsdWriteProtect = 3u << 12;
 
 bool Card::start() {
+    letGoTake(-1);   // the list may change with the card
     mounted_ = readOnly_ = checked_ = looked_ = checking_ = indexTried_ = leftsRead_ = noVolume_ = locked_ = false;
     gWhy = app::Toast::None;
     gFault = storage::CardFault::None;
@@ -296,11 +310,6 @@ bool Card::mounted() {
 }
 
 namespace {
-#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
-constexpr bool kIoTiming = true;   // off by default: the host tests' SD model counts HAL_GetTick calls
-#else
-constexpr bool kIoTiming = false;
-#endif
 Card::IoStats gIo;
 uint32_t ioNow() { return kIoTiming ? HAL_GetTick() : 0; }
 void ioWav(uint32_t t0, uint32_t frames, bool whole) {   // one pass
@@ -319,6 +328,7 @@ void checkBegins() {
     // 0: fits no volume, so the check reports a fault
     if (!gCheckMap || !gCheckFolders || disk_ioctl(0, GET_SECTOR_COUNT, &sectors) != RES_OK) sectors = 0;
     gCheckMs = 0;
+    gCheckDisk.reads = gCheckDisk.sectors = 0;
     gCheck.begin(gCheckDisk, sectors, (uint32_t)SDFatFS.volbase, gBuf, gCheckMap, kClusterMapBytes, gCheckFolders);
 }
 bool checkGoesOn(uint32_t reads) {
@@ -329,12 +339,17 @@ bool checkGoesOn(uint32_t reads) {
         ++gIo.checks;
         gIo.checkMsLast = gCheckMs;
         if (gCheckMs > gIo.checkMsMax) gIo.checkMsMax = gCheckMs;
+        gIo.checkReads = gCheckDisk.reads;
+        gIo.checkSectors = gCheckDisk.sectors;
+        gIo.checkFolders = gCheck.report().folders;
+        gIo.checkFiles = gCheck.report().files;
     }
     return more;
 }
 }   // namespace
 
 const Card::IoStats& Card::io() { return gIo; }
+uint8_t* Card::piece() { return gBuf; }
 
 const char* Card::checkAgain() {
     checkBegins();
@@ -458,6 +473,8 @@ static int byPath(const void* a, const void* b) {
 
 static constexpr const char* kTagsFile = "TAGS.TXT";
 static constexpr size_t kTagsBuf = 1024;
+static constexpr size_t kKeptPaths = 8u * 1024u;   // for the entries past kCardSamples
+static constexpr size_t kTakePaths = kTakePlaces * sizeof("REC/REC0000.wav");
 static void readTags(SampleLib& lib, int first, int end, const char* dirPath, char* buf) {
     if (first >= end) return;
     char path[kFolderPath + sizeof("/TAGS.TXT")];
@@ -489,7 +506,10 @@ int Card::indexSamples(SampleLib& lib) {
         paths_ = new char[kPathPool];
         pathsCap_ = kPathPool - kTagsBuf;
     }
-    lib.pathRoom = [](int bytes) { return card.pathRoom(bytes); };
+    lib.pathRoom = [](int bytes) -> char* {
+        const bool takes = bytes > 0 && card.pathsUsed_ + (size_t)bytes + kTakePaths > card.pathsCap_;
+        return takes ? nullptr : card.pathRoom(bytes);
+    };
     pathsUsed_ = 0;
     samplesIgnored_ = foldersIgnored_ = 0;
     // with no card too: loads empty the memory of the samples from here on, and the built-in drums have no file
@@ -542,7 +562,7 @@ void Card::readFolders(SampleLib& lib, const char* from, bool again) {
         strcat(at, folder);
         const char* const name = strrchr(at, '/') + 1;
         const size_t folderLen = strlen(folder), inFolder = folderLen ? folderLen + 1 : 0;
-        if (++folders > kMaxFolders || lib.count >= kMaxSamples || f_opendir(&dir, at) != FR_OK) {
+        if (++folders > kMaxFolders || lib.count >= kCardSamples || f_opendir(&dir, at) != FR_OK) {
             foldersIgnored_ += folderLen != 0;
             continue;
         }
@@ -591,7 +611,7 @@ void Card::readFolders(SampleLib& lib, const char* from, bool again) {
                 lib.items[listed].untagged = 0;
                 continue;
             }
-            if (lib.count >= kMaxSamples) {
+            if (lib.count >= kCardSamples || pathsUsed_ + need + kKeptPaths > pathsCap_) {
                 ++samplesIgnored_;
                 continue;
             }
@@ -646,111 +666,206 @@ int16_t* Card::lendPool(size_t& frames) {
     return cache_ + cacheUsed_;
 }
 
-namespace {
-bool fileIs(const char* path, uint32_t size, uint32_t crc);
-}
-
 static constexpr char kLate[] = "UNSAV00";   // a take in memory only
 static bool isLateTake(const SampleItem& it) { return !it.path && it.data && !strncmp(it.name, kLate, 5); }
-bool Card::writeWav(const char* path, const int16_t* data, uint32_t frames, uint32_t rate) {
-    FRESULT r = openWrite(gFile, path, FA_CREATE_NEW | FA_WRITE);
-    if (r != FR_OK) {
-        saveError_ = (int)r;
-        return false;
-    }
-    const uint32_t bytes = frames * 2;
-    uint8_t h[storage::kWavHeader];
-    storage::wavHeader(h, 1, rate, frames);
-    UINT did = 0;
-    r = writeAll(gFile, h, sizeof(h), did);
-    bool ok = r == FR_OK && did == sizeof(h);
-    uint32_t crc = crc32(h, sizeof(h));
-    for (uint32_t at = 0; ok && at < bytes;) {   // the SD DMA needs the internal buffer
-        const uint32_t n = bytes - at < sizeof(gBuf) ? bytes - at : (uint32_t)sizeof(gBuf);
-        memcpy(gBuf, reinterpret_cast<const uint8_t*>(data) + at, n);
-        crc = crc32(gBuf, n, crc);
-        r = writeAll(gFile, gBuf, n, did);
-        ok = r == FR_OK && did == n;
-        at += n;
-    }
-    const FRESULT closed = f_close(&gFile);
-    if (ok && closed != FR_OK) {
-        ok = false;
-        r = closed;
-    }
-    if (!ok) {
-        saveError_ = r != FR_OK ? (int)r : 100;
-        f_unlink(path);
-        return false;
-    }   // 100: the card is full
-    if (fileIs(path, sizeof(h) + bytes, crc)) return true;
-    saveError_ = 101;   // 101: it did not read back the same
-    f_unlink(path);
-    return false;
+
+namespace {
+// A take on its way to its file, a piece a call: main loop.
+struct TakeJob {
+    enum Step : uint8_t { Idle, Open, Write, Verify } step = Idle;
+    bool open = false;
+    SampleLib* lib = nullptr;
+    int item = 0;
+    char* path = nullptr;   // the item's
+    char was[8] = "";   // its name until now
+    char own[sizeof("REC/REC0000.wav")] = "";   // for `path` when the list's paths are full: until the end
+    uint32_t volume = 0, restarts = 0;
+    uint32_t done = 0, crc = 0, seen = 0;
+} gTake;
+constexpr char kRecFolder[] = "Sample/REC";
+constexpr int kTakes = 10000;
+constexpr size_t kTakeName = 7;   // REC0001
+
+// 0: no take's name
+int numberOf(const SampleItem& it) {
+    if (!it.path || strncasecmp(it.path, "REC/REC", 7) || strspn(it.path + 7, "0123456789") != 4) return 0;
+    return strcasecmp(it.path + 11, ".wav") ? 0 : atoi(it.path + 7);
+}
+// from `n` on: a song may miss a take that has no file
+int freeNumber(const SampleLib& lib, int but, int n) {
+    for (int k = 0; k < lib.count; ++k)
+        if (k != but && numberOf(lib.items[k]) == n) ++n, k = -1;
+    return n;
+}
+void numberTake(SampleItem& it, char* path, int n) {
+    memset(it.name, 0, sizeof it.name);
+    memcpy(it.name, "REC0000", kTakeName);
+    for (size_t i = kTakeName - 1; n; n /= 10) it.name[i--] = (char)('0' + n % 10);
+    memcpy(path, "REC/", 4);
+    memcpy(path + 4, it.name, kTakeName);
+    strcpy(path + 4 + kTakeName, ".wav");
+}
+void takeFile(char (&path)[32]) {
+    strcpy(path, "Sample/");
+    strcat(path, gTake.path);
+}
+}   // namespace
+
+bool Card::takeGoes() const { return gTake.step != TakeJob::Idle; }
+
+// The item has its name and path from here on, so that a song kept meanwhile names the file.
+bool Card::beginTake(SampleLib& lib, int i) {
+    SampleItem& it = lib.items[i];
+    lateTriedAt_ = restarts_;
+    saveError_ = -1;   // see writeProblem()
+    // the check may take seconds: takeSome waits for it
+    if (gExportOpen || (checked_ || readOnly_ ? !beginWrite() : !mounted() || locked_)) return false;
+    int n = 1;
+    for (int k = firstCardSample_; k < lib.count; ++k)
+        if (numberOf(lib.items[k]) >= n) n = numberOf(lib.items[k]) + 1;
+    if (n >= kTakes) n = freeNumber(lib, i, 1);   // takeSome goes on from there
+    saveError_ = 0;
+    gTake = TakeJob{};
+    gTake.step = TakeJob::Open;
+    gTake.lib = &lib;
+    gTake.item = i;
+    gTake.restarts = restarts_;
+    memcpy(gTake.was, it.name, kTakeName);
+    gTake.path = pathRoom(sizeof(gTake.own));
+    if (!gTake.path) gTake.path = gTake.own;
+    numberTake(it, gTake.path, n);
+    it.path = gTake.path;
+    return true;
 }
 
-bool Card::writeTake(const SampleLib& lib, SampleItem& it) {
-    char file[24] = "";
-    char path[48] = "";
-    saveError_ = -1;   // see writeProblem()
-    if (!beginWrite()) return false;
-    saveError_ = 0;
-    FILINFO fi;
-    for (const char* d : {"Sample", "Sample/REC"}) {
-        const FRESULT made = f_mkdir(d);
-        if (made != FR_OK && made != FR_EXIST) saveError_ = (int)made;
+// It stays in memory only.
+void Card::letGoTake(int why) {
+    if (!takeGoes()) return;
+    SampleItem& it = gTake.lib->items[gTake.item];
+    if (gTake.volume == gVolume && mounted()) {
+        if (gTake.open) f_close(&gExport);
+        char path[32];
+        takeFile(path);
+        if (gTake.step != TakeJob::Open) f_unlink(path);
     }
-    bool saved = false;
-    for (int n = 1; n < 10000 && !saved && !saveError_; ++n) {
-        strcpy(file, "REC0000.wav");
-        file[3] = (char)('0' + n / 1000);
-        file[4] = (char)('0' + n / 100 % 10);
-        file[5] = (char)('0' + n / 10 % 10);
-        file[6] = (char)('0' + n % 10);
-        strcpy(path, "Sample/REC/");
-        strcat(path, file);
-        const FRESULT st = f_stat(path, &fi);
-        if (st == FR_OK || lib.whole(path + strlen("Sample/")) >= 0) continue;   // a song may miss that one
-        if (st != FR_NO_FILE) {
-            saveError_ = (int)st;
-            break;
+    gTake.step = TakeJob::Idle;
+    it.path = nullptr;
+    memcpy(it.name, gTake.was, kTakeName);
+    lateTriedAt_ = gTake.restarts;
+    saveError_ = why;
+}
+
+Card::Keep Card::takeSome(bool now) {
+    if (!takeGoes()) return Keep::Idle;
+    SampleItem& it = gTake.lib->items[gTake.item];
+    const auto fails = [this](int why) {
+        letGoTake(why);
+        return Keep::Failed;
+    };
+    if (!mounted() || readOnly_ || !it.data || (gTake.step != TakeJob::Open && gTake.volume != gVolume))
+        return fails(-1);
+    char path[32];
+    const uint32_t bytes = (uint32_t)storage::kWavHeader + it.length * 2;
+    const uint32_t left = bytes - gTake.done;
+    const UINT n = left < sizeof(gBuf) ? (UINT)left : (UINT)sizeof(gBuf);
+    UINT did = 0;
+    switch (gTake.step) {
+        case TakeJob::Open: {
+            if (!checked_) {
+                if (!looked_ && !now) return Keep::Idle;
+                if (!beginWrite()) return fails(-1);
+                if (!takeGoes()) return Keep::Failed;   // the card was started again
+            }
+            for (const char* d : {"Sample", kRecFolder})
+                if (const FRESULT made = f_mkdir(d); made != FR_OK && made != FR_EXIST) return fails((int)made);
+            takeFile(path);
+            const FRESULT r = openWrite(gExport, path, FA_CREATE_NEW | FA_WRITE);
+            if (r == FR_EXIST) {   // not in the list
+                const int next = freeNumber(*gTake.lib, gTake.item, numberOf(it) + 1);
+                if (next >= kTakes) return fails(102);   // too many
+                numberTake(it, gTake.path, next);
+                return Keep::More;
+            }
+            if (r != FR_OK) return fails((int)r);
+            gTake.volume = gVolume;
+            gTake.open = true;
+            gTake.step = TakeJob::Write;
+            return Keep::More;
         }
-        saved = writeWav(path, it.data, it.length, it.rate);
-        break;
+        case TakeJob::Write: {
+            if (n) {   // through gBuf, as the SD DMA does not reach SDRAM
+                const uint32_t head = gTake.done ? 0 : (uint32_t)storage::kWavHeader;
+                if (head)
+                    storage::wavHeader(reinterpret_cast<uint8_t(&)[storage::kWavHeader]>(gBuf), 1, it.rate, it.length);
+                memcpy(gBuf + head, reinterpret_cast<const uint8_t*>(it.data) + gTake.done + head - storage::kWavHeader,
+                       n - head);
+                gTake.crc = crc32(gBuf, n, gTake.crc);
+                const FRESULT r = writeAll(gExport, gBuf, n, did);
+                if (r != FR_OK || did != n) return fails(r != FR_OK ? (int)r : 100);   // 100: the card is full
+                gTake.done += n;
+                return Keep::More;
+            }
+            gTake.open = false;
+            FRESULT r = f_close(&gExport);
+            takeFile(path);
+            if (r == FR_OK) r = f_open(&gExport, path, FA_READ);
+            if (r != FR_OK) return fails((int)r);
+            gTake.open = true;
+            gTake.done = 0;
+            gTake.step = TakeJob::Verify;
+            return Keep::More;
+        }
+        case TakeJob::Verify: {
+            const bool read = f_read(&gExport, gBuf, n, &did) == FR_OK && did == n;
+            gTake.seen = crc32(gBuf, did, gTake.seen);
+            gTake.done += did;
+            if (read && gTake.done < bytes) return Keep::More;
+            if (!read || gTake.seen != gTake.crc || f_size(&gExport) != bytes) {
+                SD_BlockWrites();   // as in fileIs
+                return fails(101);   // 101: it did not read back the same
+            }
+            f_close(&gExport);
+            gFaultStarts = 0;
+            if (gTake.path == gTake.own) it.path = nullptr;
+            gTake.step = TakeJob::Idle;
+            return Keep::Done;
+        }
+        case TakeJob::Idle: break;
     }
-    if (!saved) return false;
-    if (char* p = pathRoom((int)(strlen("REC/") + strlen(file)) + 1)) {
-        strcpy(p, "REC/");
-        strcat(p, file);
-        it.path = p;
-    }
-    memset(it.name, 0, sizeof it.name);
-    memcpy(it.name, file, 7);
-    return true;
+    return Keep::Idle;
+}
+
+bool Card::finishTake() {
+    Keep k;
+    do k = takeSome(true);
+    while (k == Keep::More);
+    return k != Keep::Failed;
 }
 
 int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate) {
     if (lib.count >= kMaxSamples || !frames) return -1;
-    SampleItem& it = lib.items[lib.count];
+    finishTake();   // the one before
+    const int i = lib.count;
+    SampleItem& it = lib.items[i];
     memset(&it, 0, sizeof(it));
     it.length = frames;
     it.rate = rate;
     it.data = cache_ + cacheUsed_;
-    if (!writeTake(lib, it)) {
-        lateTriedAt_ = restarts_;
-        // In memory only, until keepLateTakes. Numbered, as a project finds a sample by its name.
-        static int unsaved = 0;
-        unsaved = unsaved % 99 + 1;
-        memcpy(it.name, kLate, 7);
-        it.name[5] = (char)('0' + unsaved / 10);
-        it.name[6] = (char)('0' + unsaved % 10);
-    }
+    // Its name in memory only, until keepLateTakes. Numbered, as a project finds a sample by its name.
+    static int unsaved = 0;
+    unsaved = unsaved % 99 + 1;
+    memcpy(it.name, kLate, kTakeName);
+    it.name[5] = (char)('0' + unsaved / 10);
+    it.name[6] = (char)('0' + unsaved % 10);
     it.cat = (uint8_t)lib.addCategory("REC");
     placed(it.data, frames);
-    return lib.count++;
+    ++lib.count;
+    beginTake(lib, i);
+    return i;
 }
 
 bool Card::hasLateTakes(const SampleLib& lib, bool anew) const {
+    if (takeGoes()) return true;
     if (anew && lateTriedAt_ == restarts_) return false;
     for (int i = firstCardSample_; i < lib.count; ++i)
         if (isLateTake(lib.items[i])) return true;
@@ -758,9 +873,9 @@ bool Card::hasLateTakes(const SampleLib& lib, bool anew) const {
 }
 int Card::keepLateTakes(SampleLib& lib) {
     int left = 0;
+    bool ok = finishTake();
     for (int i = firstCardSample_; i < lib.count; ++i)
-        if (isLateTake(lib.items[i]) && (left || !writeTake(lib, lib.items[i]))) ++left;
-    if (left) lateTriedAt_ = restarts_;
+        if (isLateTake(lib.items[i]) && !(ok = ok && beginTake(lib, i) && finishTake())) ++left;
     return left;
 }
 
@@ -956,6 +1071,16 @@ Card::Load Card::loadSome(SampleLib& lib, int i) {
     publish(it, gRead.out, gRead.frames, gRead.w.rate);
     if (auditionItem_ == i) auditionItem_ = -1;
     placed(gRead.out, gRead.frames);
+    if (it.untagged) {
+        it.untagged = 0;
+        for (const char* root : {kShippedSamples, "Sample/"}) {
+            char folder[kFolderPath] = "";
+            strcpy(folder, root);
+            strncat(folder, it.path, sizeof(folder) - strlen(folder) - 1);
+            *strrchr(folder, '/') = 0;
+            readTags(lib, i, i + 1, folder, paths_ + pathsCap_);
+        }
+    }
     return Load::Ok;
 }
 
@@ -1000,6 +1125,7 @@ static const SampleSet& inUse(const SampleLib& lib, const Project& pj) {
         if (used[i] && !lib.items[i].data && other > 0 && other <= lib.count) used[other - 1] = true;
         if (isLateTake(lib.items[i])) used[i] = true;   // its only copy
     }
+    if (gTake.step != TakeJob::Idle) used[gTake.item] = true;
     return used;
 }
 
@@ -1225,11 +1351,12 @@ constexpr uint32_t kWavHeader = 44;
 char gExportPath[160];
 uint32_t gExportBytes = 0, gExportCrc = 0, gExportSkip = 0;
 uint8_t gExportHead[kWavHeader];
-bool gExportOpen = false;
 }   // namespace
 
 bool Card::exportOpen(const char* folder, const char* name) {
-    if (!beginWrite() || gExportOpen) return false;
+    if (gExportOpen) return false;
+    finishTake();
+    if (!beginWrite()) return false;
     saveError_ = 0;
     for (const char* d : {"Export", folder}) {
         const FRESULT made = f_mkdir(d);

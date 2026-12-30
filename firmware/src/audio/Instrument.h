@@ -60,6 +60,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // strip is silence there.
     void hearLane(int lane) { heardLane_ = (int8_t)lane; }
     const float* heardLane() const override { return tapped_ ? tap_ : nullptr; }
+    // Main loop: the gain from what it hears to the outputs
+    float heardGain() const { return heardLane_ < 0 ? 1.0f : fader(heardLane_) * main_; }
+    int hearsLane() const { return heardLane_; }
     void giveTake(LaneTake* take) override { take_ = take; }
     void laneGoesOut(bool yes) override { goesOut_ = yes; }
     int hears() const { return pj_->hears - 1; }   // main loop: what the song asks hearLane for. -1: the line input

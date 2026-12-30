@@ -1669,6 +1669,66 @@ int main(int argc, char** argv) {
         ok(effects >= 10 && outside > 3000 && !bad,
            "no effect lets out a sample that is no number, whatever its values are");
     }
+    // A knob that waits for another names it, on its own page, and turned it changes nothing; one that sometimes waits
+    // changes the sound when it does not.
+    for (int e = 0; e < count(); ++e) {
+        const EffectDesc& d = *at(e);
+        if (!d.needs) continue;
+        const auto heard = [&](const int16_t* v, int k) {   // the knob k from end to end
+            Sound was;
+            for (const int16_t to : {d.params[k].lo, d.params[k].hi}) {
+                Lane lane;
+                lane.put(0, &d, 1000);
+                memcpy(lane.s.rec[0].v, v, sizeof(int16_t) * (size_t)d.nParams);
+                lane.s.rec[0].v[k] = to;
+                lane.lay();
+                Sound now;
+                uint32_t rng = 7;
+                for (int b = 0; b < 350; ++b) {
+                    float l[kBlock], r[kBlock];
+                    for (int i = 0; i < kBlock; ++i) l[i] = r[i] = source(SINE, b * kBlock + i, rng);
+                    lane.block(l, r, true);
+                    now.insert(now.end(), l, l + kBlock);
+                    now.insert(now.end(), r, r + kBlock);
+                }
+                if (was.empty()) was = now;
+                else return was != now;
+            }
+            return false;
+        };
+        std::vector<std::vector<int16_t>> all;
+        for (int p = 0; p < d.nPresets; ++p) {
+            const std::vector<int16_t> v(d.presets[p].v, d.presets[p].v + d.nParams);
+            all.push_back(v);
+            for (int k = kOwn; k < d.nParams; ++k)
+                for (const int16_t to : {d.params[k].lo, d.params[k].hi}) {
+                    all.push_back(v);
+                    all.back()[(size_t)k] = to;
+                }
+        }
+        int waiting = 0, unnamed = 0, wrong = 0, dead = 0;
+        // LEVEL and WIDTH do nothing but shape the voices added; HARMONY is what wakes them
+        const auto shapes = [&](int k) { return d.needs(all[0].data(), k) != nullptr; };
+        for (const auto& v : all)
+            for (int k = 0; k < d.nParams; ++k) {
+                const char* const what = d.needs(v.data(), k);
+                if (!what) {
+                    dead += shapes(k) && !heard(v.data(), k);
+                    continue;
+                }
+                ++waiting;
+                int on = -1;
+                for (const uint8_t p : d.pages[v[MODEL]])
+                    if (p != kNoValue && !strcmp(what, d.params[p].name)) on = p;
+                const char* const back = on >= 0 ? d.needs(v.data(), on) : nullptr;
+                unnamed += on < 0 || on == k || (back && !strcmp(back, d.params[k].name));
+                wrong += heard(v.data(), k);
+            }
+        printf("     %s: %d times a knob waits for another\n", d.name, waiting);
+        ok(waiting && !unnamed, "it names another knob of its page, which does not wait for it");
+        ok(!wrong, "until then it changes nothing");
+        ok(!dead, "and awake it changes the sound");
+    }
     printf("%s lane_fx\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }

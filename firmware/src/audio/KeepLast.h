@@ -20,4 +20,10 @@ bool copyLast(const Strip& strip, const Strip::Last& what, int16_t* to, Kept& ou
 // moves down to `to`, which lies at or before the ring.
 void takeRing(const Strip& strip, const Strip::Last& what, int16_t* ring, int16_t* to, Kept& out);
 
+// After either: when Folly heard more than one thing in the take, or another than it hears now, each part is brought to
+// the level it was heard at, but for one gain that all of it still needs on the way to the outputs. That is returned.
+// 0: nothing was done, all of it is of one thing. `gain`, `lane`: of what Folly hears now; `lane` becomes that of the
+// take, or of its last part.
+float levelParts(const Strip::Last& what, float gain, int& lane, Kept& k);
+
 }   // namespace audio

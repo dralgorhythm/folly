@@ -34,6 +34,7 @@
 #include "app/ProjectMark.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
+#include "board/CardTimes.h"
 #include "board/CrashGuard.h"
 #include "board/Session.h"
 #include "engines/ColourParams.h"
@@ -1512,7 +1513,9 @@ static void testTakes() {
         int16_t* at = board::card.lendPool(room);
         CHECK(at != nullptr && room >= frames);
         for (uint32_t i = 0; i < frames; ++i) at[i] = (int16_t)(i * 7 + mark);
-        return board::card.keepRecording(*lib, frames, 44100);
+        const int n = board::card.keepRecording(*lib, frames, 44100);
+        board::card.keepLateTakes(*lib);
+        return n;
     };
     auto whole = [&](const char* path, int mark, bool& there) {
         static FIL f;
@@ -1673,6 +1676,91 @@ static void testTakes() {
           !memcmp(lib->items[late].data, was.data(), was.size() * 2));
     CHECK(problems(true) == 0);
     printf("  takes: made with no card, on the card once it is back\n");
+
+    // while a song plays: a piece a pass
+    using Keep = board::Card::Keep;
+    const auto begin = [&](int mark) {
+        size_t room = 0;
+        int16_t* at = board::card.lendPool(room);
+        for (uint32_t i = 0; i < frames; ++i) at[i] = (int16_t)(i * 7 + mark);
+        const int n = board::card.keepRecording(*lib, frames, 44100);
+        board::card.endLend();
+        return n;
+    };
+    const auto comes = [&](bool checked) {
+        baseCard();
+        CHECK(boot());
+        new (lib) SampleLib;
+        board::card.indexSamples(*lib);
+        board::card.openPool();
+        while (checked && board::card.checkSome()) {}
+    };
+    comes(true);
+    int n = begin(1), pieces = 0;
+    char named[48];
+    lib->keyOf(n, named, sizeof named);
+    CHECK(board::card.takeGoes() && !strcmp(named, "REC/REC0001.wav") && board::card.lastSaveError() == 0);
+    project(1);
+    pj->sounds[0].engine = core::unit::Sampler;
+    pj->sounds[0].params[0] = (int16_t)n;
+    CHECK(board::card.beginKeep(*pj, {1, true}, *lib));   // the song beside it
+    Keep k = Keep::More, song = Keep::More;
+    long most = 0;
+    const auto moved = [] { return sd::stats.sectorsWritten + sd::stats.sectorsRead; };
+    while (k == Keep::More) {
+        const long was = moved();
+        k = board::card.takeSome();
+        most = std::max(most, moved() - was);
+        ++pieces;
+        if (song == Keep::More) song = board::card.keepSome();
+    }
+    while (song == Keep::More) song = board::card.keepSome();
+    CHECK(k == Keep::Done && song == Keep::Done && !board::card.takeGoes() && !board::card.hasLateTakes(*lib));
+    CHECK(whole("Sample/REC/REC0001.wav", 1, there) && there);
+    CHECK(problems(true) == 0);
+    printf("  takes: in %d pieces of %ld sectors at most, a song kept meanwhile\n", pieces, most);
+    CHECK(most < 40);
+
+    // the card goes at any piece: it stays in memory under another name, and goes to the card that comes back
+    int gone = 0;
+    for (int at = 0; at < pieces; ++at) {
+        comes(true);
+        n = begin(2);
+        for (int i = 0; i < at; ++i) CHECK(board::card.takeSome() == Keep::More);
+        pin(false);
+        loopFor(200);
+        CHECK(board::card.takeSome() == Keep::Failed && board::card.lastSaveError() != 0);
+        CHECK(!strncmp(lib->items[n].name, "UNSAV", 5) && !lib->items[n].path && lib->items[n].data);
+        pin(true);
+        CHECK(loopFor(200) == 1 && board::card.hasLateTakes(*lib, true));
+        CHECK(board::card.keepLateTakes(*lib) == 0 && !strncmp(lib->items[n].name, "REC", 3));
+        char path[48] = "Sample/";
+        CHECK(lib->items[n].path && whole(strcat(path, lib->items[n].path), 2, there) && there);
+        ++gone;
+    }
+    printf("  takes: the card pulled out at each of %d pieces\n", gone);
+
+    // it waits for the card's check; a name the list doesn't have is left alone; the next take ends the one before
+    comes(false);
+    static FIL other;
+    CHECK(f_mkdir("Sample/REC") == FR_OK &&
+          f_open(&other, "Sample/REC/REC0001.wav", FA_CREATE_NEW | FA_WRITE) == FR_OK);
+    CHECK(f_close(&other) == FR_OK);
+    SampleItem& odd = lib->items[lib->count++];   // no take's name
+    odd = {};
+    odd.path = "REC/REC20260101.wav";
+    n = begin(3);
+    CHECK(board::card.takeSome() == Keep::Idle && board::card.takeGoes());
+    while (board::card.checkSome()) {}
+    CHECK(board::card.takeSome() == Keep::More);
+    const int second = begin(4);
+    CHECK(!strcmp(lib->items[n].path, "REC/REC0002.wav") && whole("Sample/REC/REC0002.wav", 3, there) && there);
+    CHECK(board::card.keepLateTakes(*lib) == 0 && !strcmp(lib->items[second].path, "REC/REC0003.wav"));
+    CHECK(whole("Sample/REC/REC0003.wav", 4, there) && there);
+    n = begin(5);   // an export writes through the same file: the take is finished first
+    CHECK(board::card.takeSome() == Keep::More && board::card.exportOpen("Song", "x.wav") && !board::card.takeGoes());
+    CHECK(whole("Sample/REC/REC0004.wav", 5, there) && there && !board::card.exportClose(false));
+    CHECK(problems(true) == 0);
 }
 
 // Heap blocks of a backdrop's size are counted, as the board's SDRAM never gives one back.
@@ -2186,7 +2274,7 @@ static void testStripRoom() {
                 pool = at + n - all;
                 ++lent;
             }
-        } else if (lib->count < kMaxSamples - 1 && step % 5 == 0 && takes < 20) {   // a take beside it
+        } else if (lib->count < kCardSamples - 1 && step % 5 == 0 && takes < 20) {   // a take beside it
             size_t room = 0;
             int16_t* const at = board::card.lendPool(room);
             const uint32_t n = 5000;
@@ -2199,6 +2287,10 @@ static void testStripRoom() {
             }
             board::card.endLend();
         }
+        const int last = lib->count - 1;
+        const bool goes = board::card.takeGoes();
+        if (step % 3 == 0) CHECK(board::card.takeSome() != board::Card::Keep::Failed);
+        CHECK(!goes || lib->items[last].data);   // its only copy until then
         render();
         const int16_t* const edge = pool ? pool + (all - board::card.top()) : nullptr;
         for (int k = first; k < lib->count; ++k) {
@@ -3025,6 +3117,53 @@ static void testWorkSetAside() {
     CHECK(runs > 0 && lost == 0 && unclean == 0);
 }
 
+// The timings of a session's `files gov` (issue 2546) leave the card as it was, also after a power cut.
+static void testFileTimes() {
+    baseCard();
+    CHECK(boot());
+    CHECK(f_mkdir("Sample/REC") == FR_OK);
+    wav("Sample/REC/REC0001.WAV", 7, 200000);   // longer than a preview
+    for (int i = 0; i < 4; ++i) wav(("Sample/Kick/K" + std::to_string(i) + ".WAV").c_str(), 9, 9000);
+    CHECK(boot());
+    static SampleLib own;
+    memset(&own, 0, sizeof own);
+    CHECK(board::card.indexSamples(own) == 6);
+    board::card.openPool();
+    project(1);
+    int lane = 0;
+    while (pj->sounds[lane].engine != core::unit::Sampler || pj->sounds[lane].mute) ++lane;
+    const int16_t had = pj->sounds[lane].params[0];
+    FILINFO fi;
+    static board::CardTimes t;
+    int heard = 0;
+    uint32_t now = 1000;
+    char line[600];
+    const auto gone = [&] { return f_stat(board::CardTimes::kFolder, &fi) == FR_NO_FILE; };
+    for (int part = 0; part < board::CardTimes::kTimings; ++part) {
+        t.begin(part, now);
+        for (const uint32_t from = now; now - from < 60000 && !t.step(*pj, own, now);) {
+            now += 5;
+            if (t.ownsFeed()) heard += own.items[pj->sounds[lane].params[0]].data != nullptr;
+        }
+        t.line(line, sizeof(line));
+        printf("  %s", line);
+        CHECK(strstr(line, " error=0 ") != nullptr);
+        t.end(*pj);
+        CHECK(!t.ownsFeed() && pj->sounds[lane].params[0] == had);
+        if (strstr(line, "files clear")) CHECK(gone());
+    }
+    CHECK(gone() && heard > 1000 && problems(true) == 0);
+
+    t.begin(1, now);
+    for (int i = 0; i < 3; ++i) t.step(*pj, own, now);
+    CHECK(!gone());
+    board::CardTimes next;
+    int took = 0;
+    while (next.clearSome()) ++took;
+    CHECK(gone() && took == 3 * board::CardTimes::kInEach + 3 + 1 && problems(true) == 0);
+    printf("  file timings: the card is as before, after a power cut too\n");
+}
+
 // In pieces with the keys polled between: the same audio as one read whole, and nothing half published.
 static void testReadsInPieces() {
     baseCard();
@@ -3311,7 +3450,7 @@ static void testHandsHaveTheirOwnFolder() {
     CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K21 next=3") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
-    for (const char* run : {"K25", "K25 next=1", "K25 next=2", "K26", "K26 next=3"})
+    for (const char* run : {"K26", "K26 next=3", "K27", "K27 next=1", "K27 next=9"})
         CHECK(homeAt(run) == std::string(board::kLiveHome) + "/");
     CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
@@ -3390,7 +3529,7 @@ static void testFullSampleList() {
     baseCard();
     CHECK(boot());
     SampleLib* lib = new SampleLib;
-    const int had = board::card.indexSamples(*lib);
+    board::card.indexSamples(*lib);
     static FATFS fs;
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
     constexpr int kFiles = kMaxSamples + 3, kFolder = 100;
@@ -3406,16 +3545,83 @@ static void testFullSampleList() {
     CHECK(boot());
     new (lib) SampleLib;
     sd::resetCounts();
-    CHECK(board::card.indexSamples(*lib) == kMaxSamples && lib->count == kMaxSamples);
-    CHECK(board::card.samplesIgnored() == had + kFiles - kMaxSamples);
+    CHECK(board::card.indexSamples(*lib) == kCardSamples && lib->count == kCardSamples);
+    // files of a folder not opened aren't counted
+    CHECK(board::card.samplesIgnored() > 0 && board::card.foldersIgnored() > 0);
     int lost = 0, unsorted = 0;
     for (int i = 0; i < lib->count; ++i) {
         lost += lib->find(lib->items[i].path) != i;
         unsorted += i > 0 && strcmp(lib->items[i - 1].path, lib->items[i].path) >= 0;
     }
     CHECK(lost == 0 && unsorted == 0);
-    printf("  a full list: %d samples, %d told as ignored, %ld sectors read\n", lib->count,
-           board::card.samplesIgnored(), (long)sd::stats.sectorsRead);
+
+    // a song's samples that found no place in the list are kept, and play
+    CHECK(f_mkdir("Sample/F00/Mine") == FR_OK);
+    for (int l = 0; l < cap::kLanes; ++l) {
+        char p[48];
+        snprintf(p, sizeof p, "Sample/F00/Mine/%d.wav", l);
+        wav(p, (int16_t)(100 * (l + 1)), 500);
+    }
+    const std::string tags = "0.wav\t-\t69\t-\t-\t-\t-6.0\n";
+    putFile("Sample/F00/Mine/TAGS.TXT", {tags.begin(), tags.end()});
+    SampleLib* small = new SampleLib;
+    makeDefaultProject(*pj);
+    for (int l = 0; l < cap::kLanes; ++l) {
+        char p[24];
+        snprintf(p, sizeof p, "F00/Mine/%d.wav", l);
+        small->pathRoom = lib->pathRoom;
+        pj->sounds[l].engine = core::unit::Sampler;
+        pj->sounds[l].params[0] = (int16_t)small->addMissing(p);
+        CHECK(pj->sounds[l].params[0] == l && lib->find(p) < 0);
+    }
+    CHECK(board::card.saveSlot(6, *pj, *small));
+    delete small;
+    int missing = 0;
+    for (int round = 0; round < 2; ++round) {
+        CHECK(boot());
+        new (lib) SampleLib;
+        CHECK(board::card.indexSamples(*lib) == kCardSamples);
+        board::card.openPool();
+        CHECK(board::card.loadSlot(6, *pj, *scratch, *lib, missing) && missing == cap::kLanes);
+        for (int l = 0; l < cap::kLanes; ++l) {
+            const int i = pj->sounds[l].params[0];
+            CHECK(i >= kCardSamples && board::card.ensureLoaded(*lib, i) == board::Card::Load::Ok &&
+                  lib->items[i].data[0] == 100 * (l + 1) && lib->items[i].root == (l ? 0 : 69));
+        }
+        CHECK(board::card.loadSlot(6, *pj, *scratch, *lib, missing) && missing == 0);
+        ++pj->bpm;
+        CHECK(board::card.saveSlot(6, *pj, *lib));
+    }
+
+    // the paths' memory is full before the list: the same places are kept
+    baseCard();
+    CHECK(boot() && f_mkdir("Sample/Long") == FR_OK);
+    const std::string tail(200, 'x');
+    for (int i = 0; i < 800; ++i) putFile(("Sample/Long/" + std::to_string(i) + tail + ".wav").c_str(), {'R'});
+    CHECK(boot());
+    new (lib) SampleLib;
+    CHECK(board::card.indexSamples(*lib) < 800 && board::card.samplesIgnored() > 0);
+    for (int i = 0; i < 128 - kTakePlaces; ++i)
+        CHECK(lib->addMissing(
+                  ("Gone/A sample of some fifty letters, a long name " + std::to_string(i) + ".wav").c_str()) >= 0);
+    // whatever names fill, the last places and paths stay a take's
+    while (lib->pathRoom(12)) {}
+    const auto take = [&] {
+        size_t room = 0;
+        int16_t* const to = board::card.lendPool(room);
+        for (int i = 0; i < 400; ++i) to[i] = 7777;
+        board::card.endLend();
+        return board::card.keepRecording(*lib, 400, 44100);
+    };
+    for (int i = 0; i < kTakePlaces; ++i) {
+        const int at = take();
+        CHECK(at >= 0 && lib->items[at].path);
+    }
+    new (lib) SampleLib;
+    board::card.indexSamples(*lib);
+    lib->count = kMaxSamples - kTakePlaces;
+    CHECK(lib->addMissing("Gone/One more.wav") < 0);
+    printf("  a full list: its last places keep a song's missing samples\n");
     delete lib;
 }
 
@@ -3798,7 +4004,7 @@ static void testShippedFolder() {
     CHECK(loadPhrases(pb, *scratch, 0, 0, &skipped) == 2 && skipped == 0 && !strcmp(pb.at(0).name, "NEW") &&
           !strcmp(pb.at(1).name, "MINE"));
     new (lib) SampleLib;
-    lib->count = kMaxSamples - 4;   // exactly these four: a file in both folders takes one place
+    lib->count = kCardSamples - 4;   // exactly these four: a file in both folders takes one place
     CHECK(board::card.indexSamples(*lib) == 4);
     new (lib) SampleLib;
     CHECK(board::card.indexSamples(*lib) == 4);
@@ -4524,7 +4730,7 @@ static void testFullStart() {
         samples += wav;
     }
     constexpr int kFolder = 80;
-    for (int i = 0; samples < kMaxSamples; ++samples, ++i) {
+    for (int i = 0; samples < kCardSamples; ++samples, ++i) {
         char at[64];
         snprintf(at, sizeof at, "Sample/Folder %02d/Sample name %03d.wav", i / kFolder, i % kFolder);
         put(at, {1});
@@ -4550,7 +4756,7 @@ static void testFullStart() {
     static SampleLib all;
     ms();
     CHECK(board::card.mount());
-    CHECK(board::card.indexSamples(all) == kMaxSamples);
+    CHECK(board::card.indexSamples(all) == kCardSamples);
     const double list = ms();
     board::card.beginKits(bank);
     const double kitList = ms();
@@ -4728,6 +4934,7 @@ static void testMissingSamples() {
     for (int i = 0; i < 4000; ++i) to[i] = 7777;
     board::card.endLend();
     pj->sounds[4].params[0] = (int16_t)board::card.keepRecording(*lib, 4000, 44100);
+    CHECK(board::card.keepLateTakes(*lib) == 0);
     CHECK(board::card.saveSlot(2, *pj, *lib));
     CHECK(board::card.loadSlot(2, *pj, *scratch, *lib, missing) && missing == 1);
     const int take = pj->sounds[4].params[0];
@@ -4775,7 +4982,7 @@ void testCard() {
     testSessionLeavesARelease({"K21B", "PLAY"});
     testSessionLeavesARelease({"K23", "PLAY"});
     testSessionLeavesARelease({"K24", "PLAY"});
-    testSessionLeavesARelease({"K25", "PLAY"});
+    testSessionLeavesARelease({"K27", "PLAY"});
     testSessionLeavesARelease({"K26", "PLAY"});
     testHandsComeAfterTheCables();
     testHandsHaveTheirOwnFolder();
@@ -4797,6 +5004,7 @@ void testCard() {
     testFolderGrowth();
     testFolderTail();
     testSoak();
+    testFileTimes();
     testTakes();
     testFullCache();
     testMissingSamples();

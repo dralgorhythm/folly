@@ -58,4 +58,33 @@ void takeRing(const Strip& strip, const Strip::Last& what, int16_t* ring, int16_
     memmove(to, ring, frames * sizeof *to);
 }
 
+float levelParts(const Strip::Last& what, float gain, int& lane, Kept& k) {
+    const uint32_t frames = k.line[k.bars ? k.bars : 1], from = what.line[k.bars ? what.bars - k.bars : 0];
+    struct Part {
+        uint32_t end;
+        float gain;
+    } part[Strip::kTurns + 1];
+    int parts = 0;
+    for (int i = 0; i <= what.turns; ++i) {
+        const int32_t at = i < what.turns ? (int32_t)(what.turn[i].at - from) : (int32_t)frames;
+        if (at <= 0) continue;   // before the take
+        part[parts++] = {at < (int32_t)frames ? (uint32_t)at : frames, i < what.turns ? what.turn[i].gain : gain};
+        if (at < (int32_t)frames) continue;
+        if (i < what.turns) lane = what.turn[i].lane;
+        break;
+    }
+    if (parts < 2) return 0.0f;
+    float most = 0.0f;
+    for (int i = 0; i < parts; ++i) most = part[i].gain > most ? part[i].gain : most;
+    if (most <= 0.0f) return 0.0f;   // all of it was turned down: as it is
+    uint32_t at = 0;
+    for (int i = 0; i < parts; ++i) {
+        const float by = part[i].gain / most;
+        if (by < 1.0f)
+            for (uint32_t j = at; j < part[i].end; ++j) k.at[j] = (int16_t)((float)k.at[j] * by);
+        at = part[i].end;
+    }
+    return most;
+}
+
 }   // namespace audio

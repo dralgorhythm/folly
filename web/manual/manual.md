@@ -494,7 +494,7 @@ The big one is the sound you hear. An amber ring means it is only on trial.
 - While the song plays, the lane's own steps wait until you have let go for a bar. With {{key:REC}} on they go on, and what you play is written with them, just as you heard it. A step you play over loses its `PROB`, `ENERGY` and `CHORD`.
 - {{knob:NOTES/PITCH}} still counts: on `IN KEY` and `TO CHORD` a key outside the scale or chord plays the nearest note in it. A MIDI keyboard always sounds as you press it.
 
-**Let the notes play by themselves**: with the lane keys as a keyboard, go to one of those six pages and press {{key:PRINT}}. Now each key you tap lights a note. One is struck every half bar, two or more take turns. They follow the key or the chords as the lane does. Tap a lit key to put it out. {{key:PRINT}} again on any page, {{key:STOP}} or another lane puts them all out.
+**Let the notes play by themselves**: with the lane keys as a keyboard, go to one of those six pages and press {{key:PRINT}}. Each key you tap lights a note, struck every half bar; two or more take turns. They follow the key or the chords as the lane does. Tap a lit key to put it out. {{key:PRINT}} again on any page, {{key:STOP}} or another lane puts them all out.
 
 A key blinks when the semitone over it is lit. {{key:MUTE}} silences lit notes with their lane, and they are never written. To keep a phrase or a world as steps with {{key:PRINT}}, make the lane keys lanes again first.
 
@@ -502,7 +502,7 @@ A key blinks when the semitone over it is lit. {{key:MUTE}} silences lit notes w
 
 An engine is a way of making sound. To hear what one can do, turn {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}, and the shelf holds only its sounds.
 
-To put your lane on another engine, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}}, there or on the top left knob of {{key:EXCITE}}. The lane plays a plain sound that suits its job, for you to shape. Its notes, colour and effects stay. Step locks on the old engine's knobs go, and the screen says how many. {{key:UNDO}} brings it all back.
+To put your lane on another engine, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}}, there or on the top left knob of {{key:EXCITE}}. The lane plays a plain sound that suits its job. Its notes, colour and effects stay. Step locks on the old engine's knobs go, and the screen says how many. {{key:UNDO}} brings it all back.
 
 {{engines}}
 
@@ -575,7 +575,7 @@ Put a loop on the lane. {{key:EXCITE}} has a page `SLICE`: turn {{knob:SAMPLER/M
 {{screen:SLICE EDIT|One slice}}
 
 ### Loops
-On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}} and {{knob:SAMPLER/END}} around the part to repeat. If the join clicks, turn up {{knob:SAMPLER/XFADE}}, or let {{knob:SAMPLER/AUTO}} find a better place. {{knob:SAMPLER/LOOP IN}} plays what comes before the loop once, so a real attack can lead into a note without an end.
+On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}} and {{knob:SAMPLER/END}} around the part to repeat. If the join clicks, turn up {{knob:SAMPLER/XFADE}}, or let {{knob:SAMPLER/AUTO}} find a better place. {{knob:SAMPLER/LOOP IN}} plays what comes before the loop once, so an endless note keeps its real attack.
 
 ## recording | Recording
 
@@ -863,7 +863,7 @@ If something still waits for the bar line, {{key:UNDO}} calls that off first. If
 - **Delete one of yours**: hold {{key:CLEAR}} and press {{key:OK}}. It asks, and the same again deletes it.
 
 ### Load while the music plays
-The next song comes in on the bar line, without a stop, and as loud as the old one. (Folly learns the level of your own song as it plays: give it ten seconds before you save.) If the old song is playing its last slot, the new one waits for the end of it; press {{key:OK}} again and it comes on the next bar line instead. {{key:UNDO}} changes back the same way.
+The next song comes in on the bar line, without a stop, and as loud as the old one. (Folly learns the level of your own song as it plays: give it ten seconds before you save.) In its last slot the old song plays to its end first; press {{key:OK}} again for the next bar line. {{key:UNDO}} changes back the same way.
 
 ### Changes you haven't saved
 A small red dot before the page's name, in the line at the bottom, means the song has unsaved changes. Load another song over it, and this is what stays:

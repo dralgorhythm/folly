@@ -613,6 +613,27 @@ void onlyTuneIsPitch() {
 }
 }   // namespace
 
+// LEVEL with HARMONY off: dim, says what it waits for while the hand is on it, and still turns
+void waitsForAnother() {
+    Player p;
+    bassSong(p);
+    p.press(Key::ModK);
+    p.choose("VOICE TUNE");
+    p.press(Key::Spare);
+    int harmony = -1, level = -1;
+    for (int i = 0; i < cap::kPageKnobs; ++i) {
+        if (!strcmp(p.cell(i).label.c_str(), "HARMONY")) harmony = i;
+        if (!strcmp(p.cell(i).label.c_str(), "LEVEL")) level = i;
+    }
+    ok(harmony >= 0 && level >= 0 && p.cell(level).idle && !p.cell(level).dis, "LEVEL is dim while HARMONY is OFF");
+    const std::string was = p.value(level);
+    p.turn(level, 1);
+    const char* const what = p.r.ui->slotPages().waitsFor(level);
+    ok(what && !strcmp(what, "HARMONY") && p.value(level) != was, "it says what it waits for, and turns");
+    p.turn(harmony, 1);
+    ok(!p.cell(level).idle && !p.r.ui->slotPages().waitsFor(level), "with HARMONY on it is lit");
+}
+
 int main() {
     ok(fx::lane::count() < 16, "room in the picker for every effect (SlotPages.h kMostEffects)");
     delayBeforeACrush();
@@ -632,6 +653,7 @@ int main() {
     copiesToAnotherLane();
     moversByHand();
     onlyTuneIsPitch();
+    waitsForAnother();
     printf("slot pages: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

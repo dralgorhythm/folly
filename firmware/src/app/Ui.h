@@ -355,6 +355,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
         kept_.slot = INT16_MIN;
         keepDue_ = true;
     }
+    void takeFailed();   // the last one kept did not reach the card
     void cardNews(Toast why);
     int slot() const { return slot_; }
     int nameCursor() const { return projectMode_.names() ? projectMode_.nameCursor() : -1; }
