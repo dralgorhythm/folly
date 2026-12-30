@@ -510,12 +510,16 @@ void Dig::go() {
     p_.dirty();
 }
 
+bool Dig::listed(const char* path) const {
+    Names n;
+    return names(path, n) && p_.samples().find(n.key) >= 0;
+}
+
 // Before the songs are asked: nothing saved from here on names the old one.
 void Dig::renames() {
     here_ = plays(from_);
     p_.files().movedFile(from_, to_);
-    Names n;
-    here_ |= names(from_, n) && p_.samples().find(n.key) >= 0;   // no room for the new name
+    here_ |= listed(from_);   // no room for the new name
     asks();
 }
 

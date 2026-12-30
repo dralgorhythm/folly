@@ -77,6 +77,7 @@ class Dig {
     bool names(int row, Names& out) const;
     bool songPlays(const Names& n) const;   // the song in hand
     __attribute__((noinline)) bool plays(const char* path) const;   // its names lie on the stack only while it asks
+    __attribute__((noinline)) bool listed(const char* path) const;
     __attribute__((noinline)) bool mayGo();
     void hide(const char* path, bool on);
     static constexpr uint32_t kReadMs = 600;   // a press counts once the answer can have been read
@@ -86,7 +87,7 @@ class Dig {
     void usersOf(Str<32>& out) const;
     void go();   // the name is right
     void carry();   // a file on its way: a piece a pass
-    __attribute__((noinline)) void renames();   // its names lie on the stack only while it runs
+    void renames();
     void arrives();   // it is there and reads back
     void ends();
     char* stem() { return to_ + stem_; }
