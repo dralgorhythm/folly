@@ -4,7 +4,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 
 namespace nemesis::dsp {
 // The FDN reverb HALL runs on: mono in, a wet stereo pair out. From CATHODE (see THIRD_PARTY_NOTICES.md), changed here.
@@ -12,9 +11,10 @@ namespace nemesis::dsp {
 //   in → HP → LP → pre-delay → Schroeder allpasses → 8 delay lines (Jot's network) → tonal correction → L, R
 //   each line: read → tap → damping → DC block → gain → the mix over all lines → written back with the input
 //
-// The mix is unitary, so the decay is set by the lines' gains and damping alone. prepare() allocates: never from the
-// interrupt, nor while it may run this. Setters only store. resolveControls() does the libm work, from the sample loop
-// at a chunk's boundary and only after a setter; the rest of the loop calls no libm and allocates nothing.
+// The mix is unitary, so the decay is set by the lines' gains and damping alone. The lines lie in memory the owner
+// lends: prepare(), useLines(), reset(), never from the interrupt, nor while it may run this. Setters only store.
+// resolveControls() does the libm work, from the sample loop at a chunk's boundary and only after a setter; the rest of
+// the loop calls no libm and allocates nothing.
 class ReverbCore {
    public:
     struct Stereo {
@@ -46,7 +46,9 @@ class ReverbCore {
     //   v[n] = x[n] − g·v[n−D],  y[n] = g·v[n] + v[n−D],  H(z) = (g + z^−D) / (1 + g·z^−D)
     class Allpass {
        public:
-        void prepare(int maxDelaySamples);
+        int prepare(int maxDelaySamples);   // returns the samples it wants
+        void useLine(Real* line) noexcept { buf_ = line; }
+        int size() const noexcept { return size_; }
         void reset() noexcept;
 
         void setDelaySamples(int d) noexcept {
@@ -57,15 +59,15 @@ class ReverbCore {
         Real process(Real x, Real g) noexcept {
             if (size_ <= 0) return x;
 
-            const Real vD = buf_[static_cast<std::size_t>((pos_ + size_ - delay_) & mask_)];
+            const Real vD = buf_[(pos_ + size_ - delay_) & mask_];
             const Real v = x - g * vD;
-            buf_[static_cast<std::size_t>(pos_)] = v;
+            buf_[pos_] = v;
             pos_ = (pos_ + 1) & mask_;
             return g * v + vD;
         }
 
        private:
-        std::vector<Real> buf_;
+        Real* buf_ = nullptr;
         int size_ = 0;
         int mask_ = 0;
         int pos_ = 0;
@@ -125,15 +127,18 @@ class ReverbCore {
         v[7] = a7 * s8;
     }
 
-    // Allocates and clears. Not from the interrupt.
-    void prepare(Real sampleRate, Real maxLineDelayMs = 200.0, Real maxPreDelayMs = 150.0);
+    // Returns how many samples useLines() has to lend. reset() comes after both.
+    std::size_t prepare(Real sampleRate, Real maxLineDelayMs = 200.0, Real maxPreDelayMs = 150.0);
+    // `room` may be another's while this one is not run: resetSome() through all of it before it runs again.
+    void useLines(Real* room) noexcept;
 
     // Also starts the LFOs' phases again, so a render repeats bit for bit. Writes every line: see resetSome().
     void reset() noexcept;
 
     // reset() in parts, for the audio interrupt, which can't write every line at once. Each call silences up to
-    // maxSamples more; the one that finishes does the rest of reset() and returns true.
-    bool resetSome(int maxSamples) noexcept;
+    // maxSamples more, `at` 0 for the first, and returns the next one's `at`; the one that finishes does the rest of
+    // reset() and returns -1.
+    int resetSome(int maxSamples, int at) noexcept;
 
     // The setters take effect together at the next chunk.
 
@@ -345,7 +350,11 @@ class ReverbCore {
     bool glide_ = false, canGlide_ = false;
     void glideChunk() noexcept;
 
-    std::vector<Real> lineBuf_;   // kLines × lineStride_
+    // Every ring is written at one place in step with the others, so they stand this many samples further apart than a
+    // power of two: each write is in a D-cache set of its own.
+    static constexpr int kApart = 261;
+    Real* lineBuf_ = nullptr;   // kLines × lineStride_, then preBuf_'s, then each diffuser's
+    int preAt() const noexcept { return kLines * lineStride_ + kApart / 2; }   // between two of the lines' sets
     std::array<Real, kLines> requestedDelay_{};
     std::array<Real, kLines> lineDelay_{};
     std::array<Real, kLines> decayGain_{};
@@ -359,10 +368,9 @@ class ReverbCore {
     std::array<Real, kDiffusers> diffuserMs_{};
     Real diffusion_ = 0.7;
 
-    std::vector<Real> preBuf_;
-    std::size_t clearPos_ = 0;   // resetSome()'s
+    Real* preBuf_ = nullptr;
     void resetState() noexcept;   // reset() after the buffers
-    int preSize_ = 0;
+    int preSize_ = 0, wanted_ = 0;
     int preMask_ = 0;
     int prePos_ = 0;
     Real preDelaySamples_ = 0.0;

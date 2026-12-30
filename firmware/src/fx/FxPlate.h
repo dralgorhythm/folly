@@ -1,7 +1,7 @@
 #ifndef __FX_PLATE_H
 #define __FX_PLATE_H
 
-#include <vector>
+#include <stddef.h>
 
 // PLATE, ROOM and CLOUD: the Griesinger/Dattorro figure-eight, laid out as Mutable Instruments' fx_engine does it (MIT;
 // Clouds, Rings). Four input allpasses, then two arms (allpass, allpass, delay, damping) that feed each other. ROOM
@@ -13,7 +13,10 @@ namespace fx {
 class FxPlate {
    public:
     enum Layout { PLATE, ROOM, CLOUD };
-    void prepare(float sampleRate);   // allocates the ring: boot only
+    size_t prepare(float sampleRate);   // boot only. Returns how many samples useLines() has to lend
+    // `room` may be another's while this one is not run: clearSome() through all of it before it runs again. Then
+    // reset().
+    void useLines(float* room) { ring_ = room; }
     void setLayout(Layout l) { layout_ = l; }
     // Control rate: 0..1, seconds, Hz, ms, 0..1, Hz, 0..1. character01: PLATE's input allpasses, ROOM's early level,
     // CLOUD's shimmer. decaySec <= 0 freezes. glideSize or applySize moves the lines to size01.
@@ -26,9 +29,9 @@ class FxPlate {
     // DECAY has asked for another size: call glideSize or applySize
     bool resized() const { return layout_ == ROOM && grow_ != grown_; }
     void process(const float* in, float* outL, float* outR, int n, float scale = 1.0f);
-    // Silences up to `samples` more of the rings; true once done and the state clear. The interrupt can't write 256 KB
-    // at once.
-    bool clearSome(int samples);
+    // Silences up to `samples` more of the rings, `at` 0 for the first call, and returns the next one's `at`: -1 once
+    // done and the state clear. The interrupt can't write 256 KB at once.
+    int clearSome(int samples, int at);
     void reset();   // all at once: main loop or boot
     // for tests: the most samples one clear call wrote
     int writePeak() const { return writePeak_; }
@@ -46,8 +49,8 @@ class FxPlate {
     // 6 and 9 the arms' delays, 10 the pre-delay
     static constexpr bool isShort(int line) { return line != 6 && line < 9; }
     alignas(32) float short_[kShort] = {};   // a cache line
-    std::vector<float> ring_;   // the long lines; a multiple of kShort, so one pointer serves both
-    int mask_ = 0, wp_ = 0, base_[kLines] = {}, len_[kLines] = {}, clearPos_ = 0, writePeak_ = 0;
+    float* ring_ = nullptr;   // the long lines, mask_ + 1; a multiple of kShort, so one pointer serves both
+    int mask_ = 0, wp_ = 0, base_[kLines] = {}, len_[kLines] = {}, writePeak_ = 0;
     // glideSize: a line's region holds its last samples whatever its length, so a read at the new length is there
     // already. The moving line is read from a stand-in, a spare line that glide() writes ahead of each block with the
     // two reads faded.

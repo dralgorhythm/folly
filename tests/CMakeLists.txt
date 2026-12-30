@@ -1157,6 +1157,12 @@ target_compile_definitions(fx_switch PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_switch PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_switch PRIVATE fw_dsp_float)
 add_test(NAME fx_switch COMMAND fx_switch)
+add_executable(fx_reverb_room fx/fx_reverb_room.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the reverb's engines share one room: none hears another, and none needs more
+target_include_directories(fx_reverb_room PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_reverb_room PRIVATE FX_HALF_RATE=1)
+target_compile_options(fx_reverb_room PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_reverb_room PRIVATE fw_dsp_float)
+add_test(NAME fx_reverb_room COMMAND fx_reverb_room)
 add_executable(fx_slots fx/fx_slots.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # send slots A/B: routing, swap, ring-out, the chorus column
 target_include_directories(fx_slots PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_slots PRIVATE FX_HALF_RATE=1)

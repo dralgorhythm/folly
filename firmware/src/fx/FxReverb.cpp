@@ -41,7 +41,17 @@ DBOY_COLD void FxReverb::prepare(float sr) {
 #else
     const float coreSr = sr;
 #endif
-    core_.prepare(coreSr, kLineMs[7] * kSizeMax + 2.0f, 200.0f);
+    using nemesis::dsp::Real;   // a double in some builds, never the board's
+    wants_[(int)Engine::Core] =
+        core_.prepare(coreSr, kLineMs[7] * kSizeMax + 2.0f, 200.0f) * (sizeof(Real) / sizeof(float));
+    wants_[(int)Engine::Plate] = plate_.prepare(sr);
+    wants_[(int)Engine::Spring] = spring_.prepare(sr);
+    size_t most = 0;
+    for (size_t n : wants_) most = n > most ? n : most;
+    room_.assign(most, 0.0f);
+    core_.useLines(reinterpret_cast<Real*>(room_.data()));
+    plate_.useLines(room_.data());
+    spring_.useLines(room_.data());
     for (int i = 0; i < 4; ++i) core_.setDiffuserDelayMs(i, kDiffMs[i]);
     core_.setDiffusion(kHallDiffusion);
     core_.setInputLpHz(10000.0f);
@@ -55,13 +65,13 @@ DBOY_COLD void FxReverb::prepare(float sr) {
     width_.snap(1.0f);
     inG_.setTime(kFreezeInMs, sr);
     inG_.snap(1.0f);
-    plate_.prepare(sr);
-    spring_.prepare(sr);
+    plate_.reset();
+    spring_.reset();
     appliedSize_ = -1.0f;
     applyLines();
     core_.reset();
     pristine_ = true;
-    clearing_ = false;   // every memory is silent, so a change under way lands
+    clearedTo_ = -1;   // every memory is silent, so a change under way lands
     model_ = pending_;
     land();
 }
@@ -133,7 +143,7 @@ DBOY_COLD void FxReverb::set(float size01, float decaySec, float dampHz, float p
     if (pending_ != model_) voice(pending_);
     return_ = returnLin;
     level();
-    if ((fabsf(size_ - appliedSize_) < 0.004f && !plate_.resized()) || clearing_) return;
+    if ((fabsf(size_ - appliedSize_) < 0.004f && !plate_.resized()) || clearing()) return;
     if (pristine_) {
         applyLines();
         return;
@@ -179,27 +189,24 @@ void FxReverb::wake() {
         model_ = pending_;
         level();
         ret_.snap(ret_.tgt);
-        clearing_ = true;
+        clearedTo_ = 0;
     }
 }
 
 float FxReverb::process(const float* in, float* outL, float* outR, int n) {
-    if (changing() && !clearing_ && duckG_.tgt == 0.0f && duckG_.cur < 1e-4f) {
+    if (changing() && !clearing() && duckG_.tgt == 0.0f && duckG_.cur < 1e-4f) {
         model_ = pending_;   // faded out: change here, then silence the new model's memory before it is heard
         level();
         ret_.snap(ret_.tgt);
-        clearing_ = true;
+        clearedTo_ = 0;
     }
-    if (clearing_) {
+    if (clearing()) {
         const Engine e = engineOf(model_);
-        const bool done = e == Engine::Core ? core_.resetSome(kClearSlice)
-            : e == Engine::Spring           ? spring_.clearSome(kClearSlice)
-                                            : plate_.clearSome(kClearSlice);
+        if (e == Engine::Core) clearedTo_ = core_.resetSome(kClearSlice, clearedTo_);
+        else if (e == Engine::Spring) clearedTo_ = spring_.clearSome(kClearSlice, clearedTo_);
+        else clearedTo_ = plate_.clearSome(kClearSlice, clearedTo_);
         for (int i = 0; i < n; ++i) outL[i] = outR[i] = 0.0f;
-        if (done) {
-            clearing_ = false;
-            land();
-        }
+        if (!clearing()) land();
         return 0.0f;
     }
     pristine_ = false;
@@ -279,8 +286,8 @@ void FxReverb::reset() {
     plate_.reset();
     spring_.reset();
     pristine_ = true;
-    if (clearing_ || changing()) {   // every memory is silent, so a change under way lands
-        clearing_ = false;
+    if (clearing() || changing()) {   // every memory is silent, so a change under way lands
+        clearedTo_ = -1;
         model_ = pending_;
         land();
     }
