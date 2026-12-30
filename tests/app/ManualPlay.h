@@ -4209,28 +4209,29 @@ void readExport() {
     r.is(r.sv.exportCancels, "it gives up");
     r.is(r.pj->rowLen || r.says("EXPORTS") == "G1", "no song row, one Ground: " + r.says("EXPORTS"));
     r.at("`TO SHARE` puts the song and your samples");
+    r.sv.exportResult = EXPORT_STOPPED;
+    r.wait(400);
     r.sv.lib = r.lib;
     r.turnTo("EXPORT", "TO SHARE", 1);
     r.press("OK");
     r.wait(400);
     r.is(!r.ui->exporting() && r.sv.songFiles.size() == 1, "the song is in its folder");
-    const std::string file = r.sv.songFiles.begin()->first;
-    r.is(!file.compare(0, 7, "Sample/"), "in Sample: " + file);
-    r.at("on the song in `FILES` plays it");
+    char folder[64] = "", song[64] = "";
+    if (r.sv.songFiles.empty()) return;
+    r.is(sscanf(r.sv.songFiles.begin()->first.c_str(), "Sample/%63[^/]/%63[^/]", folder, song) == 2, "in Sample");
     r.press("SOUNDS");
     r.turnTo("ENGINE", "FILES", -1);
     r.wait(400);
     const Dig& files = r.ui->browse().dig();
-    const auto into = [&](const std::string& name) {
-        for (int i = 0; i < files.count() && files.name(r.ui->browseIdx()) != name; ++i) r.turn("SCROLL", 1);
+    const auto into = [&](const char* name) {
+        for (int i = 0; i < files.count() && strcmp(files.name(r.ui->browseIdx()), name); ++i) r.turn("SCROLL", 1);
         r.press("OK");
         r.wait(400);
     };
     into("Sample");
-    into(file.substr(7, file.find('/', 7) - 7));
-    into(file.substr(file.rfind('/') + 1));
+    into(folder);
+    into(song);
     r.is(r.ui->loadedSlot() == kFileRow, "and it plays");
-    r.at("can't go");
     r.pj->rowLen = 1;
     r.pj->row[0].kit = kSlotKitNamed;
     strcpy(r.pj->rowKits[0], "MY KIT");
