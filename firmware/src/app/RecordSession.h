@@ -51,8 +51,8 @@ class RecordSession {
     bool move(int bars);
     bool ofLast() const { return rec_.state == REC_DONE && ofLast_; }
 
-    // `song`: the name the take is called after. False: no finished take. `sample`: -1 if it could not be kept; the caller must name it, place it, and add
-    // saveNote().
+    // `song`: the name the take is called after. False: no finished take. `sample`: -1 if it could not be kept; the
+    // caller must name it, place it, and add saveNote().
     bool keep(int& sample, const char* song) {
         recorder_.recStatus(rec_);
         if (rec_.state != REC_DONE) return false;

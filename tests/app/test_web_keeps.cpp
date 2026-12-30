@@ -63,7 +63,7 @@ int recorded(double seconds) {
     render(seconds);
     W->sv.recStop();
     render(0.05);
-    return W->sv.recKeep();
+    return W->sv.recKeep("PAPER TRAM");
 }
 }   // namespace
 
@@ -117,18 +117,22 @@ int main() {
     W->presets.writeFile("0450.PRS", preset, sizeof(preset));
     const Bytes song = W->sv.card[4];
     const std::set<std::string> names = take();
-    for (const char* n :
-         {"REC/0001", "REC/0002", "SONG04", "KIT/MINE", "MIDI.TXT", "KNOCK.TXT", "CABLES.TXT", "PRS/0450.PRS"})
+    for (const char* n : {"REC/PAPER TAKE 1", "REC/PAPER TAKE 2", "SONG04", "KIT/MINE", "MIDI.TXT", "KNOCK.TXT",
+                          "CABLES.TXT", "PRS/0450.PRS"})
         ok(names.count(n) == 1, std::string("kept: ") + n);
 
-    store.erase("REC/0001");   // its number must stay empty: what comes after it keeps its own
+    store.erase("REC/PAPER TAKE 1");   // its number must stay empty: what comes after it keeps its own
     reopen();
     int missing = 0;
     static Project back;
     ok(W->sv.card[4] == song && W->sv.loadSlot(4, back, missing), "the saved song is back");
     const SampleItem& it = W->lib->items[back.sounds[4].params[0]];
-    ok(!strcmp(it.name, "REC0002") && it.data && it.length > 40000, "and plays the take it was made with");
-    ok(W->sv.nextTake == 3, "a new take gets a new number");
+    ok(!strcmp(it.name, "PAPER TAKE 2") && it.data && it.length > 40000, "and plays the take it was made with");
+    char next[kSampleNameLen];
+    ok(W->lib->takeName("PAPER TRAM", -1, 0, next) == 3, std::string("a new take gets a new number: ") + next);
+    const std::vector<int16_t> old(500, 9);
+    ok(wb_keep_give("REC/0007", (const uint8_t*)old.data(), 1000) == 1 && W->lib->find("@REC0007") >= 0,
+       "a take kept before takes had words is found by its number");
     at = W->sv.kitBank.find("MINE");
     ok(at >= 0 && W->sv.kitBank.own(at), "the kit is back, and is still the player's to replace");
     ok(W->sv.controllers == "CC 20 = TEMPO\n" && W->presets.files["0450.PRS"].size() == 3,

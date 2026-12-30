@@ -61,6 +61,23 @@ int main() {
     makeDemo(made);
     makeDemo(again);
     ok(projectMark(made) == projectMark(again), "DEMO is one song, whatever was called something longer before it");
+    {
+        static SampleLib lib;
+        char n[kSampleNameLen];
+        const auto has = [&](const char* name) { strcpy(lib.items[lib.count++].name, name); };
+        const auto next = [&](const char* song, int above = 0) {
+            lib.takeName(song, -1, above, n);
+            return std::string(n);
+        };
+        ok(next("PAPER TRAM") == "PAPER TAKE 1", "a song's first take");
+        for (const char* name :
+             {"PAPER TAKE 2", "Paper Take 9", "PAPER TAKE 77 B", "PAPER TAKE 20260101", "TIN TAKE 40"})
+            has(name);
+        ok(next("PAPER KITE") == "PAPER TAKE 10", "past the highest: " + next("PAPER KITE"));
+        ok(next("PAPER", 30) == "PAPER TAKE 31" && next("TIN") == "TIN TAKE 41", "each word counts for itself");
+        ok(next("BLACKBIRDS AT NOON") == "BLACKBIR TAKE 1" && next("A/B*?") == "A-B-- TAKE 1" && next("") == "TAKE 1",
+           "any song's name makes a file's name: " + next("A/B*?"));
+    }
     printf("song names: %d checks, %d failed\n", checks, failed);
     return failed != 0;
 }

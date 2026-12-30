@@ -39,7 +39,7 @@ lane's LEVEL. There a lane may be far over full scale, so the strip and the take
 samples gives that back (`whole()`); the kept sample is raised again, by as much of the 12 dB as fits. Until it is kept or dropped Folly hears that lane, wherever HEARS is turned. When HEARS was turned
 inside KEEP LAST's bars, each part gets the level it was heard at, and the take is of the last one (`levelParts`; the tests `strip`, `take_bars`). With the sample list full, or too little memory for the bars, REC does not start.
 
-A take plays from memory as soon as it is kept, and its file, `Sample/REC/RECnnnn.wav`, is written behind it and read back, some 4 KB a piece between other work
+A take plays from memory as soon as it is kept, and its file, `Sample/REC/PAPER TAKE 1.wav` (the song's first word and a number), is written behind it and read back, some 4 KB a piece between other work
 (`Card::takeSome`); the song that names it is kept after that. If it fails the take stays in memory only, named UNSAV01 and on, says why, and
 is written before the next save, the next load, or at the first STOP after a card is put back (`Card::keepLateTakes`). A power-off before that loses
 it. A song that is loaded leaves it where it is, and has that much less memory for its samples.
