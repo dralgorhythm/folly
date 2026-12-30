@@ -1,6 +1,7 @@
 #include "board/SessionParts.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "app/FactoryKits.h"
 #include "app/FxParams.h"
@@ -225,7 +226,8 @@ void pedalSweep(Panel& p, int n) {
     p.ui.pedalTo(kFrom + kBy * (at < kWay ? at : 2 * kWay - at));
 }
 
-// open: at the part's start; step: every `everyMs`, n from 0; toEnd: the part ends with the song
+// open: at the part's start; step: every `everyMs`, n from 0; toEnd: the part ends with the song; mostHoldUs: the
+// longest the panel may hold the sound in it (0: no limit)
 struct Part {
     const char* name;
     uint16_t secs;
@@ -233,6 +235,7 @@ struct Part {
     void (*step)(Panel&, int n) = nullptr;
     uint16_t everyMs = 0;
     bool toEnd = false;
+    uint16_t mostHoldUs = 0;
 };
 constexpr Part kSongs[] = {
     {"DEMO", kSongSecs, [](Panel& p) { song(p, "DEMO"); }, fillHalf, 1000},
@@ -641,8 +644,8 @@ constexpr Part kWorlds[] = {
     {"FOUR WORLDS", 32, fourWorlds},
     {"FOUR WORLDS, TEMP", 32, fourWorlds, tempOverFour, 250},
 };
-void sampleSounds(Panel& p) {
-    song(p, "RUSH HOUR");
+void sampleSounds(Panel& p, const char* name) {
+    song(p, name);
     int lane = 0;
     while (lane < cap::kLanes && p.pj.sounds[lane].engine != core::unit::Sampler) ++lane;
     // without the card's kit no lane may play a sample
@@ -654,7 +657,7 @@ constexpr int kBankKnob = 0, kCategoryKnob = 1, kScrollKnob = 4;
 void scrollList(Panel& p, int n) { sweep(p, kScrollKnob, n); }
 void turnCategory(Panel& p, int n) { sweep(p, kCategoryKnob, n); }
 void oneRole(Panel& p) {
-    sampleSounds(p);
+    sampleSounds(p, "RUSH HOUR");
     for (int i = 0; i < kSweep; ++i) p.ui.turn(kCategoryKnob, -1);
     p.ui.turn(kBankKnob, 1);
 }
@@ -662,9 +665,13 @@ void roles(Panel& p, int n) {
     if (n % kSweep == kSweep - 1) p.ui.turn(kBankKnob, 1);
     else scrollList(p, n);
 }
+void rushSounds(Panel& p) { sampleSounds(p, "RUSH HOUR"); }
+// a row at a time, each long enough to play in the beat, and now and then the next category
+constexpr int kTryMs = 800;
+void tryRows(Panel& p, int n) { p.ui.turn(n % 12 == 11 ? kCategoryKnob : kScrollKnob, 1); }
 constexpr Part kSampleLists[] = {
-    {"SOUNDS, ONE CATEGORY", 30, sampleSounds, scrollList, 100},
-    {"SOUNDS, CATEGORIES", 36, sampleSounds, turnCategory, 300},
+    {"SOUNDS, ONE CATEGORY", 30, rushSounds, scrollList, 100},
+    {"SOUNDS, CATEGORIES", 36, rushSounds, turnCategory, 300},
     {"SOUNDS, ONE ROLE", 36, oneRole, roles, 100},
 };
 // The sockets cabled into each other. The settings last this run only: it writes no CABLES.TXT.
@@ -978,6 +985,7 @@ void allKnobs(Panel& p, int n) { p.ui.turn(4 + (n / kSweep) % 4, (n / kSweep) % 
 void recKnobs(Panel& p, int n) { p.ui.turn(kMakesKnob, n % 2 ? -1 : 1); }
 // a take kept while the song plays: four bars go to three lanes, the most a lane has steps for; eight stay on one
 constexpr int kTakeSecs = 38, kTaken = 24;
+constexpr uint16_t kHoldUs = 200;   // docs/BOARD_TESTING.md: keeping a take, trying a sample
 template <int Bars>
 void recTake(Panel& p) {
     hearFirstLane(p);
@@ -1007,11 +1015,13 @@ constexpr Part kNewest[] = {
     {"LIVE'S PAGE, KNOBS", 20, play, allKnobs, 30},
     {"REC, 2 BARS", 15, recPage},
     {"REC, KNOB", 15, play, recKnobs, 500},
-    {"REC, 4 BARS TO 3 LANES", kTakeSecs, recTake<3>, keepTake, 1000},   // app::kRecBars
+    {"REC, 4 BARS TO 3 LANES", kTakeSecs, recTake<3>, keepTake, 1000, false, kHoldUs},   // app::kRecBars
     {"REC, 8 BARS", kTakeSecs, recTake<4>, keepTake, 1000},
     {"MOVE, A SONG", 40, movedSong},
     {"VARY", kVarySecs, varyOpen, vary, kVaryMs},
     {"CHOKE, TWO GROUPS", 15, choked},
+    {"SAMPLES TRIED IN THE BEAT", 36, [](Panel& p) { sampleSounds(p, "KITE SEASON"); }, tryRows, kTryMs, false,
+     kHoldUs},
     {"NO SLOTS", 12, [](Panel& p) { waveOn(p, 0); }},
     {"SHORTWAVE", 12, [](Panel& p) { waveOn(p, 1); }},
     {"SHORTWAVE, 3 LANES", 12, [](Panel& p) { waveOn(p, 3); }},
@@ -1019,10 +1029,11 @@ constexpr Part kNewest[] = {
 // Beside CardTimes.h, which times the card's work and ends the parts that are only that
 constexpr int kFilesSecs = 600;
 void overSong(Panel& p) { song(p, "LEMON SODA"); }
-// before the check, which takes seconds, is through
+// before the check, which takes seconds, is through. Its second press has to be past Ui's kForgetBounceMs
 template <int Slot>
 void saveSoon(Panel& p, int n) {
-    if (n < kSaveEvery) saveInto(p, n, Slot);
+    if (n == 0) toRow(p, Slot);
+    if (n == 1 || (n == 3 && p.ui.asking())) shiftTap(p.ui, app::Key::Ok);
 }
 void ownSong(Panel& p) {
     stop(p);
@@ -1077,11 +1088,12 @@ void soundAndKit(Panel& p, int n) {
         page(p, app::Key::Flt1);
     }
     keeps(p, n, 2);
-    if ((n == 5 && p.ui.mode() == app::Mode::Save) || n == 11) tap(p.ui, app::Key::Ok);
+    // SAVE stays open while it asks
+    if (((n == 5 || n == 6) && p.ui.mode() == app::Mode::Save) || n == 11) tap(p.ui, app::Key::Ok);
     if (n == 7) kits(p);
     keeps(p, n, 8);
     if (n == 13) toRow(p, 2);
-    if (n == 15) shiftTap(p.ui, app::Key::Ok);
+    if (n == 15 || (n == 16 && p.ui.asking())) shiftTap(p.ui, app::Key::Ok);
 }
 constexpr int kTenSongs = 10, kTenSecs = kTenSongs * 2 * kSaveEvery;
 void tenSongs(Panel& p, int n) {
@@ -1097,10 +1109,78 @@ void nameTurned(Panel& p, int n) {
     constexpr int kName = 3;
     p.ui.turn(kName, n / kSweep % 2 ? -1 : 1);
 }
-void filesPage(Panel& p) {
-    overSong(p);
+// each saved song's details, a row that rests at a time, over the song that NAME TURNED left
+void tellAll(Panel& p) {
+    page(p, app::Key::File);
+    p.ui.cardSlots().samplesChanged();   // they are told once, and the parts before have been here
+    play(p);
+}
+void nextRow(Panel& p, int n) {
+    if (n && p.ui.slot() < app::kCardSlots) p.ui.turn(4, 1);
+}
+void toFiles(Panel& p) {
     sounds(p);
     for (int i = 0; i < 60; ++i) p.ui.turn(0, -1);   // FILES is the last stop
+}
+void filesPage(Panel& p) {
+    overSong(p);
+    toFiles(p);
+}
+void marked(app::Ui& ui, app::Key k) {   // the key held, and three bars
+    ui.keyDown(k);
+    tap(ui, app::Key::Ok);
+    ui.keyUp(k);
+}
+// FILES to a row of a folder, by the panel: one door a step, as each folder is read behind its door
+constexpr int kDoorKnob = 1, kRowKnob = 4, kDoorMs = 300, kDoors = 15;
+void toFile(Panel& p, const char* folder, const char* name) {
+    const app::Dig& d = p.ui.browse().dig();
+    if (d.state() != app::Dig::State::Ready) return;
+    const char* const at = d.folder();
+    const size_t n = strlen(at);
+    char door[24] = "";
+    if (strcmp(at, folder)) {
+        if (n && (strncmp(at, folder, n) || folder[n] != '/')) {
+            p.ui.turn(kDoorKnob, -1);
+            return;
+        }
+        const char* const next = folder + (n ? n + 1 : 0);
+        for (size_t i = 0; i + 1 < sizeof(door) && next[i] && next[i] != '/'; ++i) door[i] = next[i];
+        name = door;
+    }
+    int row = 0;
+    while (row < d.count() && strcmp(d.name(row), name)) ++row;
+    if (row == d.count()) return;
+    while (d.row() != row) p.ui.turn(kRowKnob, d.row() < row ? 1 : -1);
+    if (door[0]) p.ui.turn(kDoorKnob, 1);
+}
+void moveLarge(Panel& p, int n) {
+    if (n < kDoors) toFile(p, CardTimes::kFolder, CardTimes::kLarge);
+    if (n == kDoors) marked(p.ui, app::Key::Copy);
+    if (n > kDoors && n < 2 * kDoors) toFile(p, CardTimes::kTo, "..");
+    if (n == 2 * kDoors) marked(p.ui, app::Key::Paste);
+    if (n == 2 * kDoors + 2) tap(p.ui, app::Key::Ok);   // the name it had
+}
+// WAVs from the card on lanes, then EXPORT, TO SHARE
+void packOwn(Panel& p, int n) {
+    constexpr int kKind = 6, kKinds = 4;
+    const int own = n / (kDoors + 1), at = n % (kDoors + 1);
+    if (own < CardTimes::kOwn) {
+        if (at == 0) {
+            laneTap(p.ui, own);
+            toFiles(p);
+        } else if (at < kDoors) toFile(p, CardTimes::kFolder, CardTimes::kOwnWav[own]);
+        else tap(p.ui, app::Key::Ok);
+    } else if (own == CardTimes::kOwn && at == 2) {
+        snprintf(p.pj.name, sizeof(p.pj.name), "%s", CardTimes::kFolder);
+        toRow(p, app::kCardSlots);
+        for (int i = 0; i < kKinds; ++i) p.ui.turn(kKind, 1);
+        tap(p.ui, app::Key::Ok);
+    }
+}
+void openPack(Panel& p, int n) {
+    if (n < kDoors) toFile(p, CardTimes::kPack, strrchr(CardTimes::kPacked, '/') + 1);
+    if (n == kDoors) tap(p.ui, app::Key::Ok);
 }
 // into a folder, along its rows, and out to the next
 void walkFiles(Panel& p, int n) {
@@ -1123,10 +1203,21 @@ constexpr Part kFiles[] = {
     {"A SOUND AND A KIT KEPT", 18, play, soundAndKit, 1000},
     {"TEN SONGS SAVED", kTenSecs, play, tenSongs, 1000},
     {"NAME TURNED", 12, projects, nameTurned, 100},
+    {"SONGS' DETAILS, PLAYING", 21, tellAll, nextRow, 600},
     {"ROWS' SAMPLES, PLAYING", kFilesSecs, overSong},
     {"WHO PLAYS IT, PLAYING", kFilesSecs, overSong},
-    {"3000 NAMES MADE", kFilesSecs, stop},
-    {"3000 NAMES READ, PLAYING", kFilesSecs, overSong},
+    {"LARGE FILES MADE", kFilesSecs, stop},
+    {"A LARGE FILE MOVED, PLAYING", kFilesSecs, filesPage, moveLarge, kDoorMs},
+    {"A SONG PACKED, PLAYING", kFilesSecs, overSong, packOwn, kDoorMs},
+    {"THE PACK OPENED, PLAYING", kFilesSecs,
+     [](Panel& p) {
+         song(p, "KITE SEASON");
+         toFiles(p);
+     },
+     openPack, kDoorMs},
+    {"FILES AND PACK TAKEN AWAY", kFilesSecs, stop},
+    {"1000 NAMES MADE", kFilesSecs, stop},
+    {"1000 NAMES READ, PLAYING", kFilesSecs, overSong},
     {"NAMES TAKEN AWAY", kFilesSecs, stop},
     {"FILES, OVER A SONG", 40, filesPage, walkFiles, 60},
 };
@@ -1186,6 +1277,9 @@ fx::lane::Settings slotLoad(int part, int lane) {
 }
 
 int PartTour::count(Kind k) { return k == Random ? kRandomParts : kLists[k].n; }
+uint32_t PartTour::mostHoldUs() const {
+    return kind_ == Random || at_ < 0 || done() ? 0 : kLists[kind_].part[at_].mostHoldUs;
+}
 const char* PartTour::name() const {
     return at_ < 0 || done() ? "" : kind_ == Random ? name_ : kLists[kind_].part[at_].name;
 }

@@ -64,6 +64,7 @@ class PartTour {
     bool started() const { return started_; }   // this pass opened a part: measuring starts here
     const char* name() const;
     int at() const { return at_; }
+    uint32_t mostHoldUs() const;   // of this part, the longest the panel may hold the sound; 0: no limit
     uint32_t presses() const { return hands_.done(); }   // Random: the part's keys and turns
     bool done() const { return at_ >= count(kind_); }
     void cut() { cut_ = true; }   // the part ends at the next step, before its time

@@ -137,7 +137,7 @@ only those that a run in the file names (its loads too), so the ones no card pla
 - `live pages` opens the pages that draw the sound (HOME, SCOPE, MIX, the mix's FILTER, an empty FX, COLOUR, PRISM's FILTER, STRING's BODY) in LEMON
   SODA, whose FM lane plays PRISM there, each still and then with a knob turning.
 - A Starter whose notes changed since can't be held against an older card. KITE SEASON, the dearest, is the one to read.
-- Random hands: K21 had the seeds 240 to 329, K23 360 to 379, K27 410 to 419, K28 420 to 429, K29 430 to 439.
+- Random hands: K21 had the seeds 240 to 329, K23 360 to 379, K27 410 to 419, K28 420 to 429, K30 440 to 449 (430 to 439 were for K29, which was never played).
 
 ### K28: 1.2 before its release, played, its answers are in the log below
 
@@ -148,23 +148,46 @@ lanes (`hold_us_max`: 125 at most, estimated from the emulator). To read: how lo
 K27) and when a song lands (133), the two takes in `Sample/REC` (none may clip), and that no peak is more than 2 points over K27's. The player's
 build follows.
 
-### K29: what 1.3's saves and files cost
+### K30: 1.3 before its release
 
-Nobody is needed. `files gov` plays what a player does with files (#2546), a `part` line each and a `files` line after it (`board/CardTimes.h`).
-What it makes lies in `/_TIMES`, which it removes, and the next run does so if the power was cut: leave the power on, and look for `/_TIMES` when the
-card is back. In the `files` line `most_us` is the longest that one pass spent on the card; how long the keys were held is `pass_ms_max` and `pass_in`
-in the `part` line, and nothing may be late in any of them.
+Nobody is needed, for about 45 minutes (estimated). It is K29, which was never played, with six things more. `files gov` plays what a player does
+with files (#2546), a `part` line each and a `files` line after it (`board/CardTimes.h`). A part with limits of its own has a third line, `limit`:
+each figure beside the most it may be, and `ok` or `OVER` at its end, so `grep OVER` finds what to look at. What nobody measured, as the hands never
+got there, is `OVER` too.
+
+What it makes lies in `/_TIMES` and `/Sample/_TIMES`. It removes both, and the next run does so if the power was cut: leave the power on, and look
+for the two when the card is back. Every song it saves goes to a slot of `/_LIVE`. In the `files` line `most_us` is the longest that one pass spent
+on the card, `held_ms` the longest pass with one of the timed calls in it, and `copy`, `ask`, `drop`, `write`, `open` and `tell` how often each was
+called, with the longest one in `_us`.
 
 - SAVE UNDER THE CHECK, SAVE UNDER IT, 300 FOLDERS MORE: the card is checked in pieces, as in a player's build, and a save pressed 250 ms in
-  waits for it: `waited_ms` until it could write. The second has 300 folders and 3,000 files more.
+  waits for it: `waited_ms` until it could write. Over a song, the second press comes at 750 ms. The second has 300 folders and 3,000 files more.
 - SAVED TWICE, THEN LAST SAVE; A SOUND AND A KIT KEPT: `marks` has the song's sounds each time they changed. LAST SAVE has to bring an earlier mark back.
 - TAKE 1 OF A NEW SONG, TAKE 2; TEN SONGS SAVED; NAME TURNED: two takes called after one song in `Sample/REC`, both there when the card is
   back; a made-up name for ten new songs; the NAME knob over a song that is saved.
+- SONGS' DETAILS: PROJECTS' cursor on each slot for 600 ms, and what it says of the song there, while another plays.
 - ROWS' SAMPLES: counting what every song on PROJECTS misses. WHO PLAYS IT: every song read for one sample, as a delete does.
-- 3000 NAMES READ: a folder as FILES opens it, over a song. FILES, OVER A SONG: its page, its cursor walked.
+- LARGE FILES MADE: a WAV of 8 MB and two of 1 MB. A LARGE FILE MOVED: the 8 MB one, by FILES' own keys, into the folder beside it: copied and read
+  back, every song asked for it, the old one deleted. `kb=8192` if it is whole.
+- A SONG PACKED: LEMON SODA with the two small ones on its first lanes, by EXPORT's TO SHARE. `write_us` is the last step, the song itself.
+  THE PACK OPENED: by FILES, over KITE SEASON; `own=2` if it plays the samples beside it.
+- 1000 NAMES READ: a folder as FILES opens it, over a song. FILES, OVER A SONG: its page, its cursor walked.
 
-After it `newest gov`, `live gov`, `saves and loads`, `songs`, `views`, `live pages` and hands 430 to 439, held against K28's lines (`views` against
-K27's). Not on this card: a sample that is missing because it was taken away by hand, a delete to its end, the card out while a save waits.
+After it `newest gov`, `live gov`, `saves and loads`, `songs`, `views`, `live pages` and hands 440 to 449, held against K28's lines (`views` against
+K27's). New in `newest gov` is SAMPLES TRIED IN THE BEAT: another sample every 800 ms on a lane of KITE SEASON, the dearest song. Not on this card: a
+sample that is missing because it was taken away by hand, a delete to its end, the card out while a save waits, and envelopes that move on every lane.
+
+| `limit` line of | Figure | At most | Where it comes from |
+|---|---|---|---|
+| all below | `late_blocks` | 0 | as everywhere |
+| SONGS' DETAILS, PLAYING | `held_us`, the pass that told one | 40 ms | #2618; in whole ms |
+| A LARGE FILE MOVED, PLAYING | `copy_us`, `ask_us`, `drop_us`, one call each | 30 ms | what a piece of a keep may take while playing |
+| A SONG PACKED, PLAYING | `copy_us` | 30 ms | the same |
+| | `write_us` | 300 ms | estimated at 250; no board has measured it |
+| THE PACK OPENED, PLAYING | `open_us`, one piece of the read | 50 ms | what a load may take of a pass |
+| REC, 4 BARS TO 3 LANES; SAMPLES TRIED IN THE BEAT | `hold_us`, the audio held | 200 us | 674 and 124 on K28: the keep of four bars, and the longest of all others |
+
+300 ms and 200 us are first guesses: put what K30 measures in their place.
 
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
 line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two; `pass_at` (from K23) says where a pass of
