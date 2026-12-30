@@ -66,8 +66,7 @@ struct SampleLib {
     void hide(const char* path, bool on);   // a file about to be deleted: no lane may play it
     static bool keyOfFile(const char* path, char (&key)[kSamplePathMax]);   // false: too long
     uint32_t shows = 0;   // counts the shown ones
-    // Whether the card has a key that begins with "/": those are never in the list by themselves. Unset: no
-    bool (*onCard)(const char* key) = nullptr;
+    bool (*onCard)(const char* path) = nullptr;   // whether the card has a file, by its path. Unset: no
     bool lacks(const char* key) const {   // the card, as far as is known
         const int i = find(key);
         return i < 0 ? !elsewhere(key) : items[i].gone;
@@ -107,7 +106,7 @@ struct SampleLib {
     float seconds(int i) const { return items[i].rate ? (float)items[i].length / (float)items[i].rate : 0.0f; }
 
    private:
-    bool elsewhere(const char* key) const { return key[0] == '/' && onCard && onCard(key); }
+    bool elsewhere(const char* key) const;   // on the card, and in no list: outside the two folders, or left out of it
     char shown_[kShownSamples][kSamplePathMax] = {};
     uint32_t whole_[kMaxSampleCats] = {};   // the whole name's hash: `cats` cuts it
     int inMore_ = 0;
@@ -147,8 +146,9 @@ class SampleRows {
 };
 
 // Once, at start-up; unset: a knob's text is a number.
-void setSampleLib(const SampleLib* lib);
+void setSampleLib(SampleLib* lib);
 const SampleLib* sampleLib();
+int listedSample(const char* key);   // SampleLib::find, and what the card has but no list joins it. -1: neither
 
 // `storage`: kFactoryFrames values
 constexpr uint32_t kFactoryRate = 44100;

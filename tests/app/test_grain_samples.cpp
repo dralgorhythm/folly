@@ -207,7 +207,7 @@ static void testPresets() {
     presetsInit(mem, 8);
     presetsOpen(st);
     int16_t v[cap::kSoundParams], c[cap::kColourParams] = {};
-    const auto plays = [&](const SampleLib* lib) {
+    const auto plays = [&](SampleLib* lib) {
         setSampleLib(lib);
         return presetLoad(1000) && applyPresetSound(core::unit::Grain, v, c, 1000) ? (int)v[0] : -2;
     };

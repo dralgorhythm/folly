@@ -521,10 +521,7 @@ const char* soundName(UnitId engine, int preset, int role) {
 bool presetReady(int id) { return builtin(id) || (id >= 0 && cacheFind(id) != nullptr); }
 
 // At each load: a card put back moves the numbers
-static void findSample(PresetRecord& rec) {
-    const SampleLib* lib = rec.sample[0] ? sampleLib() : nullptr;
-    rec.sampleAt = (int16_t)(lib ? lib->find(rec.sample) : -1);
-}
+static void findSample(PresetRecord& rec) { rec.sampleAt = (int16_t)(rec.sample[0] ? listedSample(rec.sample) : -1); }
 
 bool presetLoad(int id) {
     if (id < 0) return false;

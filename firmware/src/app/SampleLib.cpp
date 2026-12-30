@@ -89,9 +89,14 @@ void SampleLib::sortCategories(int from) {
     foundOf_ = -1;
 }
 
-static const SampleLib* gLib = nullptr;
-void setSampleLib(const SampleLib* lib) { gLib = lib; }
+static SampleLib* gLib = nullptr;
+void setSampleLib(SampleLib* lib) { gLib = lib; }
 const SampleLib* sampleLib() { return gLib; }
+int listedSample(const char* key) {
+    if (!gLib) return -1;
+    const int i = gLib->find(key);
+    return i >= 0 || gLib->lacks(key) ? i : gLib->addMissing(key);
+}
 
 void SampleLib::keyOf(int i, char* out, int size) const {
     if (size <= 0) return;
@@ -251,6 +256,18 @@ int SampleLib::addMissing(const char* path) {
     return count++;
 }
 
+bool SampleLib::elsewhere(const char* key) const {
+    if (!onCard || strlen(key) >= kSamplePathMax || key[0] == '@' || key[0] == '*') return false;
+    if (key[0] == '/') return onCard(key);
+    char at[kSamplePathMax + 16];
+    for (const char* root : {"Sample/", "FOLLY/SAMPLES/"}) {
+        strcpy(at, root);
+        strcat(at, key);
+        if (onCard(at)) return true;
+    }
+    return false;
+}
+
 bool SampleLib::keyOfFile(const char* path, char (&key)[kSamplePathMax]) {
     size_t from = 0;
     for (const char* root : {"FOLLY/SAMPLES/", "Sample/"})
@@ -269,6 +286,15 @@ void SampleLib::hide(const char* path, bool on) {
 int SampleLib::fileAt(const char* path, bool stay) {
     char key[kSamplePathMax];
     if (!keyOfFile(path, key)) return -1;
+    // one of the same name in FOLLY/SAMPLES has the short key
+    if (char twin[kSamplePathMax + 16]; sameWord(path, 7, "Sample/") && onCard && strlen(path) + 2 <= sizeof key) {
+        strcpy(twin, "FOLLY/SAMPLES/");
+        strcat(twin, key);
+        if (onCard(twin)) {
+            key[0] = '/';
+            strcpy(key + 1, path);
+        }
+    }
     if (const int i = find(key); i >= 0) return i;
     if (stay) {
         const int i = addMissing(key);
