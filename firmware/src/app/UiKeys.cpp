@@ -646,7 +646,7 @@ const uint8_t* Ui::knobOrder() const {
         uint8_t from[8];
     };
     static constexpr Row kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{1, 5, 4, 7, 6, 0, 2, 3}},
-                         kSamplerAmp = {{0, 1, 2, 3, 4, 7, 6, 5}};
+                         kSamplerAmp = {{4, 7, 6, 5, 0, 1, 2, 3}};
     const Row* r = nullptr;
     const Place p = place();
     if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;
