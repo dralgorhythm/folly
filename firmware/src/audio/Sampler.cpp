@@ -861,8 +861,8 @@ void SamplerPool::fadeOut(Sampler* from, Voice& v) {
     float* r = nullptr;
     float* l = fades_.take(from, r);
     if (!l) return;   // every fade busy: this one stops dead
-    Voice tmp = v;   // a copy: the voice itself starts the new hit
-    from->renderVoice(tmp, l, r, StealFades<Sampler>::kFrames);
+    // the voice itself runs on: start() sets every part of it for the new hit, and a copy is 400 B of the stack
+    from->renderVoice(v, l, r, StealFades<Sampler>::kFrames);
     fades_.ramp(l);
 }
 
