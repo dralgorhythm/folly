@@ -3425,7 +3425,7 @@ static void testSessionLog() {
     constexpr int kHung = 4;   // the power goes in this run, and the next start skips it
     baseCard();
     CHECK(boot());
-    putText("NEMRUN.TXT", "K21");
+    putText("NEMRUN.TXT", "T1");
     std::string want;
     int index = 0, count = 0, starts = 0;
     bool done = false;
@@ -3434,7 +3434,7 @@ static void testSessionLog() {
         const board::SessionRun* run = board::sessionBegin(index, count, done);
         ++starts;
         if (index == kHung + 1)
-            want += "\r\n=== K21 run 5/" + std::to_string(count) + " did not finish (hang or power cut): skipped\r\n";
+            want += "\r\n=== T1 run 5/" + std::to_string(count) + " did not finish (hang or power cut): skipped\r\n";
         CHECK(board::sessionActive());
         const std::string mid = "status " + std::to_string(starts) + "\r\n",
                           block = "block " + std::to_string(index) + "\r\n";
@@ -3467,26 +3467,26 @@ static void testSessionNextBuild() {
         baseCard();
         CHECK(boot());
         CHECK(f_mkdir("_next") == FR_OK);
-        if (waits) putText("_next/Drumboy_Pro_Fw_K21B.bin", "second");
-        putText("NEMRUN.TXT", "K21");
+        if (waits) putText("_next/Drumboy_Pro_Fw_T1B.bin", "second");
+        putText("NEMRUN.TXT", "T1");
         int index = 0, count = 0;
         bool done = false;
-        CHECK(board::sessionBegin(index, count, done) && std::string(board::sessionId()) == "K21");
+        CHECK(board::sessionBegin(index, count, done) && std::string(board::sessionId()) == "T1");
         try {
             board::sessionFinish(count - 1, "end\r\n", 5);
         } catch (const Restart&) {}
         char t[48] = "";
         CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) &&
-              std::string(t).rfind(waits ? "K21B\r\n" : "K21 done", 0) == 0);
-        CHECK(board::card.readIfPresent("Drumboy_Pro_Fw_K21B.bin", t, sizeof t) == waits);
-        CHECK(!board::card.readIfPresent("_next/Drumboy_Pro_Fw_K21B.bin", t, sizeof t));
+              std::string(t).rfind(waits ? "T1B\r\n" : "T1 done", 0) == 0);
+        CHECK(board::card.readIfPresent("Drumboy_Pro_Fw_T1B.bin", t, sizeof t) == waits);
+        CHECK(!board::card.readIfPresent("_next/Drumboy_Pro_Fw_T1B.bin", t, sizeof t));
         const board::SessionRun* r = board::sessionBegin(index, count, done);
-        CHECK(waits ? r && !(r->load & board::LoadByHand) && std::string(board::sessionId()) == "K21B" : !r && done);
+        CHECK(waits ? r && !(r->load & board::LoadByHand) && std::string(board::sessionId()) == "T1B" : !r && done);
         if (!waits) continue;
         try {
             board::sessionFinish(count - 1, "end\r\n", 5);
         } catch (const Restart&) {}
-        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind("K21B done", 0) == 0);
+        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind("T1B done", 0) == 0);
         CHECK(!board::sessionBegin(index, count, done) && done);
     }
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
@@ -3519,14 +3519,14 @@ static void testHandsHaveTheirOwnFolder() {
         return std::string(board::ownPath(""));
     };
     CHECK(homeAt("K16 next=0") == "MY FOLLY/");
-    CHECK(homeAt("K21 next=1") == "MY FOLLY/");
-    CHECK(homeAt("K21 next=0") == "MY FOLLY/");
-    CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
-    CHECK(homeAt("K21 next=3") == std::string(board::kHandsHome) + "/");
+    CHECK(homeAt("T1 next=1") == "MY FOLLY/");
+    CHECK(homeAt("T1 next=0") == "MY FOLLY/");
+    CHECK(homeAt("T1 next=5") == std::string(board::kHandsHome) + "/");
+    CHECK(homeAt("T1 next=2") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
     for (const char* run : {"K27", "K27 next=1", "K27 next=9", "K28", "K28 next=5"})
         CHECK(homeAt(run) == std::string(board::kLiveHome) + "/");
-    CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
+    CHECK(homeAt("T1 next=5") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
     CHECK(!board::card.slotInfo(1, si));
     pj->bpm = 77;
@@ -3571,7 +3571,7 @@ static void testSessionLeavesARelease(const std::vector<std::string>& builds) {
 static void testHandsComeAfterTheCables() {
     baseCard();
     CHECK(boot());
-    putText("NEMRUN.TXT", "K21");
+    putText("NEMRUN.TXT", "T1");
     putText("NEMDIAG.TXT", "");
     int index = -1, count = 0;
     bool done = false;
@@ -5294,11 +5294,9 @@ void testCard() {
     testDeadSector();
     testSessionLog();
     testSessionNextBuild();
-    testSessionLeavesARelease({"K21", "K21B", "PLAY"});
-    testSessionLeavesARelease({"K21", "PLAY"});
-    testSessionLeavesARelease({"K21B", "PLAY"});
-    testSessionLeavesARelease({"K23", "PLAY"});
-    testSessionLeavesARelease({"K24", "PLAY"});
+    testSessionLeavesARelease({"T1", "T1B", "PLAY"});
+    testSessionLeavesARelease({"T1", "PLAY"});
+    testSessionLeavesARelease({"T1B", "PLAY"});
     testSessionLeavesARelease({"K27", "PLAY"});
     testSessionLeavesARelease({"K28", "PLAY"});
     testHandsComeAfterTheCables();

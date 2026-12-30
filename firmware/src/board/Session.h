@@ -18,7 +18,7 @@
 namespace board {
 
 constexpr const char* kHandsHome = "_HANDS";   // at most ten letters, for a song's path
-constexpr const char* kLiveHome = "_LIVE";   // K27, K28: songs with what no release has yet
+constexpr const char* kLiveHome = "_LIVE";   // songs with what no release has yet
 constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
 // "A" to "E" on a card that compares builds: the later ones wait in _next
 constexpr const char* kCardBuild = DBOY_CARD_BUILD;
@@ -122,7 +122,7 @@ bool sessionActive();   // running or done (after sessionBegin)
 bool writeDiag(const char* text, size_t n);
 void diagKeeps();   // from here on writeDiag appends
 bool sessionAgain();   // a drilled crash broke this run off, and it goes on
-const char* sessionId();   // "K21" (after sessionBegin)
+const char* sessionId();   // "K28" (after sessionBegin)
 bool sessionByHand();   // a person plays this run, with a cable (after sessionBegin)
 bool sessionPoweredOn();   // not a reset (after sessionBegin)
 // the run needs a power-on and this boot was a reset: NEMRUN.TXT still names it

@@ -5,121 +5,14 @@
 #include <string.h>
 
 #include "board/Card.h"
+#include "board/Cards.h"
 #include "board/CrashGuard.h"
 #include "main.h"
 
 namespace board {
 namespace {
 
-// The newest card's runs (docs/BOARD_TESTING.md); a new card's table replaces the oldest. then: the next build on the
-// card, a release if no table has the name
-struct Table {
-    const char* id;
-    const SessionRun* runs;
-    int count;
-    const char* then = nullptr;
-    const char* home = nullptr;   // every run's folder, when its songs hold what a release may not know
-};
-#define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
-// The two cables come first, alone, as they go in and out only with the power off. The rest needs nobody, most
-// important first.
-constexpr int kWorldsSecs = 124;
-const SessionRun kK21[] = {
-    {"cables", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Cables},
-    {"by hand", 520, SessionScene::Demo, 1, LoadByHand, 3600, 4000},
-    {"sync in, empty", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Unplugged},
-    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
-    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
-    {"new knobs gov", 520, SessionScene::Demo, 1, LoadNone, 160, 4000, FxPlain, SessionParts::NewKnobs},
-    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 400, 4000, FxPlain, SessionParts::Slots},
-    {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
-    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
-    {"fills gov", 520, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull, SessionParts::Fills},
-    {"keys gov", 520, SessionScene::Demo, 1, LoadNone, 90, 4000, FxPlain, SessionParts::Keys},
-    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
-    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
-    {"every engine gov", 520, SessionScene::Engines, 1, LoadNone, 60, 4000},
-    {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 180, 4000, FxPlain, SessionParts::NewEngine},
-    {"new world gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewWorld},
-    {"sound lists", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Lists},
-    {"hands 240 to 249", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 240},
-    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
-    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
-    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
-    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
-    {"hands 250 to 259", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 250},
-    {"hands 260 to 269", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 260},
-    {"hands 270 to 279", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 270},
-    {"hands 280 to 289", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 280},
-    {"hands 290 to 299", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 290},
-    {"hands 300 to 309", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 300},
-    {"hands 310 to 319", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 310},
-    {"hands 320 to 329", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 320},
-};
-const SessionRun kK21B[] = {
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
-    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
-    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
-    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
-};
-// First what only a person can hear and see (docs/board_checks/start-keys-screen-light.md).
-const SessionRun kK23[] = {
-    {"by hand", 520, SessionScene::Demo, 1, LoadByHand, 3600, 4000},
-    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
-    {"new knobs gov", 520, SessionScene::Demo, 1, LoadNone, 160, 4000, FxPlain, SessionParts::NewKnobs},
-    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
-    {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
-    {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
-    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
-    {"keys gov", 520, SessionScene::Demo, 1, LoadNone, 90, 4000, FxPlain, SessionParts::Keys},
-    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
-    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
-    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
-    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
-    {"hands 360 to 369", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 360},
-    {"hands 370 to 379", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 370},
-};
-// Ten minutes alone, for a build that differs from K23's in a few lines
-const SessionRun kK24[] = {
-    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
-    {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
-    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
-};
-// 1.2: nobody needed. The files first: what they cost is 1.3's question (#2546)
-const SessionRun kK27[] = {
-    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
-    {"files gov", 520, SessionScene::Demo, 1, LoadNone, 900, 4000, FxPlain, SessionParts::Files},
-    {"newest gov", 520, SessionScene::Demo, 1, LoadNone, 420, 4000, FxPlain, SessionParts::Newest},
-    {"live gov", 520, SessionScene::Demo, 1, LoadNone, 300, 4000, FxPlain, SessionParts::Live},
-    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
-    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
-    {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
-    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
-    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 400, 4000, FxPlain, SessionParts::Slots},
-    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
-    {"hands 410 to 419", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 410},
-};
-// 1.2 before its release: what changed since K27, and the hands, in half an hour
-const SessionRun kK28[] = {
-    {"newest gov", 520, SessionScene::Demo, 1, LoadNone, 490, 4000, FxPlain, SessionParts::Newest},
-    {"live gov", 520, SessionScene::Demo, 1, LoadNone, 300, 4000, FxPlain, SessionParts::Live},
-    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
-    {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
-    {"hands 420 to 429", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 420},
-};
-// K21B must come before K21: a name is matched by its start
-const Table kTables[] = {DBOY_TABLE("K21B", kK21B, "PLAY"),
-                         DBOY_TABLE("K21", kK21, "K21B"),
-                         DBOY_TABLE("K23", kK23, "PLAY"),
-                         DBOY_TABLE("K24", kK24, "PLAY"),
-                         DBOY_TABLE("K27", kK27, "PLAY", kLiveHome),
-                         DBOY_TABLE("K28", kK28, "PLAY", kLiveHome)};
-const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;
+const SessionCard* gTable = kBoardSessions ? &kCards[kCardCount - 1] : nullptr;
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false, gByHand = false;
 
 // RTC backup registers: kept across a system reset, lost at power-off.
@@ -134,9 +27,9 @@ bool backupValid() { return RTC->BKP0R == kMagic; }
 // BKP1R: the run they were set for; BKP2R: the bits below.
 constexpr uint32_t kBit520 = 1u, kBitMemory = 2u;   // kBitMemory: test the SDRAM at start-up
 
-bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K21" to start, "K21 next=N" after a run, "K21 done" at the end
+bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K28" to start, "K28 next=N" after a run, "K28 done" at the end
     if (!card.readIfPresent("NEMRUN.TXT", t, cap)) return false;
-    for (const Table& tb : kTables)
+    for (const SessionCard& tb : kCards)
         if (strncmp(t, tb.id, strlen(tb.id)) == 0) {
             gTable = &tb;
             return true;
@@ -153,7 +46,7 @@ int sessionEnd(char* t, size_t cap) {
         const bool found = card.moveFile(waits, root);
         const char* after = nullptr;
         bool release = true;
-        for (const Table& tb : kTables)
+        for (const SessionCard& tb : kCards)
             if (strcmp(tb.id, next) == 0) {
                 after = tb.then;
                 release = false;

@@ -11,6 +11,7 @@
 #include "board/CableCount.h"
 #include "board/Card.h"
 #include "board/CardTimes.h"
+#include "board/Cards.h"
 #include "board/Device.h"
 #include "board/Diag.h"
 #include "board/Input.h"
@@ -34,6 +35,11 @@ namespace board {
 static int gRunIndex = 0, gRunCount = 0;
 static bool gRunDone = false;
 
+// What no run of this build names is not linked (board/Cards.h).
+template <SessionParts P>
+static bool plays() {
+    return kPlayed<P> && gRun->parts == P;
+}
 static void sessionKey(app::Key k) {
     ui->keyDown(k);
     ui->keyUp(k);
@@ -167,9 +173,8 @@ static const char* pageName(int place) {
                           (unsigned long)w.path.at[i].lr);
 #endif
     // the cost model's unit x100, with any amp of the scene's
-    if ((gRun->parts == SessionParts::Slots || gRun->parts == SessionParts::Twelve ||
-         gRun->parts == SessionParts::Newest) &&
-        blocks && (size_t)n < sizeof(t))
+    if ((plays<SessionParts::Slots>() || plays<SessionParts::Twelve>() || plays<SessionParts::Newest>()) && blocks &&
+        (size_t)n < sizeof(t))
         n += snprintf(t + n, sizeof(t) - n, " slots_units_x100=%lu",
                       (unsigned long)((instrument.effects().cycles().amp - gS->partSlots) * 100u / blocks /
                                       ((uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE)));
@@ -188,7 +193,7 @@ static CableCount::Bytes midiBytes() {   // of one moment: read again if a byte 
     return b;
 }
 [[gnu::noinline]] static void cableLine() {   // overwrites its part's line in the buffer: call after it
-    const int n = gRun->parts == SessionParts::Unplugged
+    const int n = plays<SessionParts::Unplugged>()
         ? gS->cables.emptyLine(gS->partLine, sizeof(gS->partLine), transport)
         : gS->cables.line(gS->partLine, sizeof(gS->partLine), transport, midiBytes());
     writeDiag(gS->partLine, (size_t)n);
@@ -460,17 +465,17 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         viewsDone = gS->views.done();
     }
     if (gRun->parts != SessionParts::None && gS->settled) {
-        const bool cabled = gRun->parts == SessionParts::Cables || gRun->parts == SessionParts::Unplugged;
+        const bool cabled = plays<SessionParts::Cables>() || plays<SessionParts::Unplugged>();
         if (cabled) gS->cables.look(*project, transport);
         const bool over = gS->parts.step(*ui, *project, transport, now);
         if (over) partLine(now, "part", gS->parts.name(), ":");
         if (over && cabled) cableLine();
-        if (gRun->parts == SessionParts::Files) filesPart(now, over);
+        if (plays<SessionParts::Files>()) filesPart(now, over);
         if (gS->parts.started()) {
-            if (gRun->parts == SessionParts::Slots) layPartSlots();
+            if (plays<SessionParts::Slots>()) layPartSlots();
             partOpens(now);
             if (cabled) gS->cables.begin(transport, midiBytes());
-            if (gRun->parts == SessionParts::Vending || gRun->parts == SessionParts::Mirror) {
+            if (plays<SessionParts::Vending>() || plays<SessionParts::Mirror>()) {
                 sec0 = instrument.sectionCycles();
                 gS->fx0 = instrument.effects().cycles();
                 instrument.resetWorstBlock();
@@ -503,8 +508,12 @@ bool sessionScene() {
             break;
         case SessionScene::Kept: break;   // above
         case SessionScene::Views: makeViewsScene(*project); break;
-        case SessionScene::Engines: makeEnginesScene(*project); break;
-        case SessionScene::AtOnce: makeAtOnceScene(*project); break;
+        case SessionScene::Engines:
+            if constexpr (kShown<SessionScene::Engines>) makeEnginesScene(*project);
+            break;
+        case SessionScene::AtOnce:
+            if constexpr (kShown<SessionScene::AtOnce>) makeAtOnceScene(*project);
+            break;
         case SessionScene::Song: app::makeDemo(*project); break;   // playLiveSong once it runs
     }
     return true;
