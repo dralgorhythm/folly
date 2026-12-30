@@ -5101,9 +5101,9 @@ static void testFiles() {
     putFile("MY FOLLY/PROJ9.DBP", {'N', 'M', 'P', 'J', 99});   // a newer Folly's
     CHECK(users("/MUSIC/top.wav") == "8? ");
     CHECK(f_unlink("MY FOLLY/PROJ9.DBP") == FR_OK);
-    // the kept work, until this device has seen it
+    // the kept work, which a start brings back
     CHECK(board::card.keepWork(*pj, WorkPlace{}, *lib));
-    CHECK(users("/MUSIC/kicks/Deep.wav") == one);
+    CHECK(users("/MUSIC/kicks/Deep.wav").size() > one.size() && users("/MUSIC/top.wav").empty());
     start();
     CHECK(users("/MUSIC/kicks/Deep.wav").size() > one.size());
     // deleted, but never before the card has been checked
@@ -5173,6 +5173,8 @@ static void testMoveFile() {
     CHECK(copy("MUSIC/kicks/Deep.wav", "MUSIC/Deep.wav") == FilesRead::Failed &&
           board::card.problem() == app::Toast::TagsNameIt && !there("MUSIC/Deep.wav"));
     CHECK(copy("MUSIC/kicks/Deeper.wav", "MUSIC/Deeper.wav") == FilesRead::Whole);
+    putFile("MUSIC/x.wav", {});   // what a copy cut off leaves
+    CHECK(copy(top, "MUSIC/x.wav") == FilesRead::Whole && same(top, "MUSIC/x.wav") && f_unlink("MUSIC/x.wav") == FR_OK);
     CHECK(copy("MUSIC/none.wav", "MUSIC/x.wav") == FilesRead::Failed && !there("MUSIC/x.wav"));
     CHECK(copy(top, "MUSIC/no folder/x.wav") == FilesRead::Failed);
     CHECK(f_unlink(moved) == FR_OK);
@@ -5190,7 +5192,7 @@ static void testMoveFile() {
 
     CHECK(f_unlink(moved) == FR_OK);
     const sd::Image base = sd::copy();
-    long both = 0, alone = 0, fresh = 0, bad = 0, unclean = 0;
+    long both = 0, alone = 0, fresh = 0, bad = 0, unclean = 0, stuck = 0;
     const long runs = sweep(
         base,
         [&] {
@@ -5203,10 +5205,12 @@ static void testMoveFile() {
             ++(was ? is ? both : alone : fresh);
             wav("MUSIC/again.wav", 500, 9000);
             if (was ? !same(top, "MUSIC/again.wav") : !is || !same(moved, "MUSIC/again.wav")) ++bad;
+            FILINFO fi;
+            if (was && is && f_stat(moved, &fi) == FR_OK && !fi.fsize) stuck += copy(top, moved) != FilesRead::Whole;
         });
     printf("  power cuts, a file moved: %ld cuts, %ld the old one, %ld both, %ld the new one, %ld lost, %ld unclean\n",
            runs, alone, both, fresh, bad, unclean);
-    CHECK(bad == 0 && unclean == 0 && alone && both && fresh);
+    CHECK(bad == 0 && unclean == 0 && stuck == 0 && alone && both && fresh);
 }
 
 // A song packed beside its samples, by the steps app/SongPack.cpp takes, and opened by its path

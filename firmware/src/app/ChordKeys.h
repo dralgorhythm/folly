@@ -1,7 +1,7 @@
 // A keyboard on MIDI IN sets the band's chord. One finger is the chord built on that note; more are the key's chord
 // they fit best, from the parallel scale (BORROW) when that fits better.
 // Playing, a chord sounds from the next bar line (Harmony::tap) and lasts while the keys are held. Stopped, it is
-// written at HARMONY's slot cursor. Main loop: Ui::chordKeys acts on what poll says.
+// heard, and with REC on written at HARMONY's slot cursor. Main loop: Ui::chordKeys acts on what poll says.
 #pragma once
 #include <stdint.h>
 

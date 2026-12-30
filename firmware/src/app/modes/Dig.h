@@ -119,6 +119,7 @@ class Dig {
     uint32_t goneAt_ = 0;   // Undo::newest then
     char from_[kSamplePathMax - 1] = "", to_[kSamplePathMax - 1] = "";
     enum class Step : uint8_t { No, Copies, Looks, Drops } step_ = Step::No;
+    int goRow_ = 0;   // the cursor goes to the new file only from here
     bool naming_ = false;
     bool here_ = false;   // the song in hand played it when it had arrived
     uint8_t stem_ = 0, cur_ = 0;   // where to_'s file name begins

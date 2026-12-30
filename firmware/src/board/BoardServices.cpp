@@ -385,6 +385,7 @@ class BoardServices : public app::Services {
         return !gKeep.whole;
     }
     bool keepsPlaying() override { return ownSong() && !rendering && board::card.mounted(); }
+    bool keepGoes() override { return board::card.keepStep() != 0; }
     bool takeGoes() override { return board::card.takeGoes(); }
     bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override {
         gKeep.inPlayPass = true;
