@@ -80,6 +80,7 @@ struct StubPanel : Panel {
     void copySlot() override {}
     void pasteSlot() override {}
     void exportSong() override {}
+    void openSong(const char*) override {}
     void playHand(int) override {}
     void playShow() override {}
     void openSaveMode() override { ++saveOpened; }
