@@ -3128,6 +3128,37 @@ static void testLastSave() {
             if (playing) lands(r);
             ok(!has(r.toast(), "SAVED: "), "a save that waited swallows no key: " + r.toast() + how);
         }
+        {
+            Rig r;
+            ready(r);
+            for (int k = 0; k < 8 && now(r) != first; ++k) tapKey(r, Key::SongK);
+            ok(now(r) != second && r.ui->edited(), "(a saved change, undone)" + how);
+            const auto undone = now(r);
+            bring(r, playing, 4);
+            saidIn(r, 3000);
+            ok(leftIn(r, 3) == undone, "an UNDO back to what the save before has is kept as changes" + how);
+            bring(r, playing, 3);
+            ok(now(r) == undone, "and the slot brings it" + how);
+        }
+        {
+            Rig r;
+            ready(r);
+            edit(r);
+            const auto changed = now(r);
+            r.sv.cardChecks = true;
+            save(r);
+            saidIn(r, 500);
+            picks(r);
+            midi::Control c;
+            c.what = midi::Ctl::LoadSlot;
+            c.index = 3;
+            c.value = 0;
+            r.ui->midiControl(c);
+            r.sv.cardChecks = false;
+            saidIn(r, 3000);
+            ok(r.sv.card[3] == changed && now(r) == changed,
+               "a Program Change for its own slot leaves a save waiting" + how);
+        }
         if (!playing) continue;
         {
             Rig r;

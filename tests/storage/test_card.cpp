@@ -2854,7 +2854,12 @@ static void testLeft() {
         }
         CHECK(start() && before(4) == 23 && loaded(4) == 24);
         long wrote = sd::stats.sectorsWritten;
-        CHECK(leaves(4, 23) == Left::Same && left(4) == -1 && sd::stats.sectorsWritten == wrote);   // only listened to
+        project(23);
+        board::card.beginLeft(4, *pj, *lib, false, false, true);
+        rest();
+        CHECK(board::card.leftEnds(false) == Left::Same && left(4) == -1 &&
+              sd::stats.sectorsWritten == wrote);   // only listened to
+        CHECK(leaves(4, 23) == Left::Kept && left(4) == 23);   // UNDO made it the same: changes like any other
         CHECK(leaves(4, 30) == Left::Kept && left(4) == 30);
         CHECK(board::card.forgetLeft(4) && left(4) == -1 && loaded(4) == 24 && before(4) == 23);
         CHECK(start() && left(4) == -1 && loaded(4) == 24);

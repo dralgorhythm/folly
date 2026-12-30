@@ -47,11 +47,9 @@ class SongLoads {
     // with changes: `wire` (a Program Change) always brings the changed one, a second press the other.
     void load(bool wire = false);
     void tick();   // call every pass
-    bool keepsTwo() const;
+    bool keepsTwo() const;   // it came from a slot's saved song, and that slot also keeps another with changes
     // the save before of `slot` waits for its bar: a save there would write over it
-    bool bringsBefore(int slot) const {
-        return next_.on && next_.slot == slot && next_.face == Face::AsBefore;
-    }   // it came from a slot's saved song, and that slot also keeps another with changes
+    bool bringsBefore(int slot) const { return next_.on && next_.slot == slot && next_.face == Face::AsBefore; }
     // call before any key, knob or MIDI event: the board reads the panel ahead of tick(), so a song may be half in
     void whole() {
         if (tp_.song.settled != tp_.song.landed) tick();
@@ -111,7 +109,7 @@ class SongLoads {
     const Project* reads(int slot, Face& face, int& missing);
     void cameFrom(int slot, Face face);
     int goesTo() const;   // the slot the song may be left beside, kNoSlot: none
-    void leaves(const Project& song, int slot);
+    void leaves(const Project& song, int slot, bool opened);
     bool ofFirmware() const { return undo_.beside.slot < 0 && undo_.beside.slot != kNoSlot; }
     bool ofAnother() const { return ofFirmware() || keepsTwo(); }
     bool wrote(const Project& song) const { return ofAnother() && notesMark(song) != undo_.beside.notes; }
@@ -152,6 +150,7 @@ class SongLoads {
     bool began_ = false;   // the song is from before the power went
     bool other_ = false;   // the second project's song has yet to go to otherFrom_; not in the pass it landed in
     int8_t otherFrom_ = kNoSlot;
+    bool otherOpened_ = false;   // Beside::apart as it left
     // The change of song the second project remembers (Undo::Tag::opened), and whether it holds the song before it (for
     // UNDO) or after it (REDO)
     uint32_t gesture_ = 0;
