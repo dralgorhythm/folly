@@ -90,7 +90,7 @@ class MoverHost {
     }
 
     // How loud a lane sounded in the last block, 0..1. Kept until the next call.
-    void loud(int lane, float v) { loud_[lane] = (uint16_t)(v * 65535.0f); }
+    void loud(int lane, float v) { lanes_[lane].loud = (uint8_t)(v * 255.0f); }
 
     void hit(int lane, uint8_t vel, uint8_t value) {
         if (lane < 0 || lane >= cap::kLanes) return;
@@ -263,7 +263,7 @@ class MoverHost {
         Run run[cap::kMovers];
         float wheel = 0.0f, touch = 0.0f;
         uint16_t hits = 0;
-        uint8_t vel = 0, value = 0;
+        uint8_t vel = 0, value = 0, loud = 0;
         bool hit = false;
     };
 
@@ -389,7 +389,7 @@ class MoverHost {
                 constexpr float kLoudFalls = 25.0f, kHitFalls = 1e6f;
                 const bool hits = m.source < app::MSRC_LOUD;
                 fallen(L, R, m, b, smooth,
-                       hits ? (float)struck_[from] * (1.0f / 127.0f) : (float)loud_[from] * (1.0f / 65535.0f),
+                       hits ? (float)struck_[from] * (1.0f / 127.0f) : (float)lanes_[from].loud * (1.0f / 255.0f),
                        hits ? kHitFalls : kLoudFalls);
                 v = R.held;
             } else {
@@ -456,7 +456,6 @@ class MoverHost {
     bool waitedBar_ = false;
     float waited_ = 0.0f;
     uint8_t struck_[cap::kLanes] = {};   // 0: not struck
-    uint16_t loud_[cap::kLanes] = {};
 };
 
 }   // namespace audio

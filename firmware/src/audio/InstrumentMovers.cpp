@@ -39,7 +39,6 @@ void Instrument::updateMixMovers(MoverHost::Block& b) {
 void Instrument::updateMovers(int frames) {
     MoverHost::Block b;
     bool have = false;
-    uint32_t loud = 0;
     for (int p = 0; p < kSounds; ++p) {
         // what they moved goes on home
         if (!((movable_ | moving_) >> p & 1)) {
@@ -53,7 +52,6 @@ void Instrument::updateMovers(int frames) {
             lanes_->move(p, 0.0f, 0.0f, 0.0f);
             continue;
         }
-        loud |= loudLanes(m);
         if (!have) {
             readForMovers(b, frames);
             have = true;
@@ -104,12 +102,17 @@ void Instrument::updateMovers(int frames) {
         if (!have) readForMovers(b, frames);
         have = true;
         updateMixMovers(b);
-        loud |= loudLanes(pj_->mixMovers);
     }
-    loudFrom_ = loud;
+    loudFrom_ = have ? guides() : 0;
     movers_.heard();
     barPosValid_ = have;
     if (have) lastBarPos_ = b.zero[0];
+}
+
+__attribute__((noinline)) uint16_t Instrument::guides() const {   // not in ITCM
+    uint32_t bits = loudLanes(pj_->mixMovers);
+    for (uint32_t t = movable_; t; t &= t - 1) bits |= loudLanes(sound(__builtin_ctz(t)).movers);
+    return (uint16_t)bits;
 }
 
 // Before the fader, PUMP and the lane's own effects.

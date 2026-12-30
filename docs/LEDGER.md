@@ -284,7 +284,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | mover.waves | 3723 | forty movers' waves, half WITH SONG |
 | mover.lanes | 11576 | forty movers as a song plays them |
 | mover.hits | 11260 | the same, all on other lanes' hits, with GLIDE |
-| mover.loud | 2000 | how loud each of ten lanes sounds |
+| mover.loud | 2220 | how loud each of ten lanes sounds |
 | mover.glide | 14007 | the same with every RATE clicked every block |
 | mover.notes | 25421 | one PRISM lane, six notes, two movers on EACH NOTE |
 | mover.chord | 23479 | the same six struck at once |
