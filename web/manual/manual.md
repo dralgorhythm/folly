@@ -7,14 +7,14 @@
 
 - A **lane** is a track: one sound, its steps and its effects. There are ten.
 - A **Ground** is a pattern: what all ten lanes play, with its own chords.
-- A **world** is a generative sequencer: a pond of fireflies, a pile of sand, a ring road full of cars. It runs by its own rules and plays your lanes. When you like what it plays, one key turns it into steps.
+- A **world** is a generative sequencer: a pond of fireflies, a pile of sand, a ring road. It runs by its own rules and plays your lanes. When you like what it plays, one key turns it into steps.
 - A **card** is a performance macro: a change you can play and take back. Your **hand** holds ten.
 
 A lane needs none of these: play it like a drum pad, or write its steps. Folly needs no computer, and the music keeps going while you work.
 
 Folly builds on the original Drumboy Pro firmware by Randomwaves and on Nemesis by Ulf Sandfrost. It is an independent project, not made or supported by Randomwaves. {{ref:credits}} says whose work is in it.
 
-> How to read this: {{key:PLAY}} is a key: the mark printed on it, then its name. Two keys can carry the same mark, so {{key:PROJECTS}} and {{key:FILL}} say where they are. {{knob:HOME/TEMPO}} is a knob, by its name on the screen. `WORDS LIKE THIS` are on the screen. {{key:SHIFT}} + {{key:OK}} means hold the first and press the second.
+> How to read this: {{key:PLAY}} is a key: the mark printed on it, then its name. Where two keys share a mark, {{key:PROJECTS}} and {{key:FILL}} say where they are. {{knob:HOME/TEMPO}} is a knob, by its name on the screen. `WORDS LIKE THIS` are on the screen. {{key:SHIFT}} + {{key:OK}} means hold the first and press the second.
 
 ## words | Words you may know
 
@@ -617,7 +617,7 @@ With the song stopped, or {{knob:REC/BARS}} on `FREE`, {{key:REC}} waits for the
 
 {{key:MOD}} is a lane's modulation. It has four movers: LFOs that can also follow a world, how hard you hit, or another lane. Each is drawn as a balloon: on the ice while it rests, in the air while it works.
 
-The knobs along the top are how far each one goes, in either direction, with off in the middle:
+The knobs along the top are how far each one goes, either way, off in the middle:
 
 - {{knob:MOD/TO FILTER}} opens and closes the sound once a bar.
 - {{knob:MOD/TO PITCH}} gives each note a vibrato.
@@ -636,7 +636,7 @@ Hold {{key:MOD}} and turn a knob that shapes a sound, on any page. A mover start
 
 {{knobs:MOD/ONE MOVER}}
 
-With {{knob:MOD/START}} at `WITH SONG` all lanes stay together. At `EACH NOTE` the wave begins again with each hit, and {{knob:MOD/FADE}} brings it in slowly, like a singer's.
+With {{knob:MOD/START}} at `WITH SONG` all lanes stay together. At `EACH NOTE` the wave begins again with each hit, and {{knob:MOD/FADE}} brings it in slowly.
 
 {{knob:MOD/SOURCE}} goes on past the waves:
 
@@ -753,7 +753,7 @@ A song can have up to {{word:running effects}} of these. When they are too much 
 
 {{knobs:FX/LAMP}}
 
-`LAMP` is a speaker that turns, like the light in a lighthouse.
+`LAMP` is a rotary speaker.
 
 {{knobs:FX/CREASE}}
 
@@ -771,7 +771,7 @@ A song can have up to {{word:running effects}} of these. When they are too much 
 {{knobs:FX/VOICE TUNE}}
 {{shot:fx_voice_tune|VOICE TUNE: a house for each note sung.}}
 
-`VOICE TUNE` puts a singer on the song's notes. Sing into a `LIVE` lane, with headphones on. With `TUNES TO` on `THIS LANE`, you sing the lane's steps.
+`VOICE TUNE` is pitch correction: it puts one voice, sung or sampled, on the song's notes. Sing into a `LIVE` lane, in headphones, and turn up {{knob:LIVE/GAIN}} on {{key:BODY}} until you're loud. A take you keep gets it too. On `THIS LANE` you sing its steps.
 
 ### Make an effect move
 
@@ -806,7 +806,7 @@ Back in the middle the song is still there, in time. Hold {{key:TEMP}} as you tu
 ## perform | Playing a set
 
 ### TEMP: turn knobs that go back
-Hold {{key:TEMP}} and turn a few knobs. When you let go they all go back, on the beat. You can wreck the filter for a bar and be back on the one.
+Hold {{key:TEMP}} and turn a few knobs. When you let go they all go back, on the beat.
 
 - **Keep it after all**: press {{key:PRINT}} before you let go.
 - **How it goes back**: on {{key:HAND}}, `TEMP RELEASE` lets go at once or glides, and `TEMP LAND` is the line it waits for.
@@ -816,7 +816,7 @@ It works on what shapes the sound: the sound pages, {{key:MIX}}, {{key:FX}}, a w
 ### HAND: cards
 {{shot:hand_table|Two cards on the table.}}
 
-A card is a change you can play and take back. Hold {{key:HAND}} and each lane key has one. Press it to play the card on the next bar. Press it again to lift the card and put everything back. {{ref:cards}} lists them all.
+A card is a change you can play and take back. Hold {{key:HAND}} and each lane key has one. Press it to play the card on the next bar. Press it again to lift it. {{ref:cards}} lists them all.
 
 Mutes, chords and cards wait for the bar line. If you don't want to wait, hold {{key:KNOBS}} on {{key:HAND}} and turn {{knob:HAND KNOBS/LANDS}} to `BEAT` or `16TH`. It stays so until you turn it back or switch off.
 
@@ -967,7 +967,7 @@ To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at
 Press {{key:SHIFT}} + {{key:PROJECTS}} and go to the first of its three pages. {{key:FACE ON}} goes to the next.
 
 - `CABLES`: how the sockets are used, the same for every song.
-- `LANES`: what plays the lane on screen, on the left, and where it sends its notes, on the right. Saved with the song.
+- `LANES`: what plays the lane on screen (left) and where it sends its notes (right). Saved with the song.
 - `TAUGHT`: the controllers you have taught a knob.
 
 A wire with nothing moving on it gets no signal. Bright runs are a clock, a small amber light is a note. The lamp burns at whoever leads: on a pole, or under the roof when Folly keeps its own time.
@@ -976,7 +976,7 @@ A wire with nothing moving on it gets no signal. Bright runs are a clock, a smal
 {{shot:project-midi|LANES: what comes in for each lane, and where it goes out.}}
 {{knobs:MIDI/LANES}}
 
-On `CABLES`, {{key:UNDO}} takes back your last turn, and {{key:CLEAR}} held with {{key:OK}}, twice, sets every socket as it was on the first day. Hold {{key:KNOBS}} there for `SCREEN`, how bright the screen is, and `KEY LIGHTS`, which can go to `DIM`. The instrument remembers both.
+On `CABLES`, {{key:UNDO}} takes back your last turn, and {{key:CLEAR}} held with {{key:OK}}, twice, sets every socket as on the first day. Hold {{key:KNOBS}} for `SCREEN`, its brightness, `KEY LIGHTS`, which can `DIM`, and `PHONES`, how loud the headphones are beside `LINE OUT`. Folly remembers all three.
 
 ### Play Folly from a keyboard
 Plug it in, and it plays the lane on screen, whatever channel it sends on, and pads on channel 10 play the drums.

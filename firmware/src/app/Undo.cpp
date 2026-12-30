@@ -64,8 +64,22 @@ void Undo::keep(uint32_t which, bool others) {
 }
 
 void Undo::level() {
-    if (!levelled_) keep(~later_, true);
+    if (levelled_) return;
     levelled_ = true;
+    if (based_ == Based::No) {
+        keep(~later_, true);
+        return;
+    }
+    // what `step` did to the sounds, done to their shadows
+    CardTable& cards = shadowCards();
+    Project& left = *reinterpret_cast<Project*>(shadow_);
+    const bool own = based_ == Based::Own;
+    cards.unbase(left);
+    if (own) cards.rebase(left, aside_->sounds, aside_->fx);
+    keep(~later_, true);
+    if (own) cards.unbase(aside_->sounds, aside_->fx);
+    cards.rebase(left);
+    based_ = Based::No;
 }
 
 void Undo::turn(bool back, uint32_t later) {
@@ -349,7 +363,7 @@ DBOY_COLD void Undo::songOnOwn() {
 }
 
 void Undo::leftAsOwn(Project& left) {
-    CardTable& cards = *reinterpret_cast<CardTable*>(shadow_ + kCards);
+    CardTable& cards = shadowCards();
     cards.rebase(left);
     const uint8_t* at = reinterpret_cast<const uint8_t*>(&left);
     kitBytes([&](size_t from, size_t to) { j_.absorb(from, to, at + from); });
@@ -368,51 +382,31 @@ void Undo::whole(bool again) {
     rest([](auto&& back) { back(); });
 }
 
-bool Undo::cardsInKit() const {
-    bool any = false;
-    tp_.cards.eachAdded(pj_, [&](const void* at, int wide) {
-        const size_t from = (size_t)((const uint8_t*)at - (const uint8_t*)&pj_);
-        any = any || ofKit(from, from + (size_t)wide);
-    });
-    return any;
-}
-
 void Undo::step(bool again, uint32_t later) {
-    const auto go = [&] { turn(!again, later); };
     const Tag& t = again ? j_.redoTag() : j_.undoTag();
     const uint32_t kit = t.kit;
     j_.lendNone();
     if (kit == tp_.songKit.epoch() || t.kind == Kind::Song) {
-        go();
+        turn(!again, later);
         return;
     }
-    if (!cardsInKit() && !j_.watched(j_.undos() - !again)) {
-        if (!kit && asideOf_ != tp_.songKit.epoch()) *aside_ = *tp_.songKit.home;
-        j_.lend(kit ? nullptr : tp_.songKit.home, aside_.get());
-        go();
+    if (!kit && asideOf_ != tp_.songKit.epoch()) *aside_ = *tp_.songKit.home;
+    Kit* own = kit ? nullptr : tp_.songKit.home;
+    j_.lend(own, aside_.get());
+    if (!j_.watched(j_.undos() - !again) && (!own || !tp_.cards.addsToKit())) {
+        turn(!again, later);
         return;
     }
-    asideOf_ = 0;
-    // a card adds to a sound: what it adds has to come off the one and go onto the other
-    tp_.cards.unbase(pj_);
-    takeKitPart(pj_, *aside_);
-    const bool own = kit == 0;
-    if (own) {
-        putKitHome(pj_, *tp_.songKit.home);
-        tp_.cards.rebase(pj_);
-    }
-    absorbKit(true);
-    absorbCards();
-    go();
-    level();
-    if (own) {
-        tp_.cards.unbase(pj_);
-        takeKitPart(pj_, *tp_.songKit.home);
-    }
-    putKitHome(pj_, *aside_);
-    tp_.cards.rebase(pj_);
-    absorbKit(true);
-    absorbCards();
+    // The record has the player's own sounds with what the cards add, and home has them without: the cards of before go
+    // onto home and the ones that came back come off it. On the kit that sounds it is the other way round.
+    CardTable& cards = tp_.cards;
+    based_ = own ? Based::Own : Based::Kit;
+    shadowCards().stepsOf(cards);
+    cards.unbase(pj_);
+    if (own) cards.rebase(pj_, own->sounds, own->fx);
+    turn(!again, later);
+    if (own) cards.unbase(own->sounds, own->fx);
+    cards.rebase(pj_);
 }
 
 void Undo::lookOn(size_t budget) {

@@ -294,7 +294,7 @@ void SongLoads::loadBeside(int i, bool wire) {
         p.queued();
         p.dirty();
     };
-    if (next_.end && !next_.posted && next_.slot == i) {   // chosen again: at the bar line
+    if ((next_.end || next_.reading) && !next_.posted && next_.slot == i) {   // chosen again: at the bar line
         next_.end = false;
         waits();
         return;
@@ -304,31 +304,55 @@ void SongLoads::loadBeside(int i, bool wire) {
     callsOff();   // the last one chosen is the one that comes
     otherGoes();
     card_.leftCopied();
+    card_.songWaits(nullptr);   // the second project is written over: nobody may read it
+    const Next before = next_;
     Next n;
     n.on = true;
     n.slot = (int16_t)i;
     n.wire = wire;
     n.bar = tp_.gstep / cap::kStepsPerBar;
+    n.end = stepsLeft() > cap::kStepsPerBar;
     if (i < 0) {
         makeFactoryProject(i + kFactoryProjects, next, card_.kits());
+        card_.songWaits(&next);
     } else {
-        int missing = 0;
-        card_.busy(Toast::Loading);
+        n.reading = true;
         n.face = faceOf(i, wire);
-        const Project* read = reads(i, n.face, missing);
-        if (!read) {
-            saysUnread(i);
-            return;
-        }
         n.tape = p.cardSlots().tape(i);
-        next = *read;   // frees the card's room for the keep and the phrases
-        n.missing = (int16_t)missing;
-        n.fellBack = card_.loadFellBack();
     }
-    n.end = stepsLeft() > cap::kStepsPerBar;
     next_ = n;
-    card_.songWaits(&next);
-    waits();
+    if (n.reading && readsOn(true) == SongRead::Failed) {   // the one chosen before still comes
+        next_ = before.reading ? Next() : before;
+        if (next_.on) card_.songWaits(&next);
+        return;
+    }
+    gesture_ = 0;   // UNDO finds the song before no more
+    if (next_.on) waits();
+}
+SongRead SongLoads::readsOn(bool first) {
+    Next& n = next_;
+    Project& song = *tp_.song.other;
+    int missing = 0;
+    SongRead r = card_.readSong(n.slot, n.face == Face::AsLeft, song, missing, first);
+    if (r != SongRead::More && r != SongRead::Whole && n.face == Face::AsLeft) {
+        const SongRead was = r;
+        n.face = Face::AsSaved;
+        r = card_.readSong(n.slot, false, song, missing, true);
+        if (r == SongRead::Failed && was == SongRead::Spoilt) r = was;
+    }
+    if (r == SongRead::More) return r;
+    if (r != SongRead::Whole) {
+        saysUnread(n.slot);
+        n = Next();
+        p.dirty();
+        return r;
+    }
+    n.reading = false;
+    n.bar = tp_.gstep / cap::kStepsPerBar;
+    n.missing = (int16_t)missing;
+    n.fellBack = card_.loadFellBack();
+    card_.songWaits(&song);
+    return r;
 }
 // The waiting song gives up its line; one that has landed comes in whole first. tick posts it again unless something
 // else is written in its place.
@@ -375,11 +399,17 @@ void SongLoads::tick() {
             host_.undoNow(again);
             return;
         }
+        const bool wire = n.wire;
         p.slot_ = n.slot;
-        load(n.wire);
+        n = Next();
+        load(wire);
         return;
     }
     if (n.posted) return;
+    if (n.reading) {
+        readsOn(false);
+        return;
+    }
     if (card_.songLost()) {   // it would come in with silent lanes
         callsOff();
         n = Next();

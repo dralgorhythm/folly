@@ -227,7 +227,7 @@ endif()
 # The load control spends that spare block too (always, since #1956): it judges the average, not the one heaviest block, and so gives up fewer effects. See audio/AheadLoad.h.
 
 # PHONES behind KNOBS on CABLES: the codec's headphone amplifier turned by itself (app/roles/Brightness.h, codec/Dac.cpp).
-option(DBOY_PHONES "A level of their own for the headphones" OFF)
+option(DBOY_PHONES "A level of their own for the headphones" ON)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PHONES=$<BOOL:${DBOY_PHONES}>)
 
 # What the pages and the keys are like when sound takes more of the processor than any song does today: every block that ends sooner than DBOY_FILL_PERCENT of
@@ -243,7 +243,7 @@ endif()
 # 16 KB, and what of it stays (all but what is only copied on) is at most the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 set(PACKED_BYTES 1228800)   # How much of it is used: docs/PERFORMANCE.md
 if(DBOY_BOARD_SESSION)
-    math(EXPR PACKED_BYTES "${PACKED_BYTES} + 32768")   # a card run brings 26 KB of its own; its samples pay, no player's
+    math(EXPR PACKED_BYTES "${PACKED_BYTES} + 49152")   # a card run brings 38 KB of its own; its samples pay, no player's
 endif()
 set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld ${PLAT}/packed_panel.ld)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})

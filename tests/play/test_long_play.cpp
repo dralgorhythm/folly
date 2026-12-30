@@ -217,7 +217,7 @@ struct PlayServices : HostServices {
         audio::Kept k;
         size_t room = 0;
         audio::Recorder::Config c;
-        int lane = inst->hears();
+        int lane = inst->hearsLane();
         if (!pool.last(kRecBars[s.bars] != 0, tp->playing, k, room, inst->heardGain(), c.gain, lane)) return false;
         c.lane = (int8_t)lane;
         c.source = lane < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
@@ -244,6 +244,7 @@ struct PlayServices : HostServices {
         o.from = (uint8_t)recorder.windowFrom();
         o.lane = (int8_t)recorder.lane();
         o.gain = recorder.gain();
+        o.whole = recorder.whole();
     }
     SpreadRoom* recSpread() override { return spreadRoom.get(); }
     int recKeep() override {

@@ -53,10 +53,11 @@ int take(const audio::Strip& s) {
     }
     std::atomic_signal_fence(std::memory_order_seq_cst);
     constexpr int kSoft = 100;   // -50 dB
-    if (!s.holds(from) || top < kSoft) return 0;
+    const int loud = (int)((float)top * s.whole(from));
+    if (!s.holds(from) || loud < kSoft) return 0;
     for (int i = 0; i < kAll; ++i) x[i] = (int16_t)(x[i] * kLoud / top);
     for (int i = 0; i < kRough; ++i) gColumns.b[i] = (int16_t)((x[2 * i] + x[2 * i + 1]) / 2);
-    return top;
+    return loud;
 }
 
 // The mains' own hum, which a cable brings: soft, and to the cent where nobody tunes

@@ -321,7 +321,7 @@ bool RecordMode::lanesFor(int8_t lane[3], bool& taken) const {
 SpreadRoom* RecordMode::toldApart(int n, int bars) {
     SpreadRoom* const r = p_.recSession().settings().three ? p_.recSession().spreadRoom() : nullptr;
     const SampleItem& it = p_.samples().items[n];
-    if (!r || !it.data) return nullptr;
+    if (!r || !it.data || bars > Spread::kBarsMost) return nullptr;   // before it listens: that holds the main loop
     Spread& s = r->spread;
     s.listen(it.data, it.length, it.rate, *r);
     if (s.lanes < 2) return nullptr;
@@ -340,6 +340,7 @@ void RecordMode::keepTake(bool toLane) {
     else whole_ = (int16_t)wholeOf(p_.project(), p_.recSession().status().lane);
     const bool ofLine = p_.recSession().status().lane < 0 && !in_;
     if (!p_.recSession().keep(n)) return;
+    whole_ = (int16_t)(whole_ + (int)lroundf(200.0f * log10f(p_.recSession().status().whole)));
     if (RecSettings& s = p_.recSession().settings(); s.source == REC_FOLLY) {
         s.source = REC_LINE;   // or the lane: pace()
         if (toLane) p_.recSession().listen(true);

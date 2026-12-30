@@ -3291,6 +3291,24 @@ void readFx() {
     r.is(r.ground().laneFxOff && !r.pj->grounds[1].laneFxOff, "off in this Ground alone");
     r.press("OK");
     r.is(!r.ground().laneFxOff, "and back");
+    r.at("it puts one voice, sung or sampled");
+    r.wait(1000);
+    const Project unsung = *r.pj;
+    r.press("KNOBS");
+    r.turnTo("EFFECT", "VOICE TUNE");
+    r.press("KNOBS");
+    r.is(here().effect == core::unit::LaneVoiceTune, "VOICE TUNE on the lane");
+    r.press("EXCITE");
+    r.hold("KNOBS");
+    r.turnTo("TYPE", "LIVE");
+    r.letGo("KNOBS");
+    r.is(r.snd().engine == core::unit::Live, "a LIVE lane to sing into");
+    r.press("BODY");
+    const auto quiet = r.pj->lineGain;
+    r.turn("GAIN", 3);
+    r.is(r.pj->lineGain > quiet, "and the voice is louder");
+    for (int k = 0; k < 12 && memcmp(r.pj, &unsung, sizeof unsung); ++k) r.press("UNDO");
+    r.is(!memcmp(r.pj, &unsung, sizeof unsung), "UNDO, back to the delay");
     r.at("to send that lane into the shared delay");
     r.hold("FX");
     r.laneDown(3);
@@ -4194,8 +4212,12 @@ void readMidi() {
     r.turn("SCREEN", -1);
     r.turn("KEY LIGHTS", -1);
     r.is(has(r.says("SCREEN"), "90%") && has(r.says("KEY LIGHTS"), "DIM"), "darker, and the lights dim");
+    r.is(has(r.says("PHONES"), "0 dB"), "as loud as LINE OUT's level has it, until turned");
+    r.turn("PHONES", -3);
+    r.is(has(r.says("PHONES"), "-3 dB"), "the headphones down");
     r.letGo("KNOBS");
-    r.is(r.sv.light.screen == app::Brightness::kSteps - 1 && r.sv.light.dimKeys, "the instrument has both");
+    r.is(r.sv.light.screen == app::Brightness::kSteps - 1 && r.sv.light.dimKeys && r.sv.light.phones == -3,
+         "the instrument has all three");
     r.sv.dims = false;
     r.at("turn {{knob:MIDI/KEYS PLAY}} to `BY CHANNEL`");
     setup();

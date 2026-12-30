@@ -1663,6 +1663,10 @@ static void testTakes() {
     const std::vector<int16_t> was(audio, audio + lib->items[late].length);
     CHECK(board::card.hasLateTakes(*lib) && !board::card.hasLateTakes(*lib, true));
     CHECK(board::card.keepLateTakes(*lib) == 2 && !strncmp(lib->items[late].name, "UNSAV", 5));
+    board::card.loadProjectSamples(*lib, *pj);   // another song comes, and they stay: nobody else has them
+    CHECK(lib->items[late].data && lib->items[late2].data && lib->items[late].data != lib->items[late2].data &&
+          !memcmp(lib->items[late].data, was.data(), was.size() * 2));
+    CHECK(board::card.cacheUsedBytes() == 2 * (lib->items[late].length + lib->items[late2].length));
     pin(true);
     CHECK(loopFor(200) == 1 && board::card.hasLateTakes(*lib, true));
     CHECK(board::card.keepLateTakes(*lib) == 0 && !board::card.hasLateTakes(*lib));
@@ -3450,7 +3454,7 @@ static void testHandsHaveTheirOwnFolder() {
     CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K21 next=3") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
-    for (const char* run : {"K26", "K26 next=3", "K27", "K27 next=1", "K27 next=9"})
+    for (const char* run : {"K27", "K27 next=1", "K27 next=9", "K28", "K28 next=5"})
         CHECK(homeAt(run) == std::string(board::kLiveHome) + "/");
     CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
@@ -4957,6 +4961,73 @@ static void testMissingSamples() {
     printf("  missing samples: kept by SAVE, a copy, the kept work and a kit; heard again with the folder back\n");
 }
 
+// A song that will land on a bar line is read a part a pass, with the card in use between.
+static void testSongInParts() {
+    static Project got, first, second, third;
+    baseCard(8);
+    CHECK(boot());
+    int missing = 0, none4 = 0;
+    makeDemo(*pj);
+    pj->bpm = 61;
+    CHECK(board::card.saveSlot(3, *pj, *lib) && board::card.loadSlot(3, first, *scratch, *lib, missing));
+    pj->bpm = 62;
+    CHECK(board::card.saveSlot(3, *pj, *lib) && board::card.loadSlot(3, second, *scratch, *lib, missing));
+    pj->bpm = 99;
+    CHECK(board::card.saveSlot(4, *pj, *lib));
+    const auto card = sd::copy();
+    const auto same = [](const Project& a, const Project& b) {
+        return !memcmp((const void*)&a, (const void*)&b, sizeof a);
+    };
+    enum { Nothing, OtherSlot, OtherRead, Fails, Out, SavedTwice, Deleted, kWays };
+    int parts = 1, whole = 0, older = 0, none = 0;
+    long most = 0;
+    for (int at = 1; at <= parts; ++at)
+        for (int way = 0; way < kWays; ++way) {
+            sd::faults = sd::Faults{};
+            sd::restore(card);
+            CHECK(boot());
+            SongRead r = SongRead::More;
+            int n = 0;
+            for (bool begin = true; r == SongRead::More; begin = false) {
+                sd::resetCounts();
+                sd::faults.directAll = true;
+                r = board::card.readSong(3, false, got, *lib, missing, begin);
+                sd::faults = sd::Faults{};
+                if (!way) most = std::max(most, (long)sd::stats.sectorsRead);
+                if (++n != at) continue;
+                if (way == OtherSlot) CHECK(board::card.saveSlot(5, *pj, *lib));
+                if (way == OtherRead) CHECK(board::card.loadSlot(4, third, *scratch, *lib, none4) && third.bpm == 99);
+                if (way == Fails) {
+                    sd::faults.transferFails = 1;
+                    sd::faults.transferHangs = 2;
+                }
+                if (way == Out) pin(false);
+                if (way == SavedTwice)
+                    for (int bpm : {63, 64}) {
+                        pj->bpm = (uint16_t)bpm;
+                        CHECK(board::card.saveSlot(3, *pj, *lib));
+                    }
+                if (way == Deleted) CHECK(board::card.deleteSlot(3));
+            }
+            pin(true);
+            if (!way) parts = n;
+            if (r != SongRead::Whole) {
+                ++none;
+                CHECK(way > Fails);
+                continue;
+            }
+            const bool fell = board::card.loadFellBack();
+            CHECK(same(got, second) || same(got, first) || (way == SavedTwice && (got.bpm == 63 || got.bpm == 64)));
+            CHECK(fell || !same(got, first));
+            CHECK(way > OtherRead || (same(got, second) && !fell));
+            ++(fell ? older : whole);
+        }
+    CHECK(parts > 8 && most < 80);
+    printf(
+        "  a song read in %d parts, %ld sectors in one at most; disturbed at each: %d whole, %d the older, %d none\n",
+        parts, most, whole, older, none);
+}
+
 static void makeRoom() {
     lib = new SampleLib;
     pj = new Project;
@@ -4983,7 +5054,7 @@ void testCard() {
     testSessionLeavesARelease({"K23", "PLAY"});
     testSessionLeavesARelease({"K24", "PLAY"});
     testSessionLeavesARelease({"K27", "PLAY"});
-    testSessionLeavesARelease({"K26", "PLAY"});
+    testSessionLeavesARelease({"K28", "PLAY"});
     testHandsComeAfterTheCables();
     testHandsHaveTheirOwnFolder();
     testDamagedCard();
@@ -5008,6 +5079,7 @@ void testCard() {
     testTakes();
     testFullCache();
     testMissingSamples();
+    testSongInParts();
     testStripRoom();
     testPowerCuts();
     testWorkCuts();

@@ -111,7 +111,7 @@ A card's build has `-DDBOY_BOARD_SESSION=ON -DDBOY_SEQ_CYCLES=ON`; a normal buil
 say. The build plays that table of `board/Session.cpp` by itself: for each run it builds the scene, plays it and appends a block to `NEMDIAG.TXT`.
 `board/SessionParts.h` plays songs, chords and moves (a `part` line each), `board/SessionViews.h` the pages, still and with a knob turning (a `view`
 line each). While a run plays, the file names the next one, so after a hang a power cycle logs it and moves on; only a run by hand comes back. The
-runs that save songs play in `_HANDS`, and all of K26 and K27 in `_LIVE`, so the player's songs stay as they are.
+runs that save songs play in `_HANDS`, and all of K27 and K28 in `_LIVE`, so the player's songs stay as they are.
 
 **To compare builds,** put up to six of one commit on a card: the first in the root, the others in `_next/` as `Drumboy_Pro_Fw_K21B.bin` (built with
 `-DDBOY_CARD_BUILD=B`, to E). Each installs the next at its end; if the screen asks for a power cycle there, the bootloader did not see the file. A
@@ -147,12 +147,6 @@ there is no second build.
 `songs` and `worlds`, all from K23 and none by hand: held against K23's own lines. A Starter whose notes changed since can't be compared;
 KITE SEASON, the dearest, is the one to read.
 
-### K26: 1.1 before its release, played, its answers are in the log below
-
-`by hand` first, with a cable into LINE IN: only there does a card's build hear it (`sessionByHand`). `newest gov` plays what 1.1 brought, a part each:
-its songs, LIVE's page and REC's, takes of four and eight bars kept while the song plays, MOVE, VARY, CHOKE, SHORTWAVE on one lane and on three. Then
-`worlds` and ten minutes of hands (seeds 400 to 409). All of it plays in `_LIVE`; the release follows.
-
 ### K27: 1.2, and what the card costs a page of files
 
 Nobody is needed. `files gov` times the card for the file manager (#2546), a `part` line each and a `files` line after it (`board/CardTimes.h`).
@@ -165,9 +159,18 @@ during this run, and look for `/_TIMES` when the card is back. In each line `mos
 - `copy`: 1 MB written, copied and read back by 4 KB.
 - `audition`: a sampler lane that plays files straight from the preview's buffer, held against `listen`, the same song with its own samples.
 
-Then K26's `newest gov`, with VOICE TUNE on both LIVE lanes; `slots`, where VOICE TUNE is on one lane and on three; K25's `live gov`, whose FULL MIX
+Then `newest gov`, what 1.1 brought (its songs, LIVE's page and REC's, takes of four and eight bars kept while the song plays, MOVE, VARY, CHOKE,
+SHORTWAVE) with VOICE TUNE on both LIVE lanes; `slots`, where VOICE TUNE is on one lane and on three; K25's `live gov`, whose FULL MIX
 is the one song here with CHORUS up; `saves and loads`, `songs`, the pages, the lane effects, `worlds` and hands (seeds 410 to 419), each held
 against the last card that had it. All of it plays in `_LIVE`.
+
+### K28: 1.2 before its release, half an hour
+
+Nobody is needed. `newest gov`, `live gov`, `saves and loads`, `songs` and `live pages` as on K27, held against its lines, and hands 420 to 429. New
+in `newest gov`: LEMON SODA, LOUD, where every mover of all ten lanes follows how loud the next lane is, more than any song asks for; and KIT,
+UNDONE UNDER IT, where UNDO turns back the player's own sound while a slot's kit plays and Far Away adds to all ten lanes (`hold_us_max`: 125 at
+most, estimated from the emulator). To read: how long the main loop is held when eight bars are kept (640 ms on K27) and when a song lands (133),
+the two takes in `Sample/REC` (none may clip), and that no peak is more than 2 points over K27's. The player's build follows.
 
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
 line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two; `pass_at` (from K23) says where a pass of
@@ -175,7 +178,7 @@ line does; `pictures_cut` counts the pictures that ended with a rest to come, so
 
 | Where | Pass |
 |---|---|
-| every run | none skipped, no crash; `late_blocks` 0 in the block and on each `part` and `view` line; `late_allocs` 0; `sdram_free_kb` 4 (14 up to K26) |
+| every run | none skipped, no crash; `late_blocks` 0 in the block and on each `part` and `view` line; `late_allocs` 0; `sdram_free_kb` 3 (14 up to K26) |
 | every part | `behind_us_max` under 1,451: what it borrowed was paid back, so an `overruns` alone is not heard. `busy_us_max` at most 6,000. `seq_worst`'s `step` at most 125,000 cycles |
 | songs, demo full | `load_max` 80% or less, `governor=0`. Over it on K23 and not late: KITE SEASON, LEMON SODA (80.6). Average no higher than on K17 (its row in the log; on K23 SUNDAY RADIO is 0.7 points over) |
 | `songs`, `twelve effects gov` and `views` beside K23's | no average more than 0.5 points up, no peak more than 2, no page's picture more than 0.3 ms longer |
@@ -297,3 +300,8 @@ percent of a block.
 | 2026-12-29 | K26, 1.1 at ac7eaaf30 | 1.1 whole before its release: its songs, SHORTWAVE, MOVE, VARY, CHOKE, takes kept while playing, Worlds, ten minutes of random hands | **0 late in all 30 parts, no crash, four clean starts, the governor never in.** LEMON SODA with LIVE 53.3 / 90.2 (53.3 / 91.0 on K25), RUSH HOUR 34.7 / 79.9 and SUNDAY RADIO 42.5 / 68.6 with their SHORTWAVE for the first time, LAYAWAY 27.8 / 50.0, four Worlds 51.3 / 92.3. SHORTWAVE 2.45 units on one lane and 2.34 more for each of two others (`cost()` says 2.1). `unpacked` 500 ms, at the limit; `sdram_free_kb` 14; 6,132 B of stack free. **Slow, not late:** keeping a take while the song plays holds the main loop, with SAVING on the screen: 1.3 s for four bars to 3 LANES, 2.6 s for eight |
 | 2026-12-29 | K26, 1.1 at ac7eaaf30 | The line input by cable from a laptop's headphone socket, by hand: a LIVE lane, KEEP LAST of two bars, a take of eight | **Pass:** both takes against the sound that was played: no click, nothing clipped, what is left over at -80 and -70 dB; `bits_late=0,0`, `overruns_at_open=0`, 0 late |
 | 2026-12-29 | K26, 1.1 at ac7eaaf30 | The pictures of LIVE and REC over a whole LEMON SODA (#2475) | **Pass:** 29.5 to 30.3 a second, none lost; with a knob turning the longest took 20.0 ms on LIVE and 18.9 on REC. Opening LIVE's page took 34.8 ms, once, and cut one picture |
+| 2026-12-30 | K27, 00ccec98e | 1.2 so far: the card's driver from SDRAM (#2499), VOICE TUNE, takes kept in pieces, every lane effect's page; twelve runs | **0 late in every part and view, no crash, twelve clean starts, the governor never in.** KITE SEASON 44.9 / 85.0, LEMON SODA 42.2 / 81.5 (with LIVE 53.5 / 90.1, and VOICE TUNE on both LIVE lanes 55.4 / 92.6), SUNDAY RADIO 43.7 / 69.9, RUSH HOUR 34.7 / 82.3, TWO WEATHERS 28.4 / 61.1, NIGHT MAP 25.2 / 48.7, FAULT LINE 23.9 / 53.8, four Worlds 51.3 / 92.3. VOICE TUNE 1.59 units on one lane at WET 50 (`cost()` says 1.40), its page 35.4 ms at most. 5,484 B of stack free. **Over a limit, not heard:** `step` 128,650 cycles (125,000); leaving a song with new notes holds a pass for 133 ms (50; 151 on K23), a keep while playing for 31 (30). Open: FULL MIX, PLAIN has its dearest block, its fifth, at 107.5% (99.4 on K25), made up for in the next; CHORUS's memory in SDRAM is 0.6 of it by the model |
+| 2026-12-30 | K27, 00ccec98e | The card's driver from SDRAM; the start (#2499, #2508, #2512) | **Pass:** the card is found at each start, `card_restarts` 0, `unpacked` 406 ms (500 on K26), `sdram_free_kb` 3, `late_allocs` 0. The full mix with CHORUS up 32.1 on average (31.9 on K25); its peak 107.5 (99.4) is one overrun, paid back. The check of the card 1.52 s (1.46), a keep 111 ms at most (98). Pages as on K23: SCOPE 19.5 ms, MIX 20.1, COLOUR 24.0 with a knob turning |
+| 2026-12-30 | K27, 00ccec98e | Takes kept while LEMON SODA plays (#2561) | Eight bars hold the main loop for 640 ms (2,635 on K26): no longer the card, but listening to the take again from the top, in one pass. Four bars of lane 7, loud before its LEVEL, still clip (#2557) |
+| 2026-12-30 | K27, 00ccec98e | What files cost (#2546), on a card of 147 folders and 12,475 files | All twelve timings without an error, nothing late over LEMON SODA, `/_TIMES` gone. The check 5.3 s in slices, 2.0 s at once; with 300 folders and 3,000 files more 8.7 and 4.0. A folder of 600 long names: 1.3 ms to its first page, up to 39 to its end. 1 MB copied by 4 KB in 0.37 s, playing or stopped. A sample played straight from the card sounds after 137 ms, 233 at most |
+| 2026-12-30 | The stock bootloader | K27's file in the root, the card straight from a computer | The screen stayed dark for two minutes, the file was still in the root and the last one still in `System/Firmware`: it had installed nothing. With the power off, the card pushed in again and a new start it installed. The third time after a card came from a computer; the cause is not known |

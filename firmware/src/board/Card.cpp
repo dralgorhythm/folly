@@ -39,6 +39,8 @@ using core::crc32;
 constexpr size_t kReserveBytes = 4u * 1024u;
 // each of the two audition buffers: 3 s at 48 kHz, all that a preview plays
 constexpr size_t kAuditionFrames = 3u * 48000u;
+// one pass of reading a song while another plays: a key waits this long, and one section more
+constexpr uint32_t kSongReadMs = 6;
 constexpr size_t kPathPool = 160u * 1024u;
 // a sample's path below its folder on the card, with the 0: a song file's name for it holds 255
 constexpr size_t kSamplePath = 256;
@@ -879,16 +881,6 @@ int Card::keepLateTakes(SampleLib& lib) {
     return left;
 }
 
-void Card::resetCache(SampleLib& lib) {
-    dropRead();
-    for (int i = firstCardSample_; i < lib.count; ++i) {
-        if (lib.items[i].data && i != auditionItem_) lib.items[i].data = nullptr;
-        lib.items[i].standIn = 0;
-    }
-    cacheUsed_ = 0;
-    holeFrames_ = 0;
-}
-
 namespace {
 // Leaves the file at the first byte of the audio.
 bool readWavHeader(FIL& f, WavFormat& w) {
@@ -1113,7 +1105,7 @@ Card::Load Card::auditionSome(SampleLib& lib, int i) {
     return Load::Ok;
 }
 
-// Scratch, marked afresh by each of its three users: main loop only.
+// Scratch, marked afresh by each of its users: main loop only.
 static SampleSet gPlayed;
 
 // What stays in the cache: the project's samples, and the stand-ins its lanes play until a picked sample is loaded.
@@ -1127,6 +1119,22 @@ static const SampleSet& inUse(const SampleLib& lib, const Project& pj) {
     }
     if (gTake.step != TakeJob::Idle) used[gTake.item] = true;
     return used;
+}
+
+// All but the takes that no card has: each is its only copy
+void Card::resetCache(SampleLib& lib) {
+    dropRead();
+    SampleSet& late = gPlayed;
+    late.reset();
+    for (int i = firstCardSample_; i < lib.count; ++i) {
+        late[i] = isLateTake(lib.items[i]);
+        lib.items[i].standIn = 0;
+    }
+    if (room_) {
+        room_->lift(lib, cache_, cacheUsed_, late);
+        cacheUsed_ = room_->pack(lib, cache_);
+    }
+    holeFrames_ = 0;
 }
 
 bool Card::canEvict(const SampleLib& lib, const Project& pj) {
@@ -1198,9 +1206,9 @@ int16_t* Card::takeTop(SampleLib& lib, size_t frames, const int16_t*& lo, const 
 
 void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {
     SampleSet& used = gPlayed;
-    samplesUsed(pj, used, lib.count);
     allocate();
     resetCache(lib);
+    samplesUsed(pj, used, lib.count);
     for (int i = firstCardSample_; i < lib.count; ++i) {
         if (!used[i]) continue;
         const Load r = ensureLoaded(lib, i);
@@ -2616,13 +2624,92 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
     return true;
 }
 
+namespace {
+// A song being read, a part a pass: its file is opened again for each, so nothing is held between them.
+struct SongInParts {
+    SlotFile f[2];   // as they were at the start
+    app::ProjectReader reader;
+    int slot = 0, which = 0;   // all 0, as it lies in SDRAM
+    bool fell = false, spoilt = false;
+    uint8_t misses = 0;   // the file would not open: one failed transfer costs no song
+    WorkMark work = {};
+} gSong;
+bool workIn(const SlotFile& s, WorkMark& w) {
+    return s.marked && s.projectBytes > sizeof(w) && f_lseek(&gFile, s.projectBytes - sizeof(w)) == FR_OK &&
+        FileSource(gFile).read(&w, sizeof(w)) && memcmp(w.magic, "WORK", 4) == 0;
+}
+}   // namespace
+
+// The CRC is only checked at the end: if the newest fails, the one before is read.
+app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first, uint32_t ms) {
+    const uint32_t from = HAL_GetTick();
+    SongInParts& s = gSong;
+    if (first) {
+        s = SongInParts();
+        s.slot = slot;
+        // a read failed, so the newest is unknown: try again
+        if ((!lookBoth(slot, s.f) || s.f[0].unread || s.f[1].unread) && (!mounted() || !lookBoth(slot, s.f)))
+            return SongRead::Failed;
+        s.which = newest(s.f);
+    }
+    const SongRead failed = s.spoilt ? SongRead::Spoilt : SongRead::Failed;
+    if (s.which < 0 || !mounted()) return failed;
+    char path[32];
+    slotPath(path, s.slot, kSlotExt[s.which]);
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return mounted() && ++s.misses < 3 ? SongRead::More : failed;
+    using Part = app::ProjectReader::Part;
+    Part p = f_lseek(&gFile, s.reader.at()) == FR_OK ? Part::More : Part::Bad;
+    SongSource src(gFile);
+    while (p == Part::More) {
+        p = readPart(s.reader, src, into, &lib);
+        s.spoilt = s.spoilt || s.reader.at();
+        if (HAL_GetTick() - from >= ms) break;
+    }
+    if (p == Part::Whole && s.slot == kWorkSlot && !workIn(s.f[s.which], s.work)) p = Part::Bad;
+    f_close(&gFile);
+    if (p == Part::Whole) {
+        fellBack_ = s.fell || s.f[1 - s.which].unread;   // the other may be the newer: the player must be told
+        return SongRead::Whole;
+    }
+    if (p == Part::Bad) {
+        s.f[s.which].whole = false;
+        s.which = newest(s.f);
+        s.reader = app::ProjectReader();
+        s.fell = true;
+    }
+    s.reader.pauses();
+    return SongRead::More;
+}
+app::SongRead Card::readSong(int slot, bool left, Project& into, SampleLib& lib, int& missing, bool first) {
+    if (first && left) dropLeft();   // it may be this one
+    first = first || !inParts_;   // another song was read between: from the start
+    inParts_ = true;
+    const SongRead r = readSome(left ? kLeftSlots + slot : slot, into, lib, first, kSongReadMs);
+    missing = gSong.reader.missing();
+    return r;
+}
+bool Card::readWhole(int slot, Project& pj, Project& scratch, SampleLib& lib, int& missing) {
+    if (slot == kWorkSlot) dropKeep();
+    inParts_ = false;
+    SongRead r = readSome(slot, scratch, lib, true, ~0u);
+    while (r == SongRead::More) r = readSome(slot, scratch, lib, false, ~0u);
+    missing = gSong.reader.missing();
+    if (r != SongRead::Whole) return false;
+    if (&pj != &scratch) pj = scratch;
+    return true;
+}
 bool Card::loadSlot(int slot, Project& pj, Project& scratch, SampleLib& lib, int& missing, bool left) {
     if (left) dropLeft();   // it may be this one
-    return readSlot(left ? kLeftSlots + slot : slot, pj, scratch, lib, missing, nullptr);
+    return readWhole(left ? kLeftSlots + slot : slot, pj, scratch, lib, missing);
 }
 
 Card::Work Card::loadWork(Project& pj, Project& scratch, SampleLib& lib, WorkPlace& at, int& missing) {
-    if (readSlot(kWorkSlot, pj, scratch, lib, missing, &at)) return Work::Loaded;
+    if (readWhole(kWorkSlot, pj, scratch, lib, missing)) {
+        const WorkMark& w = gSong.work;
+        at = WorkPlace::of(w.slot, w.bits);
+        workSeen_ = {gSong.f[gSong.which].generation, gSong.f[gSong.which].crc};
+        return Work::Loaded;
+    }
     FILINFO fi;
     char path[32];
     for (const char* ext : kSlotExt) {
@@ -2787,41 +2874,6 @@ bool Card::keepEarlierWork(int which) {
     left_ = was;
     if (ok) put_ = app::Toast::WorkSetAside;
     return ok;
-}
-
-bool Card::readSlot(int slot, Project& pj, Project& scratch, SampleLib& lib, int& missing, WorkPlace* at) {
-    if (slot == kWorkSlot) dropKeep();
-    if (!mounted()) return false;
-    SlotFile f[2];
-    // a read failed, so the newest is unknown: try again
-    if ((!lookBoth(slot, f) || f[0].unread || f[1].unread) && (!mounted() || !lookBoth(slot, f))) return false;
-    // The CRC is only checked here: if the newest fails, take the one before.
-    fellBack_ = false;
-    for (int tries = 0; tries < 2; ++tries) {
-        const int which = newest(f);
-        if (which < 0) return false;
-        char path[32];
-        slotPath(path, slot, kSlotExt[which]);
-        if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
-        SongSource src(gFile);
-        bool ok = readProject(src, scratch, pj, &lib, &missing);
-        if (ok && at) {
-            WorkMark w;
-            ok = f[which].marked && f[which].projectBytes > sizeof(w) &&
-                f_lseek(&gFile, f[which].projectBytes - sizeof(w)) == FR_OK && FileSource(gFile).read(&w, sizeof(w)) &&
-                memcmp(w.magic, "WORK", 4) == 0;
-            if (ok) *at = WorkPlace::of(w.slot, w.bits);
-            if (ok) workSeen_ = {f[which].generation, f[which].crc};
-        }
-        f_close(&gFile);
-        if (ok) {
-            fellBack_ = fellBack_ || f[1 - which].unread;   // the other may be the newer: the player must be told
-            return true;
-        }
-        f[which].whole = false;
-        fellBack_ = true;
-    }
-    return false;
 }
 
 // The older file goes first: a power cut between the two leaves the project as it was.

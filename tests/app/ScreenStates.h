@@ -1565,6 +1565,15 @@ inline const ScreenStateList& screenStates() {
                            r.key(Key::Right);
                            playMovers(r, 5 * 375);
                        }});
+        // CABLES with KNOBS held: what the instrument keeps for itself, the headphones turned down
+        all.push_back({"cables_own", [](Rig& r) {
+                           makeDemo(*r.pj);
+                           r.sv.dims = true;
+                           r.sv.light.phones = -12;
+                           r.shiftKey(Key::File);
+                           r.ui->keyDown(Key::Spare);
+                           r.rests();
+                       }});
         return all;
     }();
     return states;

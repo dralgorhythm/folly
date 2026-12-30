@@ -1,5 +1,7 @@
 // REC with BARS (docs/RECORDING.md): a take keeps the song's bar lines and comes back in time and as loud as it was
 // heard.
+#include "gfx/Bench.h"
+#include "gfx/Shelf.h"
 #include "BarsRig.h"
 
 namespace {
@@ -305,6 +307,108 @@ void keptLast() {
     ok(r.data() == room && room[0] == 1234, "and is moved down too");
 }
 
+// A lane louder than full scale before its LEVEL: its take isn't cut off, goes round as loud, and is kept as loud as
+// fits
+void loudLane(float loudest) {
+    static audio::LineIn line;
+    audio::Recorder r;
+    constexpr int kBars = 40 * kBlock;
+    static int16_t room[3 * kBars];
+    audio::Recorder::Config c;
+    c.source = audio::Recorder::Lane;
+    c.lane = 0;
+    c.bars = 1;
+    r.setSource(c.source);
+    r.start(room, 3 * kBars, c);
+    int b = 0;
+    float worst = 0.0f;
+    const auto x = [&](int i) { return loudest * sinf(6.2831853f * (float)(i % 64) / 64.0f); };
+    const auto run = [&](int blocks) {
+        worst = 0.0f;
+        for (const int from = b; b < from + blocks; ++b) {
+            BarNow now;
+            now.playing = true;
+            if (b % 40 == 0) now.at = 0, now.bar = b / 40;
+            float l[kBlock] = {}, rr[kBlock] = {}, lane[kBlock];
+            r.inMix(l, rr, kBlock, now, 0.1f, 0.5f);
+            for (int i = 0; i < kBlock; ++i) {
+                lane[i] = x(b * kBlock + i);
+                if (r.playing() >= 0 && b % 40 >= 15) worst = fmaxf(worst, fabsf(l[i] - 0.1f * lane[i]));
+            }
+            r.block(line, l, rr, kBlock, now, lane);
+        }
+    };
+    run(81);
+    const std::string how = std::to_string(20.0f * log10f(loudest)) + " dB: ";
+    ok(r.state() == audio::Recorder::Done && r.whole() == audio::Strip::kLaneWhole, how + "a take of a lane");
+    ok(r.clipped() == (loudest > audio::Strip::kLaneWhole), how + "it says whether it clipped");
+    ok(fabsf(r.peak() - loudest / audio::Strip::kLaneWhole) < 0.01f, how + "the meter shows what a take holds");
+    if (r.clipped()) return;
+    run(80);
+    ok(worst < 2e-4f, how + "it goes round as it was: " + std::to_string(worst));
+    r.fromTheTop(room);
+    run(80);
+    ok(worst < 2e-4f, how + "and so after it was turned: " + std::to_string(worst));
+    float off = 0.0f;
+    for (uint32_t i = 0; i < r.frames(); ++i)
+        off = fmaxf(off, fabsf((float)room[i] / 32767.0f * r.whole() - x((int)i)));
+    ok(off < 3e-4f && fabsf(r.whole() - fmaxf(loudest, 1.0f)) < 1e-3f, how + "it is kept as loud as fits, and says so");
+}
+
+// Whatever shows what Folly hears shows a lane as it shows the same sound from the line input
+void seenAsLineIn() {
+    for (const float loudest : {0.006f, 0.1f, 0.5f}) {
+        gfx::Bench bench[2];
+        gfx::Shelf shelf[2];
+        std::vector<int16_t> own[2], ring[2];
+        audio::Strip strip[2];
+        audio::Marks marks[2];
+        for (int k = 0; k < 2; ++k) {
+            own[k].resize(audio::Strip::kOwn), ring[k].resize(10 * kRate);
+            strip[k].init(own[k].data(), kRate);
+            strip[k].lend(ring[k].data(), (uint32_t)ring[k].size());
+            strip[k].ofLane(k);
+            marks[k].init(kRate);
+        }
+        int off = 0, tuned = 0, most = 0;
+        const int bar = 2 * kRate / kBlock;
+        for (int b = 0; b < 4 * bar; ++b) {
+            BarNow now;
+            now.playing = true;
+            if (b % bar == 0) now.at = 0, now.bar = b / bar;
+            float x[kBlock];
+            for (int i = 0; i < kBlock; ++i) {
+                const float at = (float)(b % (bar / 2) * kBlock + i) / kRate;
+                x[i] = loudest * expf(-2.0f * at) * sinf(6.2831853f * 220.0f * at);
+            }
+            for (int k = 0; k < 2; ++k) {
+                strip[k].block(x, kBlock, now, 0);
+                marks[k].block(strip[k], x, kBlock);
+                if (b % 45) continue;
+                bench[k].hear(&strip[k]);
+                bench[k].look(&strip[k], (uint32_t)((uint64_t)b * kBlock * 1000 / kRate), 125.0f, true,
+                              16.0f * (float)(b % bar) / (float)bar);
+                shelf[k].hear(&strip[k], true);
+                shelf[k].read(&strip[k]);
+            }
+            tuned += b % 45 == 0 && bench[0].tuner().steady() && bench[1].tuner().steady();
+            if (b % 45 == 0) off += bench[0].tuner().steady() != bench[1].tuner().steady();
+        }
+        int apart = 0;
+        for (int c = 0; c < gfx::Icing::kCols; ++c) {
+            apart = std::max(apart, abs(bench[0].icing(1).h[c] - bench[1].icing(1).h[c]));
+            apart = std::max(apart, abs(shelf[0][0].h[c] - shelf[1][0].h[c]));
+            most = std::max(most, (int)shelf[1][0].h[c]);
+        }
+        ok(apart <= 2 && most > 0, "the icing is as high: " + std::to_string(apart) + " of " + std::to_string(most));
+        const auto newest = [&](int k) { return strip[k].marks() ? strip[k].mark(0).at : 0; };
+        ok(strip[0].marks() == strip[1].marks() && newest(0) == newest(1) && (strip[0].marks() >= 7 || loudest < 0.1f),
+           "the same marks: " + std::to_string(strip[0].marks()) + ", " + std::to_string(strip[1].marks()));
+        ok(off <= 6 && tuned > 20,
+           "and the tuner hears the note: " + std::to_string(tuned) + ", " + std::to_string(off));
+    }
+}
+
 // The dot on REC: a take of what LINE IN played before the press
 void theDot() {
     Player p(120);
@@ -481,7 +585,9 @@ void onThreeLanes() {
             const bool three = p.ui->recLands(to, taken);
             if (three) named = 1u << to[0] | 1u << to[1] | 1u << to[2];
             ok(three == (bars <= 4), name + "the page says three lanes, or one");
+            p.sv.spreadRoom->spread.lanes = -1;
             p.key(Key::Ok);
+            ok((p.sv.spreadRoom->spread.lanes != -1) == three, name + "it is listened to only for three lanes");
             for (int l = 0; l < cap::kLanes; ++l) changed |= (uint32_t)(laneBytes(*was, l) != laneBytes(*p.pj, l)) << l;
             ok(changed == named,
                name + "lanes " + std::to_string(changed) + " changed, the page named " + std::to_string(named) + ": " +
@@ -630,7 +736,7 @@ void landsInside() {
 // As loud while a take goes round, and with it kept, as what it is of. `hears`: LINE IN 0, or a lane. `then`: HEARS is
 // turned there while the take goes round.
 void asLoud(int level, int trim, int main, int hears, int then, bool three = false, bool samples = false,
-            bool loudMix = false) {
+            bool loudMix = false, bool loudLane = false) {
     Player p;
     uint32_t at = 0;
     if (three)
@@ -655,21 +761,28 @@ void asLoud(int level, int trim, int main, int hears, int then, bool three = fal
     s.trim = (int16_t)trim;
     s.colour[engines::colour::REVERB] = s.colour[engines::colour::DELAY] = 0;   // a take has no sends
     for (Ground& g : p.pj->grounds)   // soft: the loudest hits would clip in the take
-        for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, 0, i).vel = 60;
+        for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, 0, i).vel = loudLane ? 127 : 60;
+    if (loudLane) s.params[14] = s.params[20] = 127, s.colour[engines::colour::RESO] = 110;   // 8 dB over full scale
     p.inst->watch();
     p.ui->keyDown(Key::Play);
     p.ui->keyUp(Key::Play);
     p.run(1.0);
+    float top = 0.0f;   // of the lane, before its LEVEL
     const auto now = [&] {
         while (p.tp->gstep % 32 != 31) p.block();
         while (p.tp->gstep % 32) p.block();
         const size_t from = p.out.size();
-        p.run(4.8);
+        for (int n = (int)(4.8 * kRate / kBlock); n > 0; --n) {
+            p.block();
+            if (const float* const x = p.inst->heardLane())
+                for (int i = 0; i < kBlock; ++i) top = fmaxf(top, fabsf(x[i]));
+        }
         return loud(&p.out[from], p.out.size() - from);
     };
     p.openRec(false);
     if (three) p.ui->turn(2, 1);
     const double before = now();
+    if (loudLane) printf("the lane is at %.1f dB\n", 20 * log10f(top));
     p.key(Key::Rec);
     ok(p.until(REC_DONE, 12.0) && !p.sv.recorder.clipped(), "a take, and nothing clips in it");
     p.run(0.1);
@@ -857,6 +970,8 @@ void twoSources(bool lineFirst, int level, int main) {
 int main() {
     turnedAtItsEnd();
     keptLast();
+    for (const float loudest : {0.3f, 1.0f, 3.2f, 4.5f}) loudLane(loudest);
+    seenAsLineIn();
     if (engines::find(core::unit::Live)) theDot();   // its option on: play/take_bars_live_test
     mapsFull();
     onThreeLanes();
@@ -878,6 +993,7 @@ int main() {
     asLoud(-120, 30, 60, 1, 0);
     asLoud(-60, 0, 100, 1, 1, false, true);
     asLoud(-60, 0, 100, 1, 1, false, false, true);
+    asLoud(-120, 0, 100, 1, 1, false, false, false, true);
     asLoud(-120, 30, 60, 1, 7);
     asLoud(-120, 30, 60, 1, cap::kLanes);
     asLoud(-300, 0, 100, 0, 1);

@@ -95,6 +95,27 @@ class ProjectPack {
 // it has no room their lanes play sample 0 and their slices and loop points are dropped.
 bool readProject(ByteSource& in, Project& scratch, Project& out, ParamsOf paramsOf, SampleLib* lib = nullptr,
                  int* missing = nullptr);
+// The same a part a call: the head, a section, the checks. Each call's source stands at `at()`. `into` is written from
+// the first call on, and is a song only after Whole.
+class ProjectReader {
+   public:
+    enum class Part : uint8_t { More, Whole, Bad };
+    Part more(ByteSource& src, Project& into, ParamsOf paramsOf, SampleLib* lib);
+    uint32_t at() const { return at_; }
+    int missing() const { return missing_; }
+
+    // Call before anything else may read a song or a kit: it may name what this file put in the list.
+    void pauses() { added_ = 0; }
+
+   private:
+    void table(void* section, Project& into, SampleLib* lib);
+    Part bad(SampleLib* lib);
+    uint32_t at_ = 0, left_ = 0, crc_ = 0, want_ = 0;
+    int sections_ = 0, steps_ = 0, missing_ = 0;
+    int listed_ = 0, added_ = 0;   // the names this file put in `lib`, and their room
+    char *paths_ = nullptr, *pathsEnd_ = nullptr;
+};
+ProjectReader::Part readPart(ProjectReader& r, ByteSource& src, Project& into, SampleLib* lib);
 // META (the name only), KIT, FX and SMPL, no Ground. Any project file reads as a kit.
 uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib = nullptr);
 bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, SampleLib* lib = nullptr,

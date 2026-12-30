@@ -205,7 +205,7 @@ static void dimOneSided(const BindCtx& x, int, Cell& c) {
 }
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
 static void dimLineIn(const BindCtx& x, int, Cell& c) {
-    c.dis = x.rec.source != 0;
+    c.dis = x.rec.source == REC_FOLLY || x.pj.hears;   // REC_LANE is late: only REC's own page renews it
     if (c.dis) c.why = Toast::LineInOnly;
 }
 static void dimMonitor(const BindCtx& x, int v, Cell& c) {
@@ -279,7 +279,7 @@ static constexpr BindDesc kBindDescs[] = {
      nullptr, warnVoices},
     // REC
     {BD::RecGain, "GAIN", REF(U8, x.pj.lineGain), 0, 15, 0, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},
-    {BD::RecChannel, "INPUT", REF(U8, x.pj.lineSide), 0, 2, 0, 0.0f, 0, 1, nullptr, showRecChannel},
+    {BD::RecChannel, "INPUT", REF(U8, x.pj.lineSide), 0, 2, 0, 0.0f, 0, 1, nullptr, showRecChannel, dimLineIn},
     {BD::RecMonitor, "MONITOR", REF(U8, x.rec.monitor), 0, 127, BF_FINE | BF_RELISTEN, 127.0f, 0, 1, nullptr,
      showRecMonitor, dimMonitor},
     {BD::RecStop, "AUTO STOP", REF(U8, x.rec.stop), 0, kRecStopChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecStop,

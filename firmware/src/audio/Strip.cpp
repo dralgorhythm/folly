@@ -4,7 +4,6 @@
 
 namespace audio {
 
-static constexpr float kInsane = 4.0f;   // no sample is that much
 static constexpr float kFloor = 0.002f;   // -54 dB: never a sound below it
 static constexpr float kNoiseMost = 0.004f;   // more than that is played, however even it is
 static constexpr float kOverNoise = 2.5f;
@@ -47,17 +46,18 @@ void Strip::block(const float* x, int frames, const BarNow& now, int late) {
         bar_ = now.bar;
     }
     playing_ = now.playing;
+    const float most = sane(), fit = lane_ ? 1.0f / kLaneWhole : 1.0f;
     float peak = 0.0f;
     for (int i = 0; i < frames; ++i) {
         const float m = x[i] < 0.0f ? -x[i] : x[i];
-        if (m > peak && m < kInsane) peak = m;
+        if (m > peak && m < most) peak = m;
     }
     const float to = gateTo(peak, frames);
     if (to == 1.0f && open_ == 1.0f)
-        for (int i = 0; i < frames; ++i) put(x[i]);
+        for (int i = 0; i < frames; ++i) put(x[i] * fit);
     else {
         const float by = (to - open_) / (float)frames;
-        for (int i = 0; i < frames; ++i) put(x[i] * (open_ += by));
+        for (int i = 0; i < frames; ++i) put(x[i] * fit * (open_ += by));
         open_ = to;
     }
     keepWithin();
@@ -73,7 +73,7 @@ float Strip::gateTo(float peak, int frames) const {
 
 inline void Strip::put(float x) {
     if (due_ >= 0 && due_-- == 0) noteLine();
-    if (!(x > -kInsane && x < kInsane)) x = 0.0f;
+    if (!(x > -4.0f && x < 4.0f)) x = 0.0f;   // sane()
     ring_[to_] = (int16_t)(x >= 1.0f ? 32767 : x <= -1.0f ? -32767 : (int32_t)(x * 32767.0f));
     if (++to_ >= size_) to_ = 0;
     ++end_;
@@ -94,14 +94,20 @@ void Strip::back(uint32_t frames) {
     to_ = to_ >= frames ? to_ - frames : to_ + size_ - frames;
 }
 
-void Strip::dropTurn() {
-    for (int i = 1; i < nTurns_; ++i) turn_[i - 1] = turn_[i];
+void Strip::dropTurn(int i) {
+    for (++i; i < nTurns_; ++i) turn_[i - 1] = turn_[i];
     --nTurns_;
 }
 
 void Strip::turn(float gain, int lane) {
     if (!heard_ || (nTurns_ && turn_[nTurns_ - 1].at == end_)) return;   // nothing came since
-    if (nTurns_ == kTurns) dropTurn();
+    if (nTurns_ == kTurns) {   // two parts taken for one must be held alike
+        int i = 0;
+        while (i < kTurns && wholeOf(turn_[i].lane) != wholeOf(i + 1 < kTurns ? turn_[i + 1].lane : lane)) ++i;
+        if (i == kTurns) start_ = turn_[i = 0].at;   // none are: the oldest goes
+        dropTurn(i);
+        keepWithin();
+    }
     turn_[nTurns_++] = {end_, gain, (int8_t)lane};
 }
 

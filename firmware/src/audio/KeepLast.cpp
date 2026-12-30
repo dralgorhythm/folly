@@ -62,21 +62,28 @@ float levelParts(const Strip::Last& what, float gain, int& lane, Kept& k) {
     const uint32_t frames = k.line[k.bars ? k.bars : 1], from = what.line[k.bars ? what.bars - k.bars : 0];
     struct Part {
         uint32_t end;
-        float gain;
+        float gain, whole;
     } part[Strip::kTurns + 1];
     int parts = 0;
     for (int i = 0; i <= what.turns; ++i) {
         const int32_t at = i < what.turns ? (int32_t)(what.turn[i].at - from) : (int32_t)frames;
         if (at <= 0) continue;   // before the take
-        part[parts++] = {at < (int32_t)frames ? (uint32_t)at : frames, i < what.turns ? what.turn[i].gain : gain};
+        const bool turned = i < what.turns;
+        const int of = turned ? what.turn[i].lane : lane;
+        part[parts++] = {at < (int32_t)frames ? (uint32_t)at : frames, turned ? what.turn[i].gain : gain,
+                         Strip::wholeOf(of)};
         if (at < (int32_t)frames) continue;
-        if (i < what.turns) lane = what.turn[i].lane;
+        lane = of;
         break;
     }
     if (parts < 2) return 0.0f;
+    bool heard = false;   // else all of it was turned down: as it is
+    for (int i = 0; i < parts; ++i) heard = heard || part[i].gain > 0.0f;
     float most = 0.0f;
-    for (int i = 0; i < parts; ++i) most = part[i].gain > most ? part[i].gain : most;
-    if (most <= 0.0f) return 0.0f;   // all of it was turned down: as it is
+    for (int i = 0; i < parts; ++i) {
+        part[i].gain = (heard ? part[i].gain : 1.0f) * part[i].whole;
+        most = part[i].gain > most ? part[i].gain : most;
+    }
     uint32_t at = 0;
     for (int i = 0; i < parts; ++i) {
         const float by = part[i].gain / most;

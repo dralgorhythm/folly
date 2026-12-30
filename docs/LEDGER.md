@@ -279,8 +279,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.kit | 116865 | a kit lands on its dearest line, six engines change |
 | stress.songkit | 154640 | the same, changed by the song itself |
 | stress.song | 138530 | another song comes in on a downbeat |
-| rec.round | 3179 | a take in bars going round on the REC page |
-| rec.line | 4429 | the line input heard and drawn on the REC page, a take running |
+| rec.round | 3351 | a take in bars going round on the REC page |
+| rec.line | 4661 | the line input heard and drawn on the REC page, a take running |
 | mover.waves | 3723 | forty movers' waves, half WITH SONG |
 | mover.lanes | 11576 | forty movers as a song plays them |
 | mover.hits | 11260 | the same, all on other lanes' hits, with GLIDE |
@@ -297,7 +297,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.replay | 149318 | a card makes every lane repeat its last bar |
 | stress.knobs | 174440 | the stress scene, the song gliding 16 knobs |
 | stress.pedal | 236011 | MORPH sweeping 32 knobs, with no load control |
-| hold.longest | 14625 | the longest the panel holds the sound off |
+| hold.longest | 15148 | the longest the panel holds the sound off |
 | hold.pedal | 12760 | the same for MORPH's pedal |
 | pass.pedal | 85880 | one pass of the main loop while that pedal moves |
 | pass.list | 662618 | working out one picture of PRISM's filter page |

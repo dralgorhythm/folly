@@ -100,6 +100,11 @@ struct PartSeen {
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     static Project other;   // as on the board: a song loaded while one plays waits for the bar
     r.tp.song.other = &other;
+    static Kit home, staged;   // and a song's slot brings its kit
+    if (kind == board::PartTour::Newest) {
+        r.tp.songKit.home = &home;
+        r.tp.kit.staged = &staged;
+    }
     r.ui->startedOn({kDemoRow, 0});
     r.sv.now += 5000;
     r.ui->tick();
@@ -285,6 +290,9 @@ int main() {
                       p.name + ": the lane it says is heard");   // no recorder in this rig
             if (has("REC, 2")) check(p.toast.find("REC") != std::string::npos, "REC was asked for");
             if (has("MOVE")) check(p.asSong, "the song plays from its parts");
+            if (has("UNDONE UNDER"))
+                check(p.toast.find("UNDONE: ") != std::string::npos && p.asSong && r.tp.songKit.moved,
+                      "UNDO while a slot's kit plays");
             if (has("VARY")) check(p.varied, "VARY turned the sound");
             if (has("VOICE TUNE"))
                 check(p.live == 2 && p.lastFx == core::unit::LaneVoiceTune, "VOICE TUNE on the LIVE lanes");
