@@ -38,8 +38,9 @@ This is the mix. Your lane is the hill in front: PAN leans it to one side, REVER
 |---|---|
 | **Find a sound** | Ten engines, from drums and struck metal to bowed strings, grains and samples. 552 presets, 420 samples. |
 | **Plug something in** | LIVE is an engine whose sound is the line input: play it on a lane at once, chopped into a rhythm, or a bar late. |
+| **Sing in key** | VOICE TUNE is pitch correction: it pulls a voice onto the song's notes, live or in a sample, and can add two more in harmony. |
 | **Record it** | The line input, one lane, or all of Folly. If you never pressed record, you can still keep the last bars you played. |
-| **Bend it** | Three insert effects on a lane, from a delay to a vocoder, LFOs on nearly any knob, then a shared delay and reverb. |
+| **Bend it** | Three insert effects on a lane, from a delay to a vocoder, LFOs and envelope followers on nearly any knob, then a shared delay and reverb. |
 | **Wreck it** | Hold TEMP and turn a few knobs. Let go and they go back, on the beat. |
 | **Keep an accident** | PRINT turns what a lane just played into steps. |
 | **Play a card** | 43 performance macros. Each changes the song until you lift it. |

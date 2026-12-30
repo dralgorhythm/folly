@@ -1021,6 +1021,8 @@ Granular: {{ref:engines}}|GRAIN.
 Wavefolder: {{ref:fx}}|CREASE.
 Rotary speaker: {{ref:fx}}|LAMP.
 Vocoder: {{ref:fx}}|SHORTWAVE.
+Pitch correction, harmonizer: {{ref:fx}}|VOICE TUNE.
+Envelope follower: {{ref:movers}}|LOUD, as a mover's SOURCE.
 Line input, tuner: {{ref:engines}}|LIVE.
 Looper, retrospective recording: {{ref:recording}}|BARS and PRINT on the recorder.
 Choke group: {{ref:mix}}|CHOKE, behind PUMP on MIX.
