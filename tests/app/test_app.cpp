@@ -3435,14 +3435,14 @@ static void testMixMovers() {
         if (to.find(r.val(0) + ",") == std::string::npos) to += r.val(0) + ",";
     }
     ok(to == "RESO,LOW,MID,HIGH,WIDTH,REVERB,PUMP,", "TO is what the mix has: " + to);
-    for (int i = 0; i < 40; ++i) {
+    for (int i = 0; i < 50; ++i) {
         r.ui->turn(3, 1);
         from += r.val(3) + ",";
     }
-    ok(!has(from, "VEL") && !has(from, "WHEEL") && has(from, "ENERGY,LANE 1,") &&
-           has(from, "LANE 10,LOUD 1,") && mix[0].source == MSRC_LOUD + cap::kLanes - 1,
+    ok(!has(from, "VEL") && !has(from, "WHEEL") && has(from, "ENERGY,LANE 1,") && has(from, "LANE 10,LOUD 1,") &&
+           mix[0].source == MSRC_LOUD + cap::kLanes - 1,
        "SOURCE leaves out what only a hit or a keyboard has: " + from);
-    for (int i = 0; i < 40; ++i) r.ui->turn(3, -1);
+    for (int i = 0; i < 50; ++i) r.ui->turn(3, -1);
     const uint8_t start = mix[0].start;
     r.ui->turn(7, 1);
     ok(mix[0].start == start && has(r.toast(), "MIX HAS NO HITS"), "START says why it does nothing: " + r.toast());

@@ -782,14 +782,16 @@ static void testLaneLoudness(SampleLib* lib) {
         return w;
     };
     const Went plain = goes(Plain);
-    ok(plain.top > 0.2f && goes(Plain, 32, 7, 0).top > 0.05f, "how loud one lane sounds moves another, either way round");
+    ok(plain.top > 0.2f && goes(Plain, 32, 7, 0).top > 0.05f,
+       "how loud one lane sounds moves another, either way round");
     ok(plain.end < 0.02f, "and it is gone when the lane has died away");
     ok(goes(Muted).top == 0.0f, "a muted lane is not loud");
     ok(fabsf(goes(FaderDown).top - plain.top) < 0.02f, "LEVEL down: it still counts");
     ok(fabsf(goes(Stem).top - plain.top) < 0.02f, "the moved lane's stem hears the lane it leaves out");
     const Went wide = goes(Plain, 64);
     float apart = 0.0f;
-    for (size_t i = 0; i < wide.at.size() && i < plain.at.size(); ++i) apart = fmaxf(apart, fabsf(wide.at[i] - plain.at[i]));
+    for (size_t i = 0; i < wide.at.size() && i < plain.at.size(); ++i)
+        apart = fmaxf(apart, fabsf(wide.at[i] - plain.at[i]));
     ok(apart < 0.1f && fabsf(wide.top - plain.top) < 0.02f, "a block of 64 goes as one of 32");
     ok(fabsf(goes(Plain, 32, 0, 0, -1000).top) == 0.0f && fabsf(goes(Plain, 32, 0, 0, 1000).top - plain.top) < 0.02f,
        "a lane's own LEVEL is not in what it hears");

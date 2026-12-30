@@ -207,7 +207,8 @@ void laneLoudness() {
     for (float& v : bad) v = NAN;
     ok(near(audio::loudnessOf(bad, good, kBlock), 0.5f) && audio::loudnessOf(bad, bad, kBlock) == 0.0f,
        "and one that is no number as nothing");
-    ok(!ofSound(reads(MSRC_LOUD, MTGT_FILTER, 1)) && ofMix(MSRC_LOUD) && loudLane(MSRC_LANE) < 0 && hitLane(MSRC_LOUD) < 0,
+    ok(!ofSound(reads(MSRC_LOUD, MTGT_FILTER, 1)) && ofMix(MSRC_LOUD) && loudLane(MSRC_LANE) < 0 &&
+           hitLane(MSRC_LOUD) < 0,
        "the song's own, for a lane or the mix, and no lane's hits");
 }
 

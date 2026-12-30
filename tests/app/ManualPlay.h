@@ -3015,7 +3015,8 @@ void readMovers() {
     r.is(m(0).start == (uint8_t)audio::WaveStart::EachNote && m(0).fade > 0, "each note, coming in slowly");
     r.at("goes on past the waves");
     r.turn("SOURCE", 60);
-    r.turn("SOURCE", -cap::kLanes);
+    r.is(m(r.ui->movers().picked()).source == MSRC_LOUD + cap::kLanes - 1, "how loud the last lane sounds");
+    r.turn("SOURCE", -2 * cap::kLanes);
     r.is(m(r.ui->movers().picked()).source == MSRC_TOUCH, "TOUCH comes before the lanes");
     r.turn("SOURCE", -1);
     r.is(m(r.ui->movers().picked()).source == MSRC_WHEEL, "and WHEEL before it");
