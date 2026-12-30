@@ -321,7 +321,7 @@ Pick a hit with {{key:FACE ON}}, and the knobs are its own:
 
 {{screen:NOTES HELD|With a hit picked}}
 
-- {{knob:NOTES HELD/CHORD}} makes a chord of it, and its lanterns hang on one string. The page warns you when the lane has too few voices.
+- {{knob:NOTES HELD/CHORD}} makes a chord of it, and its lanterns hang on one string. Too few voices reads `ROOT ONLY`: raise `VOICES` on MIDI's `LANES`.
 - {{knob:NOTES HELD/STRUM}} spreads that chord's notes in time.
 - {{knob:NOTES SLIDE/SLIDE}} takes `STRUM`'s place on a hit with no chord. The note before bends into this one, as long as that note's {{knob:STEPS HELD/GATE}} reaches it.
 
@@ -422,7 +422,7 @@ It works on worlds and on your steps. A phrase keeps all its hits, except in `BR
 {{knobs:HARMONY/HARMONY}}
 
 - **Walk along them**: {{key:FACE BACK}} and {{key:FACE ON}}. The knobs are the chord's own, and while the song is stopped you hear it.
-- **Add one**: stop the song, go past the last chord to the `NEXT` berth, press {{key:REC}}, hold {{key:HARMONY}} and tap a lane key. Or hold {{key:COPY}} and press {{key:OK}} to take the chord you stand at, and do the same with {{key:PASTE}} to put it after another.
+- **Add one**: go past the last chord to the `NEXT` berth and turn `CHORD`: one is tied up there. Or hold {{key:COPY}} and press {{key:OK}} to take the chord you stand at, and do the same with {{key:PASTE}} to put it after another.
 - **Take one away**: hold {{key:CLEAR}} and press {{key:OK}}.
 - **Borrow one** from the parallel key, a sad one in major, a bright one in minor: {{key:OK}}, and again to put it back.
 - **Set the key**: tap {{key:KNOBS}}, and the knobs are the whole Ground's. Tap it again for the chord's own.

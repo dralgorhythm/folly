@@ -195,6 +195,14 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
     const int s = slot();
     const Stop at = stopOf(pj, pg, s, bd.id);
     c.label.add(kLabels[bd.id - Chord]);
+    if (atNext() && bd.id != Turnaround) {   // the NEXT berth holds no chord yet: CHORD ties one up, the others say so
+        if (bd.id == Chord) c.value.add("NEW CHORD");
+        else {
+            c.dis = true;
+            c.why = Toast::TurnChordFirst;
+        }
+        return true;
+    }
     c.bar = (float)(at.v - at.lo) / (float)(at.hi - at.lo);
     ChordLook looks[cap::kChordSlots] = {};   // a song may land in mid-picture
     // those that name a note or a turn
@@ -278,6 +286,18 @@ bool HarmonyMode::apply(const Bind& bd, int d) {
         applyAdvance(g, d);
         return true;
     }
+    if (atNext() && bd.id != Turnaround) {   // the NEXT berth: CHORD ties one up there, as the last one is, and turns
+                                             // it; no other knob has a chord to turn
+        if (bd.id != Chord) return true;
+        Progression& pg = g.prog;
+        const int len = progLength(pg);
+        pg.slots[len] = pg.slots[len - 1];
+        pg.own[len] = ChordOwn{};
+        pg.length = (uint8_t)(len + 1);   // (and where you stand is now a boat)
+        p_.say(Toast::ChordTied, len + 1);
+        edit_ = true;
+        p_.dirty();
+    }
     const int s = slot();
     const Stop at = stopOf(p_.project(), g.prog, s, bd.id);
     const int to = clampi(at.v + (d > 0 ? 1 : -1), at.lo, at.hi);
@@ -295,6 +315,8 @@ int HarmonyMode::cursor() const {
     const int len = progLength(p_.pattern().prog), last = len < cap::kChordSlots ? len : len - 1;
     return at_ < last ? at_ : last;
 }
+
+bool HarmonyMode::atNext() const { return cursor() == progLength(p_.pattern().prog); }
 
 int HarmonyMode::slot() const {
     const int at = cursor(), len = progLength(p_.pattern().prog);
