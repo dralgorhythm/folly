@@ -62,9 +62,13 @@ static bool groundsChord(const BindCtx& x) {
 static void showChord(const BindCtx& x, int v, Cell& c) {
     Str<16> name;
     stepChordName(x.pj, x.g, x.lane, noteAt(x, x.ex.note), v, name);
-    c.value.add(groundsChord(x) ? "ON" : name.c_str());
+    c.value.add(groundsChord(x) ? "GROUND'S" : name.c_str());
 }
-static void showVoicing(const BindCtx&, int v, Cell& c) { c.value.add(v ? "OPEN" : "CLOSE"); }
+static void showVoicing(const BindCtx&, int v, Cell& c) {
+    static const char* const k[] = {"ROOT POS", "1ST INV", "2ND INV", "3RD INV"};
+    c.value.add(k[v]);
+}
+static void showOpen(const BindCtx&, int v, Cell& c) { c.value.add(v ? "OPEN" : "CLOSE"); }
 static void showStrum(const BindCtx&, int v, Cell& c) { c.value.num(v).add(" ms"); }
 static void showKey(const BindCtx& x, int v, Cell& c) { c.value.add(spelt(v, v, x.pj.scale)); }
 static void showScale(const BindCtx&, int v, Cell& c) { c.value.add(kScales[v].name); }
@@ -205,7 +209,7 @@ static void dimOneSided(const BindCtx& x, int, Cell& c) {
 }
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
 static void dimLineIn(const BindCtx& x, int, Cell& c) {
-    c.dis = x.rec.source == REC_FOLLY || x.pj.hears;   // REC_LANE is late: only REC's own page renews it
+    c.dis = x.rec.folly || x.pj.hears;
     if (c.dis) c.why = Toast::LineInOnly;
 }
 static void dimMonitor(const BindCtx& x, int v, Cell& c) {
@@ -258,9 +262,9 @@ static constexpr BindDesc kBindDescs[] = {
      1, nullptr, nullptr, dimWithoutArp},
     {BD::Chord, "CHORD", REF(U8, x.ex.chord), 0, kChordCount - 1, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr,
      showChord},
-    {BD::Inversion, "INVERSION", REF(U8, x.ex.inv), lim::kInv.lo, lim::kInv.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1,
-     nullptr, nullptr, dimWithoutChord},
-    {BD::Voicing, "VOICING", REF(Bool, x.ex.spread), 0, 1, BF_PLACE, 0.0f, 0, 1, nullptr, showVoicing, dimWithoutChord},
+    {BD::Inversion, "VOICING", REF(U8, x.ex.inv), lim::kInv.lo, lim::kInv.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1,
+     nullptr, showVoicing, dimWithoutChord},
+    {BD::Voicing, "SPREAD", REF(Bool, x.ex.spread), 0, 1, BF_PLACE, 0.0f, 0, 1, nullptr, showOpen, dimWithoutChord},
     {BD::Strum, "STRUM", REF(U8, x.ex.strum), lim::kStrum.lo, lim::kStrum.hi, 0, 120.0f, 0, 4, nullptr, showStrum},
     // PROJECT
     {BD::Key, "KEY", REF(U8, x.pj.key), lim::kKey.lo, lim::kKey.hi, BF_WRAP | BF_PLACE, 0.0f, 0, 1, nullptr, showKey},

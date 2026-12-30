@@ -137,7 +137,7 @@ const Edit kEdits[] = {
          h.notes();
          h.turn(0, 2);
      }},
-    {"INVERSION", SYNTH, false,
+    {"VOICING", SYNTH, false,
      "lane 1 step 1 on note 0 vel 100 gate 16 prob 100 nudge 0 energy 12 plays 0 lock 96=2 lock 97=1",
      [](Hands& h) {
          h.notes();
@@ -185,7 +185,7 @@ void everyEdit() {
             ++undos;
         }
         CHECK(h.song() == was, "%s: UNDO takes it back", e.name);
-        CHECK(undos <= (std::string(e.name) == "INVERSION" ? 2 : 1), "%s: one UNDO (%d)", e.name, undos);
+        CHECK(undos <= (std::string(e.name) == "VOICING" ? 2 : 1), "%s: one UNDO (%d)", e.name, undos);
     }
 }
 

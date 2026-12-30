@@ -13,6 +13,7 @@
 #include "app/Cards.h"
 #include "app/ChordSound.h"
 #include "app/Fmt.h"
+#include "app/Hears.h"
 #include "app/FxParams.h"
 #include "fx/Duck.h"
 #include "app/KitSwap.h"
@@ -510,12 +511,7 @@ void Ui::frame(UiFrameState& f) const {
 bool Ui::onBench() const {
     if (ps.mode == Mode::Record) return true;
     if (ps.mode != Mode::Sound || page() < kFaceEngine) return false;
-    return listensAt(ps.sel);
-}
-
-bool Ui::listensAt(int l) const {
-    const engines::EngineDesc* const d = engines::find(pj_.sounds[l].engine);
-    return d && d->flags & engines::kReadsStrip;
+    return playsHeard(pj_, ps.sel);
 }
 
 void Ui::benchNow(gfx::LiveIn& live, const TransportView& tp) const {
@@ -529,7 +525,7 @@ void Ui::benchNow(gfx::LiveIn& live, const TransportView& tp) const {
         const AudioHold hold(engine_);
         bench_.hear(strip);
         if (ps.mode == Mode::Record && (recording().state == REC_IDLE || recording().state == REC_ARMED))
-            shelf_.hear(recSettings().source == REC_FOLLY ? nullptr : strip, tp.playing);
+            shelf_.hear(recSettings().folly ? nullptr : strip, tp.playing);
         if (const int n = ring ? ring->count(ps.sel) : 0) gate = gateLen(ring->at(ps.sel, n - 1).gate);
         if (ring && playsByItself(l)) trackOf(*ring, pj_, pattern(), ps.sel, false, track);
     }
@@ -558,7 +554,7 @@ void Ui::shelfNow(gfx::LiveIn& live) const {
     const RecStatus& r = recording();
     live.shelf = &shelf_;
     if (r.state == REC_IDLE || r.state == REC_ARMED) {
-        shelf_.read(recSettings().source == REC_FOLLY ? nullptr : status_.strip());
+        shelf_.read(recSettings().folly ? nullptr : status_.strip());
         return;
     }
     const uint32_t span = r.state == REC_TAKING && recSettings().need > r.frames ? recSettings().need : r.frames;
@@ -988,7 +984,7 @@ void Ui::goBack() {
     if (bm != Mode::Info) harmonyMode_.level(false);
     toasts_.turned();
     ps.goBack(bm, bp);
-    if (ps.mode == Mode::Record) { recSess_.open(); }
+    if (ps.mode == Mode::Record) { recSess_.enter(); }
     dirty();
 }
 
@@ -1537,7 +1533,7 @@ void Ui::openRecorder() {
         return;
     }
     setMode(Mode::Record);
-    recSess_.open();
+    recSess_.enter();
     say(Toast::Recorder);
 }
 
@@ -2094,7 +2090,7 @@ void Ui::addKey() {
     }
     const HitRing* ring = status_.hitRing();
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0, li = ps.sel;
-    if (listensAt(li)) {
+    if (playsHeard(pj_, li)) {
         say(Toast::LiveHasNoSteps);
         return;
     }
