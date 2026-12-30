@@ -279,10 +279,23 @@ class CardTable {
     uint32_t step(Project& pj, uint32_t place, const CardCtx& c);
     // After a kit landed (app/KitSwap.h): each offset goes on again, in full, from the kit's value. Not Mute: a kit
     // keeps the lanes' mutes.
-    void rebase(Project& pj);
+    void rebase(Project& pj) { rebase(pj, pj.sounds, pj.fx); }
     DBOY_COLD void setUnder(Project& pj, void* at, int wide, int v, int lo, int hi, Overlay* over);
     // Takes the cards' offsets off a kit's values: call `rebase` after
-    DBOY_COLD void unbase(Project& pj);
+    DBOY_COLD void unbase(Project& pj) { unbase(pj.sounds, pj.fx); }
+    // The same two on sounds the project does not hold; `pj` has the cards it made itself. The table's moves then say
+    // what went onto these.
+    void rebase(const Project& pj, Sound* sounds, FxSettings& fx);
+    void unbase(Sound* sounds, FxSettings& fx);
+    bool addsToKit() const {
+        for (const CardOnTable& t : t_)
+            for (int i = 0; i < t.n; ++i)
+                if (inKit(t.moves[i].what)) return true;
+        return false;
+    }
+    void stepsOf(const CardTable& c) {
+        for (int s = 0; s < kTableSlots; ++s) t_[s].steps = c.t_[s].steps;
+    }
     // Lane `l` has a take that already holds the cards' work: their lifts leave it alone
     DBOY_COLD void leaveLane(int l);
     int added(Project& pj, const void* at) const {
@@ -383,6 +396,9 @@ class CardTable {
         int wide, lo, hi;
     };
     static Spot spotOf(Project& pj, Ground& g, const CardMove& m);
+    __attribute__((always_inline)) static bool inKit(CardDo w) { return w == CardDo::Offset || w == CardDo::Duck; }
+    static int16_t& kitAt(Sound* sounds, FxSettings& fx, const CardMove& m, int& lo, int& hi);   // of a move inKit
+    static int16_t addInKit(Sound* sounds, FxSettings& fx, const CardMove& m, int d);
     static void add(Project& pj, Ground& g, CardMove& m, int d, Overlay* over);
     // For a value that cards on two slots move, where a clamp may have held one back: all come off as one sum, and the
     // others go on again.
