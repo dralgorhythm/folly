@@ -390,7 +390,12 @@ class HostServices : public app::Services {
         if (leftFresh) left[leftTo].clear();
         ++leftWrites;
     }
+    std::vector<int> tells;   // slots whose details were asked
     app::SongTold songTells(int slot, bool ofLeft) override {
+        {
+            const HeapOpen own;
+            tells.push_back(slot);
+        }
         const std::vector<uint8_t>& from = ofLeft ? left[slot] : card[slot];
         static const app::SampleLib none{};
         if (pulled || from.empty()) return {};

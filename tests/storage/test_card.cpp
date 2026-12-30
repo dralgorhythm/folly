@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <new>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -3262,8 +3263,13 @@ static void testWorkSetAside() {
     CHECK(runs > 0 && lost == 0 && unclean == 0);
 }
 
-// The timings of a session's `files gov` (issue 2546) leave the card as it was, also after a power cut.
+static std::vector<uint8_t> fileBytes(const char* path);
+
+// The timings of a session's `files gov` (issue 2546) leave the card as it was, also after a power cut. What the
+// panel's hands do in a part is done here by the calls it makes.
 static void testFileTimes() {
+    using board::Card;
+    using board::CardTimes;
     baseCard();
     CHECK(boot());
     CHECK(f_mkdir("Sample/Mine") == FR_OK);
@@ -3275,15 +3281,72 @@ static void testFileTimes() {
     project(1);
     CHECK(board::card.saveSlot(0, *pj, own) && board::card.saveSlot(7, *pj, own));
     FILINFO fi;
-    static board::CardTimes t;
+    static CardTimes t;
     uint32_t now = 1000;
     char line[600];
-    const auto gone = [&] { return f_stat(board::CardTimes::kFolder, &fi) == FR_NO_FILE; };
-    int saves = 0, songs = 0;
-    for (int part = 0; part < board::CardTimes::kTimings; ++part) {
+    const auto there = [&](const std::string& path) { return f_stat(path.c_str(), &fi) == FR_OK; };
+    const auto gone = [&] { return !there(CardTimes::kFolder) && !there(CardTimes::kPack); };
+    const std::string root = std::string(CardTimes::kFolder) + "/", large = root + CardTimes::kLarge,
+                      pack = std::string(CardTimes::kPack) + "/";
+    const auto copied = [&](const std::string& from, const std::string& to) {
+        int done;
+        app::FilesRead r;
+        do {
+            r = board::card.copySome(from.c_str(), to.c_str(), done);
+            t.step(*pj, own, false, now += 5);
+        } while (r == app::FilesRead::More);
+        return r == app::FilesRead::Whole;
+    };
+    const auto moves = [&] {
+        app::SongUse u;
+        char key[app::kSamplePathMax];
+        app::SampleLib::keyOfFile(large.c_str(), key);
+        CHECK(copied(large, std::string(CardTimes::kTo) + "/" + CardTimes::kLarge));
+        for (int n = 0; board::card.songUse(n, key, ("/" + large).c_str(), u); ++n) CHECK(!u.uses && !u.unread);
+        CHECK(board::card.dropFile(large.c_str(), true) == app::FilesRead::Whole);
+    };
+    const auto packs = [&] {
+        own.leftOut = true;
+        project(2);
+        strcpy(pj->name, CardTimes::kFolder);
+        for (app::Sound& a : pj->sounds)   // this library has none of the samples Folly brings
+            if (core::playsSample(a.engine)) a.params[0] = 0;
+        app::Str<48> folder(CardTimes::kPack);
+        CHECK(board::card.newFolder(folder) && !strcmp(folder.c_str(), CardTimes::kPack));
+        for (int i = 0; i < CardTimes::kOwn; ++i) {
+            const std::string from = root + CardTimes::kOwnWav[i];
+            const int at = own.fileAt(from.c_str(), true);
+            CHECK(at >= 0);
+            pj->sounds[i].engine = core::unit::Sampler;
+            pj->sounds[i].params[0] = (int16_t)at;
+            own.items[at].packed = 1;
+            CHECK(copied(from, pack + CardTimes::kOwnWav[i]));
+        }
+        own.packs = CardTimes::kFolder;
+        CHECK(board::card.writeSong(CardTimes::kPacked, *pj, own));
+        own.packs = nullptr;
+    };
+    const auto opens = [&] {
+        project(3);
+        int missing = -1;
+        CHECK(board::card.openSong(CardTimes::kPacked) != app::SongFile::None);
+        app::SongRead r;
+        bool first = true;
+        do {
+            r = board::card.readSong(app::kFileRow, app::Which::Saved, *pj, own, missing, first);
+            first = false;
+        } while (r == app::SongRead::More);
+        CHECK(r == app::SongRead::Whole && missing == 0);
+    };
+    int saves = 0, songs = 0, limited = 0;
+    std::set<std::string> jobs;
+    for (int part = 0; part < CardTimes::kTimings; ++part) {
         t.begin(part, now);
+        t.line(line, sizeof(line));
+        const std::string job = std::string(line).substr(6, strcspn(line + 6, " "));
+        jobs.insert(job);
         const uint32_t from = now;
-        bool waits = false;
+        bool waits = false, over = false;
         while (now - from < 60000) {
             // the panel's save, which waits as Ui::saveWaits() does, and the main loop's check
             if (t.checksInPieces() && now - from == 100) waits = board::card.toCheck();
@@ -3293,28 +3356,101 @@ static void testFileTimes() {
                 ++saves;
             }
             if (t.checksInPieces()) board::card.checkSome();
-            if (now - from == 2000) pj->sounds[2].trim ^= 1;
-            if (t.step(*pj, own, waits, now)) break;
+            if (now - from == 2000) {
+                pj->sounds[2].trim ^= 1;
+                if (job == "tells") CHECK(board::card.songTells(0, false, own).missing == 0);
+                if (job == "moves") moves();
+                if (job == "packs") packs();
+                if (job == "opens") opens();
+            }
+            over = t.step(*pj, own, waits, now);
+            if (over) break;
             now += 5;
         }
         t.line(line, sizeof(line));
         printf("  %s", line);
+        char most[200];
+        bool ok = true;
+        if (t.limits(most, sizeof(most), ok)) {
+            printf("    %s\n", most);
+            CHECK(ok);
+            ++limited;
+        }
         CHECK(strstr(line, " error=0 ") != nullptr);
-        if (strstr(line, "files clear")) CHECK(gone());
-        if (strstr(line, "files sounds")) CHECK(strstr(line, " marks=2 ") != nullptr);
-        if (strstr(line, "files list")) CHECK(strstr(line, " names=3000 ") != nullptr);
-        if (strstr(line, "files rows")) songs += strstr(line, " songs=3 ") != nullptr;
-        if (strstr(line, "files uses")) CHECK(strstr(line, " uses=0 unread=0") != nullptr);
+        CHECK(over == (job != "none" && job != "sounds" && job != "tells"));
+        if (job == "clear") CHECK(gone());
+        if (job == "sounds") CHECK(strstr(line, " marks=2 ") != nullptr);
+        if (job == "list") CHECK(strstr(line, " names=1000 ") != nullptr);
+        if (job == "rows") songs += strstr(line, " songs=3 ") != nullptr;
+        if (job == "uses") CHECK(strstr(line, " uses=0 unread=0") != nullptr);
+        if (job == "tells") CHECK(strstr(line, " tell=1 tell_us=0 held_ms=5 ") != nullptr);
+        if (job == "large") {   // as the sampler reads them
+            CHECK(strstr(line, " files=3") != nullptr);
+            for (const std::string& f : {large, root + CardTimes::kOwnWav[0], root + CardTimes::kOwnWav[1]}) {
+                const std::vector<uint8_t> v = fileBytes(f.c_str());
+                const uint32_t kb = f == large ? CardTimes::kLargeKb : CardTimes::kOwnKb;
+                uint32_t data = 0;
+                if (v.size() > 44) memcpy(&data, v.data() + 40, 4);
+                CHECK(v.size() == kb * 1024 && data == kb * 1024 - 44 && !memcmp(v.data(), "RIFF", 4));
+                const int at = own.fileAt(f.c_str(), true);
+                CHECK(at >= 0);
+            }
+        }
+        if (job == "moves") CHECK(strstr(line, " kb=8192") && strstr(line, " drop=1 "));
+        if (job == "packs") CHECK(strstr(line, " write=1 ") && there(CardTimes::kPacked));
+        if (job == "opens") CHECK(strstr(line, " own=2") != nullptr);
     }
-    CHECK(gone() && saves == 2 && songs == 1 && problems(true) == 0);
+    CHECK(gone() && saves == 2 && songs == 1 && limited == 4 && jobs.size() == 14 && problems(true) == 0);
+
+    // a limit that is passed, one that nothing was measured for, and a pass that a call made long
+    const auto partOf = [&](const char* job) {
+        for (int part = 0; part < CardTimes::kTimings; ++part) {
+            t.begin(part, now);
+            t.line(line, sizeof(line));
+            if (!strncmp(line + 6, job, strlen(job))) return;
+        }
+        CHECK(!"such a part");
+    };
+    const auto says = [&](bool good, const char* what) {
+        char most[200];
+        bool ok = true;
+        const bool any = t.limits(most, sizeof(most), ok) > 0;
+        CHECK(any && ok == good && strstr(most, what));
+    };
+    partOf("packs");
+    says(false, " write_us=0/300000");
+    Card::called(board::CardCall::Copies, 30000);
+    Card::called(board::CardCall::Writes, 300000);
+    says(true, " copy_us=30000/30000 write_us=300000/300000");
+    Card::called(board::CardCall::Writes, 300001);
+    Card::called(board::CardCall::Writes, 5);
+    says(false, " write_us=300001/300000");
+    partOf("tells");
+    t.step(*pj, own, false, now);
+    t.step(*pj, own, false, now += 90);   // with nothing told in it
+    Card::called(board::CardCall::Tells, 1000);
+    t.step(*pj, own, false, now += 5);
+    t.step(*pj, own, false, now += 40);
+    says(true, " held_us=40000/40000");
+    Card::called(board::CardCall::Tells, 1000);
+    t.step(*pj, own, false, now += 5);
+    t.step(*pj, own, false, now += 41);
+    says(false, " held_us=41000/40000");
+    partOf("moves");   // and hands that never do it
+    for (int i = 0; i < 130 && !t.step(*pj, own, false, now); ++i) now += 1000;
+    t.line(line, sizeof(line));
+    CHECK(strstr(line, "files moves error=-2 ") != nullptr);
 
     t.begin(1, now);
     for (int i = 0; i < 3; ++i) t.step(*pj, own, false, now);
-    CHECK(!gone());
-    board::CardTimes next;
+    CHECK(f_mkdir(CardTimes::kPack) == FR_OK);
+    wav((pack + CardTimes::kOwnWav[0]).c_str(), 3, 100);
+    CHECK(there(CardTimes::kFolder));
+    CardTimes next;
     int took = 0;
     while (next.clearSome()) ++took;
-    CHECK(gone() && took == 3 * board::CardTimes::kInEach + 3 + 1 && problems(true) == 0);
+    CHECK(gone() && took == 3 * CardTimes::kInEach + 3 + 1 + 2 && problems(true) == 0);
+    CHECK(there("Sample/Mine/Own.WAV"));
     printf("  file timings: the card is as before, after a power cut too\n");
 }
 
@@ -3604,7 +3740,7 @@ static void testHandsHaveTheirOwnFolder() {
     CHECK(homeAt("T1 next=5") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("T1 next=2") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
-    for (const char* run : {"K29", "K29 next=1", "K29 next=8"})
+    for (const char* run : {"K30", "K30 next=1", "K30 next=8"})
         CHECK(homeAt(run) == std::string(board::kLiveHome) + "/");
     CHECK(homeAt("T1 next=5") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
@@ -5591,7 +5727,7 @@ void testCard() {
     testSessionLeavesARelease({"T1", "T1B", "PLAY"});
     testSessionLeavesARelease({"T1", "PLAY"});
     testSessionLeavesARelease({"T1B", "PLAY"});
-    testSessionLeavesARelease({"K29", "PLAY"});
+    testSessionLeavesARelease({"K30", "PLAY"});
     testHandsComeAfterTheCables();
     testHandsHaveTheirOwnFolder();
     testDamagedCard();

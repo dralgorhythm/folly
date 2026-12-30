@@ -14,8 +14,8 @@ struct SessionCard {
     const char* home = nullptr;   // every run's folder, when its songs hold what a release may not know
 };
 namespace cards {
-// 1.3: nobody needed. What its saves and the FILES page cost (#2546), then what 1.2's cards played
-inline constexpr SessionRun kK29[] = {
+// 1.3's candidate: nobody needed. What its saves, FILES and packs cost (#2546), then what 1.2's cards played
+inline constexpr SessionRun kK30[] = {
     {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
     {"files gov", 520, SessionScene::Demo, 1, LoadNone, 900, 4000, FxPlain, SessionParts::Files},
     {"newest gov", 520, SessionScene::Demo, 1, LoadNone, 490, 4000, FxPlain, SessionParts::Newest},
@@ -24,7 +24,7 @@ inline constexpr SessionRun kK29[] = {
     {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
     {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
-    {"hands 430 to 439", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 430},
+    {"hands 440 to 449", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 440},
 };
 #ifdef DBOY_TEST_CARDS
 // tests/storage/test_card.cpp: two builds that a card compares, the first with cables and a person's run
@@ -48,7 +48,7 @@ inline constexpr SessionCard kCards[] = {
 #ifdef DBOY_TEST_CARDS
     DBOY_CARD("T1B", cards::kT1B, "PLAY"), DBOY_CARD("T1", cards::kT1, "T1B"),
 #endif
-    DBOY_CARD("K29", cards::kK29, "PLAY", kLiveHome)};
+    DBOY_CARD("K30", cards::kK30, "PLAY", kLiveHome)};
 #undef DBOY_CARD
 inline constexpr int kCardCount = (int)(sizeof(kCards) / sizeof(kCards[0]));
 
