@@ -33,6 +33,7 @@ class SaveMode final : public ModeController {
     int category() const { return (int)soundRoleAt(cat_); }
     int source() const { return src_; }
     bool replaces() const { return over_ && canReplace(); }
+    int sample() const { return sample_; }   // kept in place of the lane's sound; -1: the lane's
     int targetId() const { return replaces() ? src_ : presetNextId(); }   // -1: no room or no card
 
    private:
@@ -42,6 +43,7 @@ class SaveMode final : public ModeController {
     bool soundName(uint32_t at, Str<24>& out) const;   // false: a sound has it
     void stepChar(int d);
     void record(PresetRecord& rec) const;
+    void plain(PresetRecord& rec) const;   // sample_, as a new lane plays it
     PresetSave write(int len, int over, int& id) const;
     void commit();
 
@@ -50,7 +52,7 @@ class SaveMode final : public ModeController {
     Str<24> song_;   // what the song is called, or will be
     uint32_t songAt_ = 0;   // Transport::soundsLanded then
     NameTurn made_;
-    int cur_ = 0, cat_ = 0, src_ = -1;   // cat_: an index for soundRoleAt
+    int cur_ = 0, cat_ = 0, src_ = -1, sample_ = -1;   // cat_: an index for soundRoleAt
     bool over_ = false, edited_ = false, touched_ = false;
     uint32_t armUntil_ = 0, openedAt_ = 0;   // a replace asks for OK twice
 };

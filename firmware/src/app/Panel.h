@@ -284,6 +284,8 @@ class Panel {
     virtual const LearnedList& controllers() const = 0;
     virtual void clearCables() = 0;   // as on a new instrument; asks first
     virtual int browseCat() const = 0;   // SAVE borrows it for a new preset
+    virtual int shownSample() = 0;   // on SOUNDS or FILES and not the lane's; -1: none, kNoRoom: the list is full
+    static constexpr int kNoRoom = -2;
     virtual void browseReselect(int id) = 0;
     virtual void soundKept(int part) = 0;
     virtual void kitPosted() = 0;

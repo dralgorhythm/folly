@@ -330,6 +330,7 @@ static struct CacheSlot {
     volatile int32_t id;   // -1: empty
 }* gCache = nullptr;
 static uint32_t gCacheTick = 0;
+static int gGone = -1;   // deleted, and in the last slot; a song may still name its number
 
 static int listFind(int id) {
     int lo = 0, hi = gListN - 1;
@@ -382,7 +383,8 @@ static void cacheDrop(int id) {
 }
 
 void presetsInit(PresetInfo* mem, int capacity) {
-    if (!gCache) gCache = new CacheSlot[kPresetCache];
+    if (!gCache) gCache = new CacheSlot[kPresetCache + 1];   // the last: what presetBack puts back
+    gGone = -1;
     gList = mem;
     gListCap = capacity < 0 ? 0 : capacity > kPresetCap ? kPresetCap : capacity;
     gListN = 0;
@@ -709,6 +711,7 @@ PresetOpen presetsOpen(PresetStorage& st) {
     gListN = 0;
     listChanged();
     gStorage = nullptr;
+    gGone = -1;
     cacheClear();
     if (!gList) return res;
     bool listed = false;
@@ -770,6 +773,7 @@ int presetNextId() {
     if (!gStorage || !gList || gListN >= gListCap) return -1;
     int id = gListN && presetOwner(gList[gListN - 1].id) == PresetOwner::Player ? gList[gListN - 1].id + 1
                                                                                 : kPresetFirstUser;
+    if (id <= gGone) id = gGone + 1;
     if (presetOwner(id) == PresetOwner::Player) return id;
     id = kPresetFirstUser;
     for (int k = listSplit(); k < gListN && gList[k].id == id; ++k) ++id;
@@ -779,6 +783,34 @@ static void indexFollows() {
     bool listed = false;
     const uint32_t fp = folderFingerprint(*gStorage, listed, nullptr);
     gIndexWanted = !(listed && writeIndexFile(*gStorage, fp));   // if it fails the next start reads the files again
+}
+
+
+PresetDrop presetDrop(int id) {
+    if (!gStorage || !gList) return PresetDrop::NoCard;
+    // unread, UNDO could not put it back
+    if (presetOwner(id) != PresetOwner::Player || !presetLoad(id)) return PresetDrop::Unread;
+    const int k = listFind(id);
+    if (!gStorage->removeFile(gList[k].file)) return PresetDrop::Failed;
+    gCache[kPresetCache].rec = cacheFind(id)->rec;
+    gGone = id;
+    cacheDrop(id);
+    memmove(&gList[k], &gList[k + 1], (size_t)(gListN - k - 1) * sizeof(PresetInfo));
+    --gListN;
+    listChanged();
+    indexFollows();
+    return PresetDrop::Gone;
+}
+int presetBack() {
+    if (gGone < 0 || !gStorage || presetExists(gGone) || gListN >= gListCap) return -1;
+    PresetRecord& rec = gCache[kPresetCache].rec;
+    char file[kPresetFileMax + 1];
+    presetFileNameFor(gGone, rec.name, file);
+    uint8_t body[kPresetMoving];
+    if (!gStorage->writeFile(file, body, presetFileOf(rec, body))) return -1;
+    listAdd(rec, file, true);
+    indexFollows();
+    return gGone;
 }
 
 bool presetLibraryOpen() { return gStorage && gList; }

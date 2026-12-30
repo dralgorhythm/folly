@@ -173,6 +173,10 @@ void SaveMode::initName() {
         setName(presetName(src_));
         return;
     }
+    if (sample_ >= 0 && !named(p_.samples().items[sample_].name)) {
+        setName(p_.samples().items[sample_].name);
+        return;
+    }
     Str<24> made;
     soundName(0, made);
     const int bare = made.size();
@@ -184,7 +188,12 @@ void SaveMode::initName() {
 }
 void SaveMode::open() {
     int n = 0;
-    if (p_.isSamplerPart(p_.curSound()) || !presetDefs(p_.sound().engine, n)) {
+    sample_ = p_.shownSample();
+    if (sample_ == Panel::kNoRoom) {
+        p_.say(Toast::SampleListFull);
+        return;
+    }
+    if (sample_ < 0 && !p_.isSamplerPart(p_.curSound()) && !presetDefs(p_.sound().engine, n)) {
         p_.say(Toast::NoPresetsHere);
         return;
     }
@@ -193,7 +202,7 @@ void SaveMode::open() {
         return;
     }
     p_.previewPending_ = -1;
-    const int src = p_.sound().preset;
+    const int src = sample_ >= 0 ? -1 : p_.sound().preset;
     // only the player's own can be replaced
     src_ = presetOwner(src) == PresetOwner::Player && presetExists(src) ? src : -1;
     over_ = src_ >= 0;
@@ -202,7 +211,7 @@ void SaveMode::open() {
     armUntil_ = 0;
     // The lane's role, else the loaded preset's, else the one SOUNDS was filtered on, else BASS
     const int browseCat = p_.browseCat();
-    const int lane = soundRoleIndex(p_.sound().role),
+    const int lane = soundRoleIndex(sample_ >= 0 ? p_.samples().items[sample_].role : p_.sound().role),
               own = lane >= 0 ? lane
         : presetExists(src)   ? soundRoleIndex(presetRole(src))
                               : -1;
@@ -224,21 +233,39 @@ void SaveMode::stepChar(int d) {
     p_.dirty();
 }
 
+// A card's sample is stored by its lasting name.
+static void keepSample(const SampleLib& lib, int sample, PresetRecord& rec) {
+    rec.v[0] = (int16_t)sample;
+    if (sample < 0 || sample >= lib.count || !lib.items[sample].path) return;
+    lib.keyWithin(sample, rec.sample, sizeof rec.sample);
+    rec.v[0] = 0;   // a card that lacks it plays the first built-in
+}
+void SaveMode::plain(PresetRecord& rec) const {
+    presetColourDefaults(rec);
+    rec.engine = core::unit::Sampler;
+    rec.voices = 1;
+    defaultSampler(rec.v);
+    rec.colour[engines::colour::LEVEL] = (int16_t)samplerStartTrim(rec.role);
+    rec.colour[engines::colour::LOUD] = kSamplerStartLoud;
+    rec.mask |= PM_LEVEL;
+    keepSample(p_.samples(), sample_, rec);
+}
 void SaveMode::record(PresetRecord& rec) const {
     memset(&rec, 0, sizeof(rec));
+    rec.role = (uint8_t)soundRoleAt(cat_);
+    if (sample_ >= 0) {
+        plain(rec);
+        return;
+    }
     const Sound& so = p_.sound();
     rec.engine = so.engine;
-    rec.role = (uint8_t)soundRoleAt(cat_);
-    rec.voices = (uint8_t)clampi(so.voices, 1, kPresetVoicesMax);
+    rec.voices = (uint8_t)clampi(so.voices, 1, presetVoicesMax(so.engine));
     rec.place[0] = (uint8_t)presetBright(so.preset);
     rec.place[1] = (uint8_t)presetLength(so.preset);
     memcpy(rec.v, so.params, sizeof(rec.v));
-    // a card sample is stored by its lasting name
-    if (core::playsSample(so.engine) && so.params[0] >= 0 && so.params[0] < p_.samples().count &&
-        p_.samples().items[so.params[0]].path) {
-        p_.samples().keyWithin(so.params[0], rec.sample, sizeof rec.sample);
-        rec.v[0] = 0;   // a card that lacks it plays the first built-in
-    }
+    if (core::playsSample(so.engine)) keepSample(p_.samples(), so.params[0], rec);
+    if (so.engine == core::unit::Sampler)   // its slices are the song's
+        for (int i = 0; i < kParamsPerPage; ++i) rec.v[lanePageIndex(PG_SLC) * kParamsPerPage + i] = pageDef(PG_SLC).p[i].def;
     memcpy(rec.colour, so.colour, sizeof(rec.colour));
     rec.colour[engines::colour::LEVEL] = so.trim;   // the sound's loudness match; the lane's LEVEL is the mix's
     rec.mask |= PM_LEVEL;
@@ -290,7 +317,7 @@ void SaveMode::commit() {
     }
     const Sound& so = p_.sound();
     // a sound's file has little room for it, and a "/" path cut short is found in no list
-    if (const int s = core::playsSample(so.engine) ? so.params[0] : -1; s >= 0 && s < p_.samples().count)
+    if (const int s = sample_ >= 0 ? sample_ : core::playsSample(so.engine) ? so.params[0] : -1; s >= 0 && s < p_.samples().count)
         if (const char* const at = p_.samples().items[s].path; at && at[0] == '/' && strlen(at) > kPresetSampleMax) {
             p_.say(Toast::PathTooLong);
             return;
@@ -313,6 +340,12 @@ void SaveMode::commit() {
     switch (r) {
         case PresetSave::Ok: {
             const int part = p_.curSound();
+            if (sample_ >= 0) {   // the lane has another
+                p_.goBack();
+                p_.say(Toast::PresetSaved, presetName(id));
+                p_.dirty();
+                return;
+            }
             if (!replace) p_.nameSong(song_.c_str(), songAt_);
             p_.project().sounds[part].preset = (int16_t)id;
             p_.giveRole(part, (uint8_t)category());

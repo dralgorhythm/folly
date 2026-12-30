@@ -44,6 +44,7 @@ class Dig {
     bool key(int row, char (&out)[kSamplePathMax]) const;   // as a song names it. False: no file, or too long
     // what the file under the cursor is; null: not looked at yet
     const FileLook* look() const { return looked_ ? &look_ : nullptr; }
+    int shown();   // Panel::shownSample: the file under the cursor joins the list
     int heard() const { return heard_; }   // its sample, for its picture; -1: none
     // Who else plays the file under the cursor. Empty until it was asked to go
     void users(Str<32>& out) const;
