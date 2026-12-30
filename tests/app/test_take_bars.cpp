@@ -481,7 +481,9 @@ void onThreeLanes() {
             const bool three = p.ui->recLands(to, taken);
             if (three) named = 1u << to[0] | 1u << to[1] | 1u << to[2];
             ok(three == (bars <= 4), name + "the page says three lanes, or one");
+            p.sv.spreadRoom->spread.lanes = -1;
             p.key(Key::Ok);
+            ok((p.sv.spreadRoom->spread.lanes != -1) == three, name + "it is listened to only for three lanes");
             for (int l = 0; l < cap::kLanes; ++l) changed |= (uint32_t)(laneBytes(*was, l) != laneBytes(*p.pj, l)) << l;
             ok(changed == named,
                name + "lanes " + std::to_string(changed) + " changed, the page named " + std::to_string(named) + ": " +

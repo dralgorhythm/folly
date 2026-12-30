@@ -80,7 +80,7 @@ inline constexpr CardDef kDeck[] = {   // (inline: one copy in the image, howeve
     {77, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Wrong Stop", "You slept past yours. So did the driver.", "Switchyard never comes home. 98 BPM, E harmonic minor."},
     {78, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Market Day", "Everybody came, and nobody brought a watch.", "Fireflies, Sandpile, Tombola and Aftershock at once. 104 BPM."},
     {79, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Layaway", "Yours again, if you keep paying.", "PAWNSHOP buys lane 6 and lends it back. 92 BPM, G minor."},
-    {80, CardSuit::Starter, CardSlot::None, 0, 0, 54, "House Lights", "Sing, and the windows come on.", "Sing on lane 8: VOICE TUNE makes it a choir. 84 BPM, D dorian."},
+    {80, CardSuit::Starter, CardSlot::None, 0, 0, 54, "House Lights", "Sing, and the windows come on.", "Lane 8, BODY: HEARS to LINE IN, then sing. 84 BPM, D dorian."},
 };
 // Every card's effects in deck order (a row's fx0 is its first): no card pays for effect slots it leaves empty.
 inline constexpr CardFx kDeckFx[] = {

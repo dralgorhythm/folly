@@ -8127,18 +8127,28 @@ static void testTypes() {
         ok(r.pj->hears == cap::kLanes, "and stops at the last lane, with no FOLLY: " + r.val(0));
         r.turn(1, 4);
         r.turn(2, 1);
-        const std::string input = r.val(2);
-        ok(r.pj->lineSide == 1, "INPUT is the song's");
+        ok(!r.pj->lineGain && !r.pj->lineSide && has(r.toast(), "LINE IN ONLY"),
+           "GAIN and INPUT say why they do nothing for a lane: " + r.toast());
         r.turn(0, -20);
         pass(r, 400);
         ok(!r.pj->hears && has(r.toast(), "LIVE HEARS LINE IN"),
            "back to LINE IN on an open lane warns of the microphone: " + r.toast());
         r.turn(1, 4);
+        r.turn(2, 1);
+        const std::string input = r.val(2);
+        ok(r.pj->lineGain == 4 && r.pj->lineSide == 1, "GAIN and INPUT turn again, and are the song's");
         const std::string more = r.val(1);
         r.sv.recOn = true;
         r.shiftKey(Key::Rec);
         ok(r.val(0) == "LINE IN" && r.val(1) == more && r.val(4) == input,
            "REC shows the same: " + r.val(0) + ", " + r.val(1) + ", " + r.val(4) + " for " + more + ", " + input);
+        r.turn(0, 1);
+        pass(r, 400);
+        r.key(Key::PartK);
+        r.key(Key::Flt2);
+        r.turn(0, -20);
+        r.turn(1, 1);
+        ok(!r.pj->hears && r.pj->lineGain == 5, "a lane REC heard last doesn't keep GAIN shut on BODY");
     }
     {
         Rig r;
