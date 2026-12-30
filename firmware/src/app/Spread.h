@@ -19,8 +19,16 @@ struct Spread {
         float loud, bright;
         uint8_t kind;   // 0 low, 1 middle, 2 high
     };
+    struct Hit {
+        uint32_t start;   // frame, on a tick
+        uint8_t kind, step;
+        int8_t micro;
+    };
     Sound sound[kSlices];
-    int n = 0;
+    Hit hit[kSlices];   // place()
+    int n = 0, hits = 0;
+    int steps = 0;
+    uint32_t frames = 0;
     // of kinds that are there, the low one first
     int lanes = 0;
     int8_t lane[kLanesMost] = {-1, -1, -1};
@@ -31,9 +39,11 @@ struct Spread {
     // Free lanes first, then `inHand` and the next ones; never one of `keep` (a bit a lane). False: too few.
     bool choose(const Project& pj, int inHand, uint32_t keep);
     bool fits(const Project& pj, int bars) const;   // there is room for its steps and locks
-    // With the audio held, after the lanes have the sample. In every Ground: the lanes' steps, and `m`'s cuts. `swing`:
-    // the take's, 0..99 (core/TickClock.h). False: it doesn't fit, nothing changed.
-    bool write(Project& pj, SliceMap& m, uint32_t frames, int bars, int swing) const;
+    // The sounds as steps. `swing`: the take's, 0..99 (core/TickClock.h)
+    void place(uint32_t frames, int bars, int swing);
+    // After place(), when it fits() and the lanes have the sample: their steps in one Ground, and with Ground 0 `m`'s
+    // cuts. Each Ground from 0 on, with the audio held for one at a time.
+    void write(Project& pj, SliceMap& m, int ground) const;
 };
 
 // Too big for the stack: the host has one.
