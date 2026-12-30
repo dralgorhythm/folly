@@ -165,6 +165,12 @@ __attribute__((noinline)) static bool onLane(Panel& p, int li, int sample) {
     return true;
 }
 
+// Apart, as the key would lie on the stack under all that put() starts.
+__attribute__((noinline)) static bool hasKey(const char* at) {
+    char key[kSamplePathMax];
+    return SampleLib::keyOfFile(at, key);
+}
+
 void Dig::put() {
     char at[2 * kSamplePathMax];
     if (kind(row_) != FileKind::Wav) {
@@ -181,8 +187,7 @@ void Dig::put() {
         p_.say(looked_ ? Toast::FileUnreadable : p_.cardFailure());
         return;
     }
-    char key[kSamplePathMax];
-    if (!SampleLib::keyOfFile(at, key)) {
+    if (!hasKey(at)) {
         p_.say(Toast::PathTooLong);
         return;
     }
