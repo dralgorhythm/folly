@@ -2531,6 +2531,8 @@ void readSounds() {
     r.press("BODY");
     r.marked("PRINT");
     r.is(r.ui->mode() == Mode::Save, "a name for it");
+    r.is(std::string(r.ui->saveName()).find(' ') != std::string::npos, "it has a name from the song");
+    r.turn("SAVE AS", 1);   // this one is not the player's
     r.press("OK");
     r.is(r.ui->mode() != Mode::Save || has(toast(r), "NO PRESET FOLDER"),
          "and OK keeps it, on the card (there is none here)");
@@ -2544,10 +2546,20 @@ void readSounds() {
     r.press("HOME");
     r.press("SOUNDS");
     r.turnTo("ENGINE", "KITS", -1);
-    r.turn("SCROLL", 200);
-    r.is(r.knob("CHARACTER"), "the last row takes a name");
+    r.marked("PRINT");
+    r.is(r.knob("CHARACTER") && r.ui->browse().keepRow(r.ui->browseIdx()), "it has a name, from any row");
     r.press("OK");
     r.is(r.sv.kitBank.count() == 1, "kept on the card");
+    r.at("makes up another name");
+    r.turn("SCROLL", 200);
+    const std::string was = r.ui->browseKitName(r.ui->browseIdx());
+    r.turn("NAME", 1);
+    const std::string made = r.ui->browseKitName(r.ui->browseIdx());
+    r.is(made != was, "NAME");
+    r.turn("CURSOR", 1);
+    r.turn("CHARACTER", 1);
+    r.is(made != r.ui->browseKitName(r.ui->browseIdx()), "CURSOR and CHARACTER");
+    r.turn("SCROLL", -1);
     r.at("**Delete a kit of yours**");
     r.marked("CLEAR");
     r.is(r.sv.kitBank.count() == 1, "it asks");
