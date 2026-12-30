@@ -285,6 +285,8 @@ DBOY_COLD void Undo::songKit() {
     const bool song = seenSong_ != tp_.song.landed;
     const bool going = !song && own_ && at_ != kDone && tag_.kind == Kind::Song;
     landsBare_ = tp_.landed != seenLanded_ && !song && !going;
+    if (!song && !going && own_ && at_ != kDone && !kitWas_ && !tag_.kit) restOnOwn();
+    kitWas_ = tp_.songKit.on != 0;
     if (!going) j_.close();
     for (int i = j_.undos() + j_.redos() - 1; i >= 0; --i) {   // what was done to a song's kit alone goes with it
         Tag& t = j_.undoTagAt(i);
@@ -347,9 +349,8 @@ DBOY_COLD void Undo::songOnOwn() {
     }
     if (kitIn_) leftAsOwn(pj_);   // looked at already: new is what the cards have done since
     tp_.cards.rebase(pj_);
-    kitBytes([this](size_t from, size_t to) { j_.take(from, to, tag_); });
-    // the cards that added it: never one without the other
-    cardTable([this](size_t from, size_t to) { j_.take(from, to, tag_); });
+    takeOwn(nullptr);
+    takeCards();   // that added it: never one without the other
     if (on) {
         tp_.cards.unbase(pj_);
         putKitHome(pj_, *aside_);
@@ -360,6 +361,34 @@ DBOY_COLD void Undo::songOnOwn() {
     kitIn_ = on;
     seenMoved_ = tp_.cards.moved;
     seenAt_ = seenLanded_ * 256u + seenMoved_;
+}
+
+// A kit took the place of the player's own sounds before the look at a gesture on them was done.
+DBOY_COLD void Undo::restOnOwn() {
+    *aside_ = *tp_.songKit.home;   // not with the audio held: no kit comes and goes in this time
+    {
+        const AudioHold hold(engine_);
+        tp_.cards.unbase(pj_);
+        tp_.cards.rebase(pj_, aside_->sounds, aside_->fx);
+        takeCards();
+        tp_.cards.rebase(pj_);
+        absorbCards();
+    }
+    takeOwn(aside_.get());
+    if (!j_.open()) return;
+    own_ = false;   // the rest of the look joins it, and the next turn is another gesture
+    run_ = 0;
+}
+
+void Undo::takeOwn(const Kit* own) {
+    kitBytes([this, own](size_t from, size_t to) {
+        size_t end = to;
+        j_.take(from, to, tag_, own ? reinterpret_cast<const uint8_t*>(own) + InKit::at(from, end) : nullptr);
+    });
+}
+
+void Undo::takeCards() {
+    cardTable([this](size_t from, size_t to) { j_.take(from, to, tag_); });
 }
 
 void Undo::leftAsOwn(Project& left) {
@@ -422,6 +451,10 @@ void Undo::lookOn(size_t budget) {
         from += skip;
         skip = 0;
         const size_t part = to - from < budget ? to - from : budget;
+        if (seenKit_ != tp_.songKit.moved) {   // a kit came or went in the look: songKit first
+            at_ = 0;
+            return;
+        }
         take(from, from + part, i >= kHot);
         at_ += part;
         budget -= part;
