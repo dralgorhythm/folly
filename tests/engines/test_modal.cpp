@@ -229,6 +229,30 @@ static void testRestrike() {
     CHECK(allClean(y));
 }
 
+// A mode gone within a sample or two under old upper ones that still ring: every sample stays a number
+static void testShortUnderRinging() {
+    for (int material = 0; material <= modal::kBell; ++material)
+        for (int tune = 250; tune <= 700; tune += 50) {
+            int16_t lo[modal::kParams], hi[modal::kParams];
+            std::memcpy(lo, presetValues(modal::kDesc, "TOM"), sizeof lo);
+            lo[modal::MATERIAL] = (int16_t)material;
+            lo[modal::STRETCH] = lo[modal::DAMP] = 0;
+            lo[modal::DECAY] = 4000;
+            std::memcpy(hi, lo, sizeof hi);
+            hi[modal::TUNE] = (int16_t)tune;
+            hi[modal::STRETCH] = hi[modal::DAMP] = 1000;
+            hi[modal::DECAY] = 10;
+            enginehost::Lane L(modal::kDesc, lo);
+            std::vector<float> y((size_t)ms(300), 0.0f);
+            L.strike(127);
+            L.render(y.data(), ms(100));
+            modal::kDesc.compile(hi, L.ctx, L.patch);
+            L.strike(127);
+            L.render(y.data() + ms(100), ms(200));
+            CHECK(allClean(y));
+        }
+}
+
 static void testShedAndLanes() {
     for (int p = 0; p < modal::kPresetCount; ++p) {
         enginehost::Lane L(modal::kDesc, modal::kPresets[p].v);
@@ -314,6 +338,7 @@ int main() {
         "WOOD");
     testNoiseTone();
     testRestrike();
+    testShortUnderRinging();
     testShedAndLanes();
     return done();
 }
