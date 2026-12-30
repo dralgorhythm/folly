@@ -202,6 +202,15 @@ void Dig::put() {
     p_.say(Toast::ToLane, p_.samples().items[sample].name, li + 1);
 }
 
+int Dig::shown() {
+    char at[kSamplePathMax];
+    if (!puts() || !path(row_, at, sizeof at)) return -1;
+    if (rests_ || !looked_) rested();
+    if (!looked_ || !look_.frames) return -1;
+    const int sample = p_.files().sampleAt(at, true);
+    return sample < 0 ? Panel::kNoRoom : sample;
+}
+
 static bool playsIt(const Sound& s, int sample) {
     return (s.engine == core::unit::Sampler || core::playsSample(s.engine)) && s.params[0] == sample;
 }

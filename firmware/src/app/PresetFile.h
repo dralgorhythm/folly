@@ -9,6 +9,7 @@
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/Roles.h"
+#include "app/SamplerKnob.h"
 #include "core/Bytes.h"
 #include "core/Capacity.h"
 #include "core/Crc32.h"
@@ -26,7 +27,7 @@ constexpr int kPresetMaxBytes = kPresetMoving;
 constexpr bool presetSizeOk(uint32_t n) { return n == (uint32_t)kPresetSize || n == (uint32_t)kPresetMoving; }
 constexpr int kPresetIndexHeader = 16;
 constexpr int kPresetIndexEntry = 64;
-constexpr int kPresetIndexVersion = 5;   // 5: lists the factory's second range
+constexpr int kPresetIndexVersion = 6;   // 6: lists a sampler lane's sounds
 constexpr int kPresetCap = 1024;   // what the firmware lists (64 KB of index)
 
 // A number never changes meaning. Only presetOwner knows the ranges (tools/preset_owner_lint.py).
@@ -34,6 +35,8 @@ constexpr int kPresetIdMin = 10;   // 0..9 stay unused
 constexpr int kPresetBuiltinFirst = 900;   // the engines' own (app/Params.cpp kEnginePresets); never a card file's
 constexpr int kPresetBuiltins = 100;
 constexpr int kPresetFirstUser = kPresetBuiltinFirst + kPresetBuiltins;   // a saved preset gets the next id from here
+constexpr int kPresetFirstSample =
+    20000;   // a sampler lane's: a Folly that skips their files never gives a number twice
 constexpr int kPresetUserMax = 32000;
 constexpr int kPresetFactoryMore = 32001;   // an older build refuses these files
 // past it a project's int16 is negative, which means none; 32768..65534 is kept for a third range
@@ -165,6 +168,16 @@ inline const core::ParamDef* presetDefs(UnitId engine, int& n) {
     }
     return d;
 }
+// A sampler lane's sound: its knobs and its MASTER, a byte each, two to a value's place, so its sample's name fits
+// behind them.
+constexpr int kPresetSamplerKnobs = kLanePages * kParamsPerPage, kPresetSamplerMaster = PG_GLOB * kParamsPerPage;
+constexpr int kPresetSamplerValues = kPresetSamplerKnobs + 1;
+constexpr int kPresetSamplerPlaces = (kPresetSamplerValues + 1) / 2;
+static_assert(2 * (cap::kSoundParams - kPresetSamplerPlaces) >= kPresetSampleMax + 1, "the sample's name fits");
+inline int presetVoicesMax(UnitId engine) {
+    return engine == core::unit::Sampler ? lim::voicesMax(true) : kPresetVoicesMax;
+}
+
 inline bool presetIdOk(int id) {
     return presetOwner(id) == PresetOwner::Factory || presetOwner(id) == PresetOwner::Player;
 }
@@ -172,8 +185,8 @@ inline bool presetRoleOk(int role) { return role == (int)Role::None || isSoundRo
 
 inline bool presetHeadOk(int id, UnitId engine, int role, int voices, const char* name) {
     int n = 0;
-    return presetIdOk(id) && presetDefs(engine, n) && presetRoleOk(role) && voices >= 1 && voices <= kPresetVoicesMax &&
-        presetNameOk(name, kPresetNameMax + 2);
+    return presetIdOk(id) && (engine == core::unit::Sampler || presetDefs(engine, n)) && presetRoleOk(role) &&
+        voices >= 1 && voices <= presetVoicesMax(engine) && presetNameOk(name, kPresetNameMax + 2);
 }
 
 // 8 each, clamped.
@@ -204,9 +217,9 @@ inline void presetColourDefaults(PresetRecord& r) {
 // Version 2: magic "DBPR", 2, id, engine, role, voices, value count, COLOUR count, place[2], name[24], sends[3], mask,
 // amp[8], delay[8], reverb[8], chorus[8], COLOUR int16[16], values int16[72], CRC-32.
 // A value past its count takes its default. An engine that plays a sample has the card sample's lasting name after its
-// values, zero-ended; value 0 is the built-in one that plays where the card lacks it.
-// With movers, 64 bytes more: at 252 their count and record size, then each (source, target, start, follow, depth,
-// rate, skew, phase, fade), zeros to the CRC-32 in the last four.
+// values, zero-ended; value 0 is the built-in one that plays where the card lacks it. The sampler's values are a byte
+// each. With movers, 64 bytes more: at 252 their count and record size, then each (source, target, start, follow,
+// depth, rate, skew, phase, fade), zeros to the CRC-32 in the last four.
 constexpr int kPresetOffPlace = 14, kPresetOffName = 16, kPresetOffSends = 40, kPresetOffFx = 44, kPresetOffColour = 76;
 constexpr int kPresetColours = 16;
 static_assert(engines::colour::kOfSound <= kPresetColours, "a preset file holds the sound's own of COLOUR");
@@ -250,6 +263,16 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     auto clampDef = [](int v, const core::ParamDef& p) { return (int16_t)(v < p.lo ? p.lo : v > p.hi ? p.hi : v); };
     for (int i = 0; i < count; ++i)
         r.v[i] = i < nv ? clampDef((int16_t)core::rd16(d + kPresetOffValues + 2 * i), defs[i]) : defs[i].def;
+    if (r.engine == core::unit::Sampler) {
+        if (nv != kPresetSamplerPlaces) return PresetParse::Field;
+        for (int i = 0; i < kParamsPerPage; ++i) r.v[kPresetSamplerMaster + i] = pageDef(PG_GLOB).p[i].def;
+        for (int i = 0; i < kPresetSamplerKnobs; ++i) {
+            const SamplerKnob& k = samplerKnob(i);
+            const int v = (int8_t)d[kPresetOffValues + i];
+            r.v[i] = v < k.min ? k.min : v > k.max ? k.max : (int16_t)v;
+        }
+        r.v[kPresetSamplerMaster] = (int16_t)(d[kPresetOffValues + kPresetSamplerKnobs] & 127);
+    }
     if (core::playsSample(r.engine)) {
         const int room =
             2 * (cap::kSoundParams - nv) < kPresetSampleMax ? 2 * (cap::kSoundParams - nv) : kPresetSampleMax;
@@ -310,6 +333,12 @@ inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
     memcpy(out + kPresetOffFx + 3 * kFxParams, r.chorus, kFxParams);
     for (int i = 0; i < out[13]; ++i) core::wr16(out + kPresetOffColour + 2 * i, (uint16_t)r.colour[i]);
     for (int i = 0; i < count; ++i) core::wr16(out + kPresetOffValues + 2 * i, (uint16_t)r.v[i]);
+    if (r.engine == core::unit::Sampler) {
+        count = kPresetSamplerPlaces;
+        out[12] = (uint8_t)count;
+        for (int i = 0; i < kPresetSamplerKnobs; ++i) out[kPresetOffValues + i] = (uint8_t)r.v[i];
+        out[kPresetOffValues + kPresetSamplerKnobs] = (uint8_t)r.v[kPresetSamplerMaster];
+    }
     if (core::playsSample(r.engine) && r.sample[0]) {
         memcpy(out + kPresetOffValues + 2 * count, r.sample, sizeof r.sample);
         static_assert(2 * (cap::kSoundParams - 40) >= kPresetSampleMax + 1, "the name fits after 40 values");
@@ -339,25 +368,31 @@ inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
     return kPresetMoving;
 }
 
-// The index: a header ("DBPX", version, count, the folder's fingerprint), entries (id, role, voices, banks, name[22],
+// The index: a header ("DBPX", version, count, the folder's fingerprint, one past the highest number deleted of each
+// kind), entries (id, role, voices, banks, name[22],
 // file[32], engine, place[2]), then the CRC-32 of it all. Read and written a piece at a time: its 64 KB is never in
 // memory. Another version is rebuilt: raise it when more files are listed or an
 // entry says more.
 inline size_t presetIndexSize(int count) { return (size_t)kPresetIndexHeader + (size_t)count * kPresetIndexEntry + 4; }
 
-inline void encodePresetIndexHeader(int count, uint32_t fingerprint, uint8_t out[kPresetIndexHeader]) {
+inline void encodePresetIndexHeader(int count, uint32_t fingerprint, const uint16_t past[2],
+                                    uint8_t out[kPresetIndexHeader]) {
     memset(out, 0, kPresetIndexHeader);
     memcpy(out, "DBPX", 4);
     out[4] = kPresetIndexVersion;
     core::wr16(out + 6, (uint32_t)count);
     core::wr32(out + 8, fingerprint);
+    core::wr16(out + 12, past[0]);
+    core::wr16(out + 14, past[1]);
 }
-inline bool decodePresetIndexHeader(const uint8_t* d, int& count, uint32_t& fingerprint) {
+inline bool decodePresetIndexHeader(const uint8_t* d, int& count, uint32_t& fingerprint, uint16_t past[2]) {
     if (memcmp(d, "DBPX", 4) != 0 || d[4] != kPresetIndexVersion || d[5] != 0) return false;
     const int c = core::rd16(d + 6);
     if (c > kPresetCap) return false;
     count = c;
     fingerprint = core::rd32(d + 8);
+    past[0] = core::rd16(d + 12);
+    past[1] = core::rd16(d + 14);
     return true;
 }
 inline void encodePresetIndexEntry(const PresetInfo& e, uint8_t out[kPresetIndexEntry]) {

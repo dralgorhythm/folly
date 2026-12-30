@@ -864,6 +864,70 @@ static void testExport() {
     printf("  card: %ld cuts in an export: %ld lost a project, %ld left the card unusable\n", runs, lost, broken);
 }
 
+// A sound deleted, and brought back: whole and listed, or gone, and never another one's trouble.
+static void testPresetDropCuts() {
+    baseCard();
+    CHECK(boot());
+    int id = -1, sampled = -1;
+    PresetRecord synth = preset("Mine", 5), smp = preset("My Kick", 0);
+    smp.engine = core::unit::Sampler;
+    CHECK(presetSave(synth, -1, id) == PresetSave::Ok && id == kPresetFirstUser);
+    CHECK(presetSave(smp, -1, sampled) == PresetSave::Ok && sampled == kPresetFirstSample);
+    CHECK(boot());
+    const sd::Image base = sd::copy();
+    const int before = kCardPresets + 2;
+    for (const bool back : {false, true}) {
+        long bad = 0, unclean = 0, there = 0, gone = 0;
+        const long runs = sweep(
+            base,
+            [&] {
+                presetDrop(sampled);
+                if (back) presetBack();
+            },
+            [&](long, int kind) {
+                if (problems(false) && kind != 1) ++unclean;
+                CHECK(boot());
+                const bool has = presetExists(sampled);
+                ++(has ? there : gone);
+                if (presetCount() != before - !has || (has && !presetLoad(sampled)) || !presetLoad(id)) ++bad;
+                int next = -1;
+                PresetRecord r = preset("Next", 9);
+                r.engine = core::unit::Sampler;
+                if (presetSave(r, -1, next) != PresetSave::Ok || !presetLoad(next)) ++bad;
+            });
+        printf("  power cuts, a sound deleted%s: %ld cuts, %ld there, %ld gone, %ld wrong, %ld unclean\n",
+               back ? " and brought back" : "", runs, there, gone, bad, unclean);
+        CHECK(bad == 0 && unclean == 0 && there && gone);
+    }
+
+    // a save over it that failed left its journal: a delete after it holds
+    sd::restore(base);
+    sd::faults = sd::Faults{};
+    CHECK(boot());
+    sd::Image cut;
+    bool found = false;
+    for (long at = 1; at < 200 && !found; ++at) {
+        sd::restore(base);
+        sd::faults = sd::Faults{};
+        CHECK(boot());
+        sd::faults.cutAfterSectors = at;
+        PresetRecord r = preset("Over", 8);
+        int same = -1;
+        presetSave(r, id, same);
+        sd::faults = sd::Faults{};
+        sd::powerCycle();
+        static FATFS fs;
+        FILINFO fi;
+        disk.is_initialized[0] = 0;
+        found = f_mount(&fs, SDPath, 1) == FR_OK && f_stat("MY FOLLY/PRESET.JNL", &fi) == FR_OK && fi.fsize > 0 &&
+            f_unlink("MY FOLLY/PRESETS/1000 Mine.PRS") == FR_OK;
+        f_mount(nullptr, SDPath, 0);
+    }
+    CHECK(found);
+    CHECK(boot());
+    CHECK(!presetExists(id) && presetCount() == before - 1);
+}
+
 static void testPowerCuts() {
     baseCard();
     CHECK(boot());
@@ -943,12 +1007,18 @@ static void testPowerCuts() {
 
     // and a second cut during the repair at the next start
     baseCard();
-    base = sd::copy();
+    CHECK(boot());
     int id = -1;
+    PresetRecord own = preset("Preset 0", 5);   // only the player's are written over
+    CHECK(presetSave(own, -1, id) == PresetSave::Ok && id == kPresetFirstUser);
+    base = sd::copy();
     auto replace = [&] {
         PresetRecord r = preset("Replaced", 77);
-        presetSave(r, 100, id);
+        presetSave(r, kPresetFirstUser, id);
     };
+    CHECK(boot());
+    replace();
+    CHECK(!strcmp(presetName(kPresetFirstUser), "Replaced"));
     long badPreset = 0, second = 0;
     long tornInside = 0;   // inside a directory entry: reported, not failed, as real flash tears at pages, if at all
     auto presetWhole = [&] {
@@ -956,11 +1026,11 @@ static void testPowerCuts() {
         static FIL f;
         uint8_t body[kPresetMaxBytes + 1];
         UINT n = 0;
-        if (f_open(&f, "MY FOLLY/PRESETS/0100 Preset 0.PRS", FA_READ) != FR_OK) return false;
+        if (f_open(&f, "MY FOLLY/PRESETS/1000 Preset 0.PRS", FA_READ) != FR_OK) return false;
         const bool read = f_read(&f, body, sizeof body, &n) == FR_OK;
         f_close(&f);
         PresetRecord r;
-        return read && presetCount() == kCardPresets && parsePresetFile(body, n, r) == PresetParse::Ok &&
+        return read && presetCount() == kCardPresets + 1 && parsePresetFile(body, n, r) == PresetParse::Ok &&
             ((strcmp(r.name, "Replaced") == 0 && n == (UINT)kPresetSize) ||
              (strcmp(r.name, "Preset 0") == 0 && n == (UINT)kPresetSize));
     };
@@ -988,6 +1058,7 @@ static void testPowerCuts() {
         runs, second, badPreset, unclean, tornInside);
     CHECK(badPreset == 0);
     CHECK(unclean == 0);
+    testPresetDropCuts();
 
     // the sweep must catch a bad save: here the project is written over itself
     baseCard();
