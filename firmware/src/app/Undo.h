@@ -37,7 +37,8 @@ struct Beside {
     int8_t slot = kNoSlot;
     uint8_t tape = 0;   // CardSlots::tape of it then
     bool apart = false;   // the tape now has another song: never written over
-    static_assert(kNoSlot >= INT8_MIN && kNoSlot < kDemoRow, "the firmware's rows fit, and none of them is kNoSlot");
+    static_assert(kNoSlot >= INT8_MIN && kFileRow > kNoSlot && kFileRow < kDemoRow,
+                  "the firmware's rows fit, and none of them is kNoSlot");
 };
 
 class Undo {

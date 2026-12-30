@@ -464,12 +464,13 @@ bool Card::canRetry() const {
 
 // A Mac puts a "._NAME.WAV", which is no sound, beside every NAME.WAV.
 static bool computers(const FILINFO& fi) { return fi.fname[0] == '.' || (fi.fattrib & (AM_HID | AM_SYS)); }
-static bool isWav(const FILINFO& fi) {
+static bool endsIn(const FILINFO& fi, const char* ext) {
     const char* n = fi.fname;
     const size_t l = strlen(n);
     if (computers(fi) || (fi.fattrib & AM_DIR)) return false;
-    return l > 4 && !strcasecmp(n + l - 4, ".wav");
+    return l > 4 && !strcasecmp(n + l - 4, ext);
 }
+static bool isWav(const FILINFO& fi) { return endsIn(fi, ".wav"); }
 
 static int byPath(const void* a, const void* b) {
     return strcmp(static_cast<const SampleItem*>(a)->path, static_cast<const SampleItem*>(b)->path);
@@ -1297,9 +1298,10 @@ app::FilesRead Card::readFolder(app::FileRows& rows) {
         const bool more = fi.fname[0] &&
             (computers(fi) ||
              rows.add(fi.fname,
-                      fi.fattrib & AM_DIR ? app::FileKind::Folder
-                          : isWav(fi)     ? app::FileKind::Wav
-                                          : app::FileKind::Other));
+                      fi.fattrib & AM_DIR      ? app::FileKind::Folder
+                          : isWav(fi)          ? app::FileKind::Wav
+                          : endsIn(fi, ".DBP") ? app::FileKind::Song
+                                               : app::FileKind::Other));
         if (!more) {
             openFolder(nullptr);
             return app::FilesRead::Whole;
@@ -1497,6 +1499,8 @@ struct SongSource : ByteSource {
     }
 };
 constexpr int kLeftSlots = kCardSlots + 1;   // LEFTn's, after the slots and the kept work
+constexpr int kFileSlot = app::kFileRow;   // one file, wherever it lies: it has no .BAK
+char gSongFile[app::kSamplePathMax] = "";   // its path
 void slotPath(char* out, int slot, const char* ext) {
     if (slot == kCardSlots) {
         strcpy(out, ownPath("WORK"));
@@ -2414,12 +2418,18 @@ struct SlotFile {
     LeftMark of = {};   // of a left song
 };
 
+const char* songPath(char (&room)[40], int slot, int which) {
+    if (slot == kFileSlot) return gSongFile;
+    slotPath(room, slot, kSlotExt[which]);
+    return room;
+}
+
 // false: the card could not say, which is not the same as no file
 bool lookAt(int slot, int which, SlotFile& s) {
     s = SlotFile{};
-    char path[40];
-    slotPath(path, slot, kSlotExt[which]);
-    const FRESULT r = f_open(&gFile, path, FA_READ);
+    if (slot == kFileSlot && which) return true;
+    char room[40];
+    const FRESULT r = f_open(&gFile, songPath(room, slot, which), FA_READ);
     if (r == FR_NO_FILE || r == FR_NO_PATH) return true;
     if (r != FR_OK) return false;
     FileSource src(gFile);
@@ -2839,6 +2849,17 @@ static int newestRead(int slot, SlotFile f[2]) {
     return newest(f);
 }
 
+// The song in gCheckMap and its mark.
+static bool putSong(const char* path, const SlotMark& m) {
+    if (openWrite(gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
+    memcpy(gCheckMap + m.projectBytes, &m, sizeof(m));
+    const uint32_t bytes = m.projectBytes + (uint32_t)sizeof(m);
+    bool ok = putBytes(gFile, gCheckMap, bytes);
+    ok = (f_close(&gFile) == FR_OK) && ok && fileIs(path, bytes, crc32(&m, sizeof(m), m.crc));
+    if (!ok) f_unlink(path);
+    return ok;
+}
+
 bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const WorkPlace* at) {
     if (slot == kWorkSlot || (leftGoes_ && gKeep.slot == slot)) dropKeep();
     if (!beginWrite() || !gCheckMap) return false;
@@ -2873,18 +2894,47 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
         return false;
     char path[40];
     slotPath(path, slot, kSlotExt[current == 0 ? 1 : 0]);
-    if (openWrite(gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     const SlotMark m = markFor(latest + 1, bytes, crc);
-    memcpy(gCheckMap + bytes, &m, sizeof(m));
-    bytes += (uint32_t)sizeof(m);
-    bool ok = putBytes(gFile, gCheckMap, bytes);
-    ok = (f_close(&gFile) == FR_OK) && ok && fileIs(path, bytes, crc32(&m, sizeof(m), m.crc));
-    if (!ok) {
-        f_unlink(path);   // the old project still counts
-        return false;
-    }
+    if (!putSong(path, m)) return false;   // the old project still counts
     if (at) workSeen_ = {m.generation, m.crc};
     return true;
+}
+
+bool Card::newFolder(app::Str<48>& path) {
+    if (!beginWrite()) return false;
+    const app::Str<48> want = path;
+    for (int n = 2; n < 100; ++n) {
+        Str<80> twin;
+        twin.add("FOLLY/SAMPLES/").add(strrchr(path.c_str(), '/') + 1);
+        if (f_stat(twin.c_str(), nullptr) != FR_OK) {
+            f_mkdir("Sample");
+            const FRESULT r = f_mkdir(path.c_str());
+            if (r == FR_OK) return true;
+            if (r != FR_EXIST) return false;
+        }
+        path = want;
+        path.ch(' ').num(n);
+    }
+    gWhy = Toast::TooManyFiles;
+    return false;
+}
+void Card::dropFolder(const char* path) { f_unlink(path); }
+bool Card::writeSong(const char* path, const Project& pj, const SampleLib& lib) {
+    if (!beginWrite() || !gCheckMap) return false;
+    const uint32_t bytes = encodeProject(pj, gCheckMap, kSongRoom - (uint32_t)sizeof(SlotMark), &lib);
+    return bytes && putSong(path, markFor(1, bytes, crc32(gCheckMap, bytes)));
+}
+app::SongFile Card::openSong(const char* path) {
+    char was[sizeof gSongFile];
+    strcpy(was, gSongFile);
+    if (strlen(path) >= sizeof gSongFile) return app::SongFile::None;
+    strcpy(gSongFile, path);
+    SlotFile f;
+    if (!mounted() || !lookAt(kFileSlot, 0, f) || !f.whole) {
+        strcpy(gSongFile, was);   // it may still be read, for its bar
+        return app::SongFile::None;
+    }
+    return !strcasecmp(path, was) ? app::SongFile::Same : app::SongFile::Other;
 }
 
 namespace {
@@ -2919,9 +2969,9 @@ app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first
     }
     const SongRead failed = s.spoilt ? SongRead::Spoilt : SongRead::Failed;
     if (s.which < 0 || !mounted()) return failed;
-    char path[40];
-    slotPath(path, s.slot, kSlotExt[s.which]);
-    if (f_open(&gFile, path, FA_READ) != FR_OK) return mounted() && ++s.misses < 3 ? SongRead::More : failed;
+    char room[40];
+    if (f_open(&gFile, songPath(room, s.slot, s.which), FA_READ) != FR_OK)
+        return mounted() && ++s.misses < 3 ? SongRead::More : failed;
     using Part = app::ProjectReader::Part;
     Part p = f_lseek(&gFile, s.reader.at()) == FR_OK ? Part::More : Part::Bad;
     SongSource src(gFile);
@@ -3152,8 +3202,8 @@ bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out
     constexpr const char* kBeside[] = {"KEPT.DBP", "CRASH.DBP"};
     constexpr int kSlotPlaces = 2 * kCardSlots, kWorkPlace = kSlotPlaces + (int)(sizeof kBeside / sizeof kBeside[0]);
     out = {};
-    if (at > kWorkPlace || !mounted()) return false;
-    char path[40];
+    if (at > kWorkPlace + 1 || !mounted()) return false;
+    char path[app::kSamplePathMax + 8];
     const auto ask = [&] {
         const FRESULT r = f_open(&gFile, path, FA_READ);
         if (r == FR_NO_FILE || r == FR_NO_PATH) return;
@@ -3165,6 +3215,22 @@ bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out
         }
         out.unread |= !whole;
     };
+    if (at > kWorkPlace) {   // the pack it lies in: NAME/NAME.DBP
+        out.song = (uint8_t)at;
+        const char* const file = strrchr(orKey, '/');
+        const char* folder = file;
+        while (folder > orKey && folder[-1] != '/') --folder;
+        const int all = (int)(file - orKey), own = (int)(file - folder);
+        if (all + own + 5 >= (int)sizeof path) out.unread = true;
+        else if (own) {
+            memcpy(path, orKey + 1, (size_t)all - 1);
+            path[all - 1] = '/';
+            memcpy(path + all, folder, (size_t)own);
+            strcpy(path + all + own, ".DBP");
+            ask();
+        }
+        return true;
+    }
     if (at == kWorkPlace) {   // another evening's, when the card came in after the start
         SlotFile w[2];
         out.song = (uint8_t)at;

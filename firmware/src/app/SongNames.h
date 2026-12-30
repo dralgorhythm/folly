@@ -21,6 +21,19 @@ bool nameOfFirmware(const char* name);
 bool nameIsFree(CardSlots& card, const char* name);
 // the next one that is free, from `at` on (`step` 1) or back (-1); returns its place
 uint32_t nextName(CardSlots& card, uint32_t at, int step, Str<24>& out);
+// a song's name as a file or folder has it
+template <int N>
+void addFileName(const char* song, Str<N>& out) {
+    const int at = out.size();
+    for (const char* p = song; *p; ++p) {
+        const char c = *p;
+        const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ' ||
+            c == '-' || c == '_';
+        out.ch(ok ? c : '_');
+    }
+    while (out.n > at && out.s[out.n - 1] == ' ') out.s[--out.n] = 0;   // FAT allows no name that ends in a space
+    if (out.size() == at) out.add("PROJECT");
+}
 // What a sound made in a song is called: the song's first word and its job, "Paper Clap", as the firmware's sounds are
 // written. `skip`: that many places on, another word than the song's
 void nameSound(const char* song, const char* job, uint32_t skip, Str<24>& out);

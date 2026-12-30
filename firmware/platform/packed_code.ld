@@ -34,6 +34,7 @@
     */src/app/KnobWords.cpp.*(.text .text.*)
     */src/app/NextPart.cpp.*(.text .text.*)
     */src/app/PanelSessions.cpp.*(.text .text.*)
+    */src/app/SongPack.cpp.*(.text .text.*)
     */src/app/MidiExport.cpp.*(.text .text.*)
     */src/audio/SongExport.cpp.*(.text .text.*)
     */src/audio/KeepLast.cpp.*(.text .text.*)

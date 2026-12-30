@@ -492,7 +492,7 @@ A key blinks when the semitone over it is lit. {{key:MUTE}} silences lit notes w
 
 ## engines | The engines
 
-To hear what an engine can do, turn {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}, and the shelf holds only its sounds.
+An engine is a way of making sound. Turn {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}, and the shelf holds only its sounds.
 
 To put your lane on another engine, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}}, there or on the top left knob of {{key:EXCITE}}. The lane plays a plain sound that suits its job. Its notes, colour and effects stay. Step locks on the old engine's knobs go, and the screen says how many. {{key:UNDO}} brings it all back.
 
@@ -883,12 +883,14 @@ It replaces the song that was there, and {{key:UNDO}} brings that one back. Stop
 {{shot:project-export|The last tape on the shelf.}}
 
 1. Load the song. On {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} all the way right, to `EXPORT`.
-2. Turn the knob `EXPORT` to what you want: a WAV of the whole mix, `STEMS` for one file a lane, or a MIDI file of the notes.
-3. Press {{key:OK}}. The music stops while a WAV or stems are made, and {{key:STOP}} gives up.
+2. The knob `EXPORT` picks a WAV of the mix, `STEMS` for one file a lane, a MIDI file of the notes, or `TO SHARE`.
+3. Press {{key:OK}}. The music stops for a WAV or stems; {{key:STOP}} gives up.
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
-The files land on the card in `Export`, in a folder with the song's name. With nothing on its `SONG` page you get one Ground, once.
+They land in `Export`, in the song's own folder. With an empty `SONG` page you get one Ground.
+
+`TO SHARE` puts the song and your samples it plays in a folder in `Sample`. Copy that to another card's `Sample`; {{key:OK}} on the song in `FILES` plays it. A song with a card kit can't go.
 
 ## finds | Things to find
 
@@ -977,35 +979,35 @@ Hold {{key:TEMP}}, turn a few knobs, and let go. The song goes back to how it wa
 To use another pedal, hold {{key:HARMONY}}, press {{key:TEMP}} and move the pedal.
 
 ### Ready to use
-These work on every channel, with nothing to teach. The exception is a program change. To let it load songs, hold {{key:KNOBS}} on `CABLES` and turn on `SONG CHANGE`.
+These work on every channel, with nothing to teach. To let a program change load songs, hold {{key:KNOBS}} on `CABLES` and turn on `SONG CHANGE`.
 
 {{mdtable:docs/MIDI.md}}
 
 ## card | The card
 
-The card must be FAT32, with a Master Boot Record. A card of 32 GB or less is sold that way. One of 64 GB or more has to be formatted first, which erases it:
+The card must be FAT32, with a Master Boot Record, as cards of 32 GB or less are sold. A larger one has to be formatted first, which erases it:
 
-- **On a Mac**: open Disk Utility, choose Show All Devices in the View menu, and pick the card itself, not the name below it. Erase it with the format MS-DOS (FAT) and the scheme Master Boot Record.
-- **On Windows**: right-click the card, choose Format, and pick FAT32. If it is not in the list, use a smaller card.
+- **On a Mac**: open Disk Utility, choose Show All Devices in the View menu, and pick the card itself, not the name below it. Erase it as MS-DOS (FAT), scheme Master Boot Record.
+- **On Windows**: right-click the card, choose Format, and pick FAT32. If it is not listed, use a smaller card.
 
 With a card it cannot use, Folly starts, plays the demo and says what is wrong. You can take the card out while the music plays.
 
 ### What is on it
-- `FOLLY`: everything that came with Folly. An update replaces this folder, so keep nothing of your own in it.
-- `MY FOLLY`: your songs, your sounds and your settings.
+- `FOLLY`: everything that came with Folly. An update replaces it: keep nothing of yours there.
+- `MY FOLLY`: your songs, sounds and settings.
 - `Sample`: your samples, WAV files in folders; your takes in `Sample/REC`.
 - `PHRASES`: your phrases, short MIDI files.
 - `Export`: what you export.
 
-Folly writes only in `MY FOLLY`, `Sample/REC` and `Export`, moves or deletes other files only in `FILES`, and checks every save. Make a backup anyway.
+Folly writes only in `MY FOLLY`, `Sample` and `Export`, moves or deletes other files only in `FILES`, and checks every save. Back up anyway.
 
 ### Your own samples
-Folly lists them when it starts, and when you put the card back with nothing playing, folders inside folders too. Folders of one name show as one; files in no folder are under `NO FOLDER`.
+Folly lists them at the start, and when the card goes back in with nothing playing, folders inside folders too. Folders of one name show as one; files in no folder are under `NO FOLDER`.
 
-There is room for {{n:samples}} samples in {{n:sample folders}} folders, Folly's own among them. Folly says at the start what it left out.
+There is room for {{n:samples}} samples in {{n:sample folders}} folders, Folly's own among them; the start says what was left out.
 
 ### Your own phrases
-Folly reads them when it starts and each time you load a song, and fits them to that song's key.
+Folly reads them at the start and with each song you load, and fits them to its key.
 
 A MIDI file of chords brings its chords too: pick it on {{key:STEPS}} to see them, and {{key:OK}} makes them this Ground's.
 

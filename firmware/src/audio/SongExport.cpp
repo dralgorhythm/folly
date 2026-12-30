@@ -3,6 +3,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "app/SongNames.h"
 #include "app/KitSwap.h"
 #include "app/MidiExport.h"
 #include "app/Toasts.h"
@@ -23,15 +24,7 @@ constexpr float kSilence = 1.0f / 16384.0f;
 
 void folderOf(const Project& pj, Str<48>& out) {
     out.add("Export/");
-    const int at = out.size();
-    for (const char* p = pj.name; *p; ++p) {
-        const char c = *p;
-        const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ' ||
-            c == '-' || c == '_';
-        out.ch(ok ? c : '_');
-    }
-    while (out.n > at && out.s[out.n - 1] == ' ') out.s[--out.n] = 0;   // FAT allows no name that ends in a space
-    if (out.size() == at) out.add("PROJECT");
+    app::addFileName(pj.name, out);
 }
 
 struct FileSink : ByteSink {

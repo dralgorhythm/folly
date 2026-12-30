@@ -196,6 +196,11 @@ __attribute__((noinline)) static bool hasKey(const char* at) {
 
 void Dig::put() {
     char at[2 * kSamplePathMax];
+    if (kind(row_) == FileKind::Song && path(row_, at, sizeof at)) {
+        if (strlen(at) < kSamplePathMax) p_.openSong(at);
+        else p_.say(Toast::PathTooLong);
+        return;
+    }
     if (kind(row_) != FileKind::Wav) {
         p_.say(Toast::NotAWav);
         return;
@@ -703,6 +708,7 @@ void Dig::cell(Knob k, Cell& c) const {
             c.value.add(!on                                  ? "-"
                             : kind(row_) == FileKind::Folder ? "OPENS IT"
                             : kind(row_) == FileKind::Wav    ? "PUTS IT ON"
+                            : kind(row_) == FileKind::Song   ? "OPENS IT"
                                                              : "NOT A WAV");
             c.ro = true;
             return;
