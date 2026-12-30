@@ -66,6 +66,7 @@ struct SampleLib {
     static bool keyOfFile(const char* path, char (&key)[kSamplePathMax]);   // false: too long
     uint32_t shows = 0;   // counts the shown ones
     bool (*onCard)(const char* path) = nullptr;   // whether the card has a file, by its path. Unset: no
+    bool leftOut = false;   // the card has files that the list had no room for
     bool lacks(const char* key) const {   // the card, as far as is known
         const int i = find(key);
         return i < 0 ? !elsewhere(key) : items[i].gone;

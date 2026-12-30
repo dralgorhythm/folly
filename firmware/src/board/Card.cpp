@@ -527,6 +527,7 @@ int Card::indexSamples(SampleLib& lib) {
     // Sorted: a project's sample numbers hold while the card is the same.
     qsort(&lib.items[firstCardSample_], (size_t)(lib.count - firstCardSample_), sizeof(SampleItem), byPath);
     lib.sortedEnd = lib.count;
+    lib.leftOut = samplesIgnored_ || foldersIgnored_;
     return lib.count - firstCardSample_;
 }
 
@@ -544,6 +545,7 @@ int Card::indexNew(SampleLib& lib) {
     samplesIgnored_ = foldersIgnored_ = 0;
     if (!shippedPaths_) readFolders(lib, kShippedSamples, true);
     readFolders(lib, "Sample/", true);
+    lib.leftOut = samplesIgnored_ || foldersIgnored_;
     return lib.count - had;
 }
 
