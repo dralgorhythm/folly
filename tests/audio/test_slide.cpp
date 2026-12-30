@@ -510,7 +510,7 @@ int main(int argc, char**) {
         r.key(57, true);
         r.run(0.15);
         r.key(50, true);
-        r.run(0.6);
+        r.run(0.65);
         ok(r.starts() == 1 && pitch(r, 50, 0.76, 0.95) < 3, "a glide cut short ends on the newest key");
         ok(jump(r.out, 0.34, 0.37) <= 1.25 * std::max(jump(r.out, 0.25, 0.34), jump(r.out, 0.37, 0.45)),
            "...without a click where it turns");
