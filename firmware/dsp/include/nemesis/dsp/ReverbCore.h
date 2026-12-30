@@ -370,7 +370,7 @@ class ReverbCore {
 
     Real* preBuf_ = nullptr;
     void resetState() noexcept;   // reset() after the buffers
-    int preSize_ = 0;
+    int preSize_ = 0, wanted_ = 0;
     int preMask_ = 0;
     int prePos_ = 0;
     Real preDelaySamples_ = 0.0;

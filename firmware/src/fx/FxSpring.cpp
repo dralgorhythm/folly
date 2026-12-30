@@ -152,7 +152,7 @@ void FxSpring::run(const float* in, float* outL, float* outR, int n, float inGai
 
 int FxSpring::clearSome(int samples, int at) {
     const int end = at + samples > kTotal ? kTotal : at + samples;
-    for (int k = at; k < end; ++k) pre_[k] = 0.0f;
+    for (float *p = pre_ + at, *const to = pre_ + end; p < to; ++p) *p = 0.0f;
     writePeak_ = end - at > writePeak_ ? end - at : writePeak_;
     if (end < kTotal) return end;
     wPre_ = wSpring_ = wAp_ = 0;

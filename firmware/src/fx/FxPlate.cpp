@@ -589,7 +589,11 @@ __attribute__((noinline)) void FxPlate::run(const float* in, float* outL, float*
 int FxPlate::clearSome(int samples, int at) {
     const int total = kShort + mask_ + 1;
     const int end = at + samples > total ? total : at + samples;
-    for (int k = at; k < end; ++k) (k < kShort ? short_[k] : ring_[k - kShort]) = 0.0f;
+    for (int k = at; k < end;) {   // short_, then ring_
+        float *p = k < kShort ? short_ + k : ring_ + k - kShort, *const to = p + ((k < kShort && end > kShort ? kShort : end) - k);
+        k += (int)(to - p);
+        for (; p < to; ++p) *p = 0.0f;
+    }
     writePeak_ = end - at > writePeak_ ? end - at : writePeak_;
     if (end < total) return end;
     wp_ = 0;

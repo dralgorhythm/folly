@@ -65,10 +65,7 @@ int ReverbCore::Allpass::prepare(int maxDelaySamples) {
     return size_;
 }
 
-void ReverbCore::Allpass::reset() noexcept {
-    for (int i = 0; i < size_; ++i) buf_[i] = 0.0;
-    pos_ = 0;
-}
+void ReverbCore::Allpass::reset() noexcept { pos_ = 0; }
 
 Real ReverbCore::decayGainFor(Real delaySamples, Real rt60Seconds, Real fs) noexcept {
     if (rt60Seconds <= 0.0 || fs <= 0.0) return 1.0;
@@ -127,6 +124,7 @@ DBOY_COLD std::size_t ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, 
     tapGain_ = std::sqrt(2.0 / m) * kTapLift;
 
     dirty_ = true;
+    wanted_ = wanted;
     return static_cast<std::size_t>(wanted);
 }
 
@@ -141,11 +139,11 @@ DBOY_COLD void ReverbCore::useLines(Real* room) noexcept {
     }
 }
 
-void ReverbCore::reset() noexcept { resetSome(preAt() + preSize_, 0); }
+void ReverbCore::reset() noexcept { resetSome(wanted_, 0); }
 
 int ReverbCore::resetSome(int maxSamples, int at) noexcept {
-    const int total = preAt() + preSize_, end = maxSamples < total - at ? at + maxSamples : total;
-    for (int k = at; k < end; ++k) lineBuf_[k] = 0.0;
+    const int total = wanted_, end = maxSamples < total - at ? at + maxSamples : total;
+    for (Real *p = lineBuf_ + at, *const to = lineBuf_ + end; p < to; ++p) *p = 0.0;
     if (end < total) return end;
     resetState();
     return -1;
