@@ -1,4 +1,4 @@
-# Board testing: what the board proves, and how
+#Board testing : what the board proves, and how
 
 Prove everything you can without the board, and keep board time for what only silicon can answer. The chip's facts, the rules and the measurement
 playbook: `docs/HARDWARE_AUDIT.md`. A layer that does not work: `docs/BRINGUP.md`.
@@ -9,14 +9,23 @@ playbook: `docs/HARDWARE_AUDIT.md`. A layer that does not work: `docs/BRINGUP.md
 |---|---|---|---|
 | **Host tests and golden screens** (`tools/check_all.sh --quick`) | Linux or macOS | app logic, sequencer, sound, every screen's pixels, stored data | timing; `firmware/src/board`, `platform/`, `memory/`, `codec/` |
 | **Browser build** (`check_all.sh`) | Emscripten | the same engine and UI driven like a user | processor cost, panel, codec |
-| **ARM build** (`check_all.sh`, `tools/arm_check.py`) | arm-none-eabi | sizes; every interrupt that is on has a handler (`boot_check.py`); packed code unpacks and no interrupt needs it (`pack_image.py --check`); the deepest page over the deepest audio block fits the stack (`stack_check.py`); the room left for samples (`sample_room.py`) | anything after the SDRAM set-up |
-| **Board, SD card only** (Tier 0) | the Drumboy | it starts, sounds, looks and feels right; cables; the card; audio load from `NEMDIAG.TXT` | stepping, scripted input, a profile per function, screenshots |
-| **Board and SWD probe** (Tier 1) | the Drumboy and an ST-Link | all of that, with scripts, profiles, registers, and hangs before the screen comes up | |
+| **ARM build** (`check_all.sh`, `tools/arm_check.py`) | arm-none-eabi | sizes;
+every interrupt that is on has a handler(`boot_check.py`);
+packed code unpacks and no interrupt needs it(`pack_image.py-- check`);
+the deepest page over the deepest audio block fits the stack(`stack_check.py`); the room left for samples (`sample_room.py`) | anything after the SDRAM set-up |
+| **Board, SD card only** (Tier 0) | the Drumboy | it starts, sounds, looks and feels right;
+cables;
+the card;
+audio load from `NEMDIAG.TXT` | stepping, scripted input, a profile per function,
+    screenshots | | **Board and SWD probe **(Tier 1) | the Drumboy and an ST - Link | all of that, with scripts,
+    profiles, registers,
+    and hangs before the screen comes up | |
 
-**Rules.**
-1. A behaviour change is proven at the highest layer that can see it. If the host can see it, there is a host test or golden: the board is never the
-   only test of logic.
-2. Anything only the board can see (timing, peripherals, MPU, cache, interrupts, clock, codec, panel, feel) ships with a board check: a file in
+    **Rules.**1. A behaviour change is proven at the highest layer that can see it.If the host can see it,
+    there is a host test or
+    golden : the board is never the only test of logic .2. Anything only the board can
+             see(timing, peripherals, MPU, cache, interrupts, clock, codec, panel, feel)
+ships with a board check: a file in
    `docs/board_checks/`, and the pull request's **How it was tested** says what is still open.
 3. Results go in the **Board check log** below, so that nobody runs them again.
 4. If board and browser behave differently, that is a bug in the shared code or the board layer, never a reason to fork logic.
@@ -47,22 +56,33 @@ first. Delete it and nothing is written.
 
 | Line or field | Says |
 |---|---|
-| `cpufreq_boost`, `tcm_axi_shared`; `fpdscr`, `isr_fpscr` | the option bytes; the floating-point mode at the start and inside the audio interrupt |
-| `load_last`, `load_avg_since_boot`, `load_max` | audio load, 100% is a block's time |
-| `late_blocks` | blocks played before they were ready: what a player hears. `overruns` counts slow renders, which may borrow from the next block |
-| `block_gap_us_max` | the longest from one block's start to the next's; 726 is a block |
-| `degrade` | how far the load control has gone |
-| `lcd_present_us_...`, `lcd_tiles_last`; `knob_...` | the time a frame took and its tiles; what each knob's contacts did (`docs/BRINGUP.md`, step 4) |
-| `stack_at`, `stack_free_min` | where the stack is (0x2002... DTCM), and the fewest bytes ever free. 0: it reached its bottom |
-| `sdram_free_kb`, `late_allocs` | room left on the heap; memory taken after the start |
-| `codec_readback` | the codec registers that did not hold their value, a bit each (`codec/Dac.h`); 0 is good |
-| `line_in` | since the line input last opened: how many bits late each side's words come (`audio/LineIn.h`), the left's the eight times before that (a digit each, the last one lowest), every bit seen of each side, the codec's registers (`codec/Dac.h`, `lineRegs`), the I2S overruns by the time it opened, and the chip's I2SCFGR, CFG1 and CFG2 |
-| `boot_at` | when each step of the start-up was done, in ms since power-on. `sound`: the audio runs |
-| `card_check_ms`, `card_checked_at_ms` | the check of the whole card behind the start-up; 0: not done yet |
-| `keep_...`, `play_keep_...`, `song_pass_ms_max` | keeping the work and landing a song: the playbook's step 11 |
-| `preset_index_ms` | writing the preset index after the library changed, timed apart from the song's keep |
-| `play_delay_us_max`, `card_restarts` | the longest wait from PLAY to the transport; how often the card was started again |
-| `staged ...`, `soak ...` | options the build was made with; the card test's result |
+| `cpufreq_boost`, `tcm_axi_shared`;
+`fpdscr`, `isr_fpscr` | the option bytes;
+the floating - point mode at the start and inside the audio interrupt | | `load_last`, `load_avg_since_boot`, `load_max` |
+    audio load,
+    100 %
+    is a block's time | | `late_blocks` | blocks played before they were ready
+    : what a player hears. `overruns` counts slow renders,
+    which may borrow from the next block | | `block_gap_us_max` | the longest from one block 's start to the next' s;
+726 is a block | | `degrade` | how far the load control has gone | | `lcd_present_us_...`, `lcd_tiles_last`;
+`knob_...` | the time a frame took and its tiles;
+what each knob's contacts did (`docs/BRINGUP.md`, step 4) | | `stack_at`, `stack_free_min` | where the stack is(
+    0x2002... DTCM),
+    and the fewest bytes ever free .0 : it reached its bottom | | `sdram_free_kb`, `late_allocs` |
+    room left on the heap;
+memory taken after the start | | `codec_readback` | the codec registers that did not hold their value,
+    a bit each(`codec / Dac.h`);
+0 is good | | `line_in` |
+    since the line input last opened
+    : how many bits late each side 's words come (`audio/LineIn.h`), the left' s the eight times before
+      that(a digit each, the last one lowest),
+    every bit seen of each side,
+    the codec 's registers (`codec/Dac.h`, `lineRegs`), the I2S overruns by the time it opened, and the chip' s I2SCFGR,
+    CFG1 and CFG2 | | `boot_at` | when each step of the start - up was done,
+    in ms since power - on. `sound`: the audio runs | | `card_check_ms`, `card_checked_at_ms` |
+    the check of the whole card behind the start - up;
+0 : not done yet | | `keep_...`, `play_keep_...`, `song_pass_ms_max` | keeping the work and landing a song : the playbook's step 11 | | `preset_index_ms` | writing the preset index after the library changed, timed apart from the song's keep | | `play_delay_us_max`, `card_restarts` | the longest wait from PLAY to the transport; how often the card was started again | | `staged...`, `soak...` |
+    options the build was made with; the card test's result |
 
 A session's `part` lines add `hold_us_max` and `hold_from` (the longest the main loop held the sound, and the address: `addr2line` on the build's ELF
 names it), and the longest pass of the main loop, which is how long a key can wait: `pass_ms_max`, `pass_in` (its longest piece; `hands` is what the
@@ -102,19 +122,23 @@ power off, and copy `NEMDIAG.TXT` and `/MY FOLLY/CRASH.TXT` if there is one. The
 | `degrade` | 0 | the load control took something from a song that should fit |
 | `lap_ms` | laps 2 on within 100 ms of each other | the song lost time |
 | `stack_free_min` | 2048 or more, and no lower after lap 3 | something goes deeper with time |
-| `late_allocs`, `card_restarts`, `lines_lost` | 0 | memory taken while playing; the card, or its socket |
-| By ear and eye | no click, gap or stuck note in the last five minutes; LED0 and LED1 dark | |
+| `late_allocs`, `card_restarts`, `lines_lost` | 0 | memory taken while playing;
+the card, or its socket | | By ear and eye | no click, gap or stuck note in the last five minutes; LED0 and LED1 dark | |
 
 ### A night of runs on one card (`NEMRUN.TXT`)
 
 A card's build has `-DDBOY_BOARD_SESSION=ON -DDBOY_SEQ_CYCLES=ON`; a normal build ignores the file. `NEMRUN.TXT` in the root names the card, `K21`
 say. The build plays that table of `board/Session.cpp` by itself: for each run it builds the scene, plays it and appends a block to `NEMDIAG.TXT`.
 `board/SessionParts.h` plays songs, chords and moves (a `part` line each), `board/SessionViews.h` the pages, still and with a knob turning (a `view`
-line each). While a run plays, the file names the next one, so after a hang a power cycle logs it and moves on; only a run by hand comes back. The
-runs that save songs play in `_HANDS`, and all of K26 and K27 in `_LIVE`, so the player's songs stay as they are.
+line each). While a run plays, the file names the next one, so after a hang a power cycle logs it and moves on;
+only a run by hand comes back.The runs that save songs play in `_HANDS`, and all of K26 and K27 in `_LIVE`,
+    so the player's songs stay as they are.
 
-**To compare builds,** put up to six of one commit on a card: the first in the root, the others in `_next/` as `Drumboy_Pro_Fw_K21B.bin` (built with
-`-DDBOY_CARD_BUILD=B`, to E). Each installs the next at its end; if the screen asks for a power cycle there, the bootloader did not see the file. A
+        **To compare builds,
+    **put up to six of one commit on a card : the first in the root,
+    the others in `_next /` as `Drumboy_Pro_Fw_K21B.bin` (built with
+`- DDBOY_CARD_BUILD = B`, to E).Each installs the next at its end;
+if the screen asks for a power cycle there, the bootloader did not see the file. A
 build that isn't on the card is passed over. The first has what is new and plays every run. Each later one answers one question, plays only the runs
 that answer it, and is held against the same runs of another build. Last comes a release, `Drumboy_Pro_Fw_PLAY.bin`: the session's log is then
 `NEMDIAG_CARD.TXT`.
@@ -162,7 +186,7 @@ of 28 letters, its first page, half and all of it; a bigger folder costs in prop
 that plays files straight from the preview's buffer, held against `listen`, the same song with its own samples. In each, `most_us` is the longest
 that one pass spent on the card.
 
-Then K26's `newest gov`, and K25's `live gov`, whose FULL MIX is the one song here with CHORUS up; `saves and loads`, `songs`, the pages, the lane effects, `worlds` and hands
+Then K26's `newest gov`, with VOICE TUNE on both LIVE lanes; `slots`, where VOICE TUNE is on one lane and on three; and K25's `live gov`, whose FULL MIX is the one song here with CHORUS up; `saves and loads`, `songs`, the pages, the lane effects, `worlds` and hands
 (seeds 410 to 419), each held against the last card that had it. All of it plays in `_LIVE`.
 
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`

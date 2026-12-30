@@ -915,6 +915,11 @@ void waveOn(Panel& p, int lanes) {
     for (app::Sound& s : p.pj.sounds) s.slots = {};
     for (int l = 0; l < lanes; ++l) put(p.pj.sounds[l].slots.rec[0], core::unit::LaneShortwave, 0);
 }
+// a singer into the line input, twice
+void tuneLive(Panel& p) {
+    live(p, "LEMON SODA");
+    for (int l = kLiveLane; l < kLiveLane + 2; ++l) put(p.pj.sounds[l].slots.rec[0], core::unit::LaneVoiceTune, 0);
+}
 void hearFirstLane(Panel& p) {
     live(p, "LEMON SODA");
     p.pj.hears = 1;
@@ -958,6 +963,7 @@ constexpr Part kNewest[] = {
     {"SUNDAY RADIO", kSongSecs, [](Panel& p) { song(p, "SUNDAY RADIO"); }, fillHalf, 1000},
     {"LEMON SODA, LIVE", kSongSecs, [](Panel& p) { live(p, "LEMON SODA"); }, fillHalf, 1000},
     {"LEMON SODA, LIVE, FOUR COUNTERS", kSongSecs, fourCounters, fillHalf, 1000},
+    {"LEMON SODA, LIVE, VOICE TUNE", kSongSecs, tuneLive, fillHalf, 1000},
     {"LIVE'S PAGE", 15, livePage},
     {"LIVE'S PAGE, KNOBS", 20, play, allKnobs, 30},
     {"REC, 2 BARS", 15, recPage},

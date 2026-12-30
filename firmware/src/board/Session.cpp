@@ -107,6 +107,7 @@ const SessionRun kK27[] = {
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
     {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
     {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
+    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 400, 4000, FxPlain, SessionParts::Slots},
     {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
     {"hands 410 to 419", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 410},
 };
