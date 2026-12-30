@@ -2,7 +2,8 @@
 """Checks that every feature ships with a sound that shows it (docs/PRESET_STRATEGY.md).
 
     tools/feature_sets.py check        exit 1 when a feature has no example and is not on the owed list, an owed line
-                                       names nothing, or the firmware's worlds or effect models were not all read
+                                       names nothing, a World has no stone in the start-up picture, or the firmware's
+                                       worlds or effect models were not all read
     tools/feature_sets.py check --no-build   without tests/build/preset_lab: effects, worlds and deck, not the engines'
                                              knobs
     tools/feature_sets.py list         what is owed, what has a single example, and the world presets nobody plays
@@ -28,6 +29,7 @@ import engine_presets, prs, registry, sound_places, starters  # noqa: E402
 OWED = os.path.join(REPO, "content", "data", "owed_sets.txt")
 CARD_KITS = os.path.join(REPO, "content", "kits", "card.json")
 DEMO = os.path.join(REPO, "firmware", "src", "app", "DemoSet.cpp")
+SPLASH = os.path.join(REPO, "firmware", "src", "gfx", "SplashArt.cpp")
 CLEAR = 0.05  # of the knob's range: less is a trim
 WITH_MODELS = {"DELAY", "REVERB", "PUNCH"}  # one read without any is a fault of the reader here
 NO_PAGE = ("SENDS", "SLOTS", "AMP SIM")  # no effect of their own, or no page
@@ -116,6 +118,12 @@ def misread(world, effs):
         + [f"effect {e}: its models were not read (effects())" for e in sorted(WITH_MODELS) if not effs.get(e)]
 
 
+def stoneless(world, splash):
+    """The Worlds without a stone in the start-up picture's arch. splash: its tables, which name each stone."""
+    stones = {n.upper() for n in re.findall(r"\}\},\s*// (\w+)$", splash, re.M)}
+    return [f"world {w}: no stone in the start-up picture; draw its emblem in ICONS (tools/art/splash.py)" for w in world if w.upper() not in stones]
+
+
 def world_plays(world, cards, demo):
     """{(world, preset): how many Starters and demo Grounds play it}. demo: as in deck_sets."""
     briefs = [c["brief"] for c in cards if c.get("brief")]
@@ -150,7 +158,8 @@ def read(lab=True):
     presets = [prs.decode(open(f, "rb").read()) for f in sound_places.card_files()]
     kits = json.load(open(starters.KITS))["kits"] + json.load(open(CARD_KITS))["kits"]
     return dict(engs=engs, colour=colour, presets=presets, effs=effects(starters.firmware()), kits=kits, world=worlds(),
-                cards=json.load(open(starters.DECK))["cards"], demo=open(DEMO, encoding="utf-8").read())
+                cards=json.load(open(starters.DECK))["cards"], demo=open(DEMO, encoding="utf-8").read(),
+                splash=open(SPLASH, encoding="utf-8").read())
 
 
 def shown(t):
@@ -196,6 +205,7 @@ def self_test(t):
                             ("a new effect model", planted(effs=dict(t["effs"], DELAY=t["effs"]["DELAY"] + ["ECHO"])), "effect DELAY ECHO"),
                             ("a world whose presets were not read", misread(dict(t["world"], **{unread: []}), t["effs"]), f"world {unread}"),
                             ("an effect whose models were not read", misread(t["world"], dict(t["effs"], PUNCH=[])), "effect PUNCH"),
+                            ("a world with no stone", stoneless(dict(t["world"], Newcomer=["First"]), t["splash"]), "world Newcomer"),
                             ("a paid line left on the list", paid(have, owed + [shows]), shows),
                             ("a line that names nothing", errors(have, sorted(owed + ["engine NOBODY X"])), "no such feature")):
         ok = any(want in e for e in got)
@@ -225,7 +235,7 @@ def main(argv):
             if not n:
                 print("idle", f"world {w} {p}")
         return 0
-    errs = misread(t["world"], t["effs"]) + errors(have, owed)
+    errs = misread(t["world"], t["effs"]) + stoneless(t["world"], t["splash"]) + errors(have, owed)
     for f in paid(have, owed):
         print(f"feature_sets: {f} is paid: run tools/feature_sets.py pay")
     for e in errs:

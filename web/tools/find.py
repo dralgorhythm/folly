@@ -7,7 +7,7 @@ import glob, os, re, sys, tempfile
 
 SITE = "https://fouronthefjord.org/folly/"   # robots.txt at the domain's root, in another repository, names the sitemap here
 IMAGE, WIDTH, HEIGHT = "img/folly.png", 960, 540
-SHOWN = "Folly's name in stone letters by a moonlit pond, under an arch of eight lit stones"
+SHOWN = "Folly's name in stone letters by a moonlit pond, under an arch of lit stones, one for each World"
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 

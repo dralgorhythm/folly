@@ -4,7 +4,7 @@
 `tests/worlds/<World>Bounds.h`, `test_<world>.cpp` · `tests/qemu/kernels.cpp` (its row `world.<name>`) and LEDGER · a painter in `tools/art` and its picture in `tests/board/backdrops` ·
 `tests/app/ScreenStates.h`, `test_screen_budget.cpp` · `tests/worlds/golden` (its hits) · `docs/PLACES.md` (its row) ·
 `content/deck/cards.json` (its Starter), and `content/kits/card.json` if that wants a new kit · `web/manual/words.txt` (its knobs' words; `facts.json` is generated).
-One to copy: `worlds/Fireflies.cpp`; for `why`, `worlds/Owls.cpp`. The start-up arch (`tools/art/splash.py`) has ten stones, all taken: a new World has none.
+One to copy: `worlds/Fireflies.cpp`; for `why`, `worlds/Owls.cpp`. Its stone in the start-up arch: an emblem in `ICONS` (`tools/art/splash.py`, then run it) and `kStoneCount` (`gfx/Splash.h`); `web/tools/make_splash.py` redraws the manual's cover. `tools/feature_sets.py` fails without a stone.
 
 ## Rules
 

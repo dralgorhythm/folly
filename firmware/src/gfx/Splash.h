@@ -6,7 +6,7 @@
 
 #include "gfx/Canvas.h"
 
-// The start-up picture: folly under an arch of the ten world emblems, whose stones light as start-up finishes. Without
+// The start-up picture: folly under an arch of the world emblems, whose stones light as start-up finishes. Without
 // its scenery (FOLLY/BD/SPLASH.NBD on the card), the plain mark.
 namespace gfx {
 
@@ -27,7 +27,7 @@ constexpr int kArt = 3;   // screen px an art px
 constexpr int kWaterY = 118;   // art px
 constexpr int kRows = kHeight / kArt;
 constexpr int kPondRows = kRows - kWaterY;
-constexpr int kStoneCount = 10;
+constexpr int kStoneCount = 11;
 constexpr int kEmblem = 11;   // a side, art px
 constexpr int kStone = 15;   // a side, art px
 
