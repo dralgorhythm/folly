@@ -27,8 +27,7 @@ namespace app {
 bool BrowseMode::ofSamples() const { return !yours_ && p_.isSamplerPart(p_.curSound()); }
 
 int BrowseMode::catCount() const {
-    return ofSamples() ? (p_.samples().catCount > 0 ? p_.samples().catCount : 1)
-                                           : 1 + soundRoleCount();
+    return ofSamples() ? (p_.samples().catCount > 0 ? p_.samples().catCount : 1) : 1 + soundRoleCount();
 }
 
 const char* BrowseMode::catName(int c) const {
@@ -834,9 +833,9 @@ void BrowseMode::varyOver() {
 void BrowseMode::load() {
     const int it = item(idx_);
     if (it < 0) {
-        p_.say(!ofSamples() ? Toast::NoPresetsHere
-                   : !p_.samples().count        ? Toast::NoSamplesOnCard
-                                                : Toast::ShiftForSynth);
+        p_.say(!ofSamples()              ? Toast::NoPresetsHere
+                   : !p_.samples().count ? Toast::NoSamplesOnCard
+                                         : Toast::ShiftForSynth);
         return;
     }
     if (p_.transport().songKit.on) {
@@ -1262,7 +1261,8 @@ bool BrowseMode::key(Key k) {
             else if (yours_) clearOwn();
             else return false;
             return true;
-        case Key::SongK: return !p_.ps.shift && ((kits_ && kitBack()) || (files_ && dig_.back()) || (yours_ && ownBack()));
+        case Key::SongK:
+            return !p_.ps.shift && ((kits_ && kitBack()) || (files_ && dig_.back()) || (yours_ && ownBack()));
         default: return false;
     }
 }

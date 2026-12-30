@@ -20,6 +20,10 @@ char nameChar(char c, int d) {
     return kSaveChars[((i + d) % n + n) % n];
 }
 
+int SaveMode::targetId() const {
+    return replaces() ? src_ : presetNextId(sample_ >= 0 || p_.sound().engine == core::unit::Sampler);
+}
+
 void SaveMode::bindings(Bind b[8]) const {
     setBind(b, 0, SvCursor);
     setBind(b, 1, SvChar);
@@ -265,7 +269,8 @@ void SaveMode::record(PresetRecord& rec) const {
     memcpy(rec.v, so.params, sizeof(rec.v));
     if (core::playsSample(so.engine)) keepSample(p_.samples(), so.params[0], rec);
     if (so.engine == core::unit::Sampler)   // its slices are the song's
-        for (int i = 0; i < kParamsPerPage; ++i) rec.v[lanePageIndex(PG_SLC) * kParamsPerPage + i] = pageDef(PG_SLC).p[i].def;
+        for (int i = 0; i < kParamsPerPage; ++i)
+            rec.v[lanePageIndex(PG_SLC) * kParamsPerPage + i] = pageDef(PG_SLC).p[i].def;
     memcpy(rec.colour, so.colour, sizeof(rec.colour));
     rec.colour[engines::colour::LEVEL] = so.trim;   // the sound's loudness match; the lane's LEVEL is the mix's
     rec.mask |= PM_LEVEL;
@@ -317,7 +322,10 @@ void SaveMode::commit() {
     }
     const Sound& so = p_.sound();
     // a sound's file has little room for it, and a "/" path cut short is found in no list
-    if (const int s = sample_ >= 0 ? sample_ : core::playsSample(so.engine) ? so.params[0] : -1; s >= 0 && s < p_.samples().count)
+    if (const int s = sample_ >= 0         ? sample_
+            : core::playsSample(so.engine) ? so.params[0]
+                                           : -1;
+        s >= 0 && s < p_.samples().count)
         if (const char* const at = p_.samples().items[s].path; at && at[0] == '/' && strlen(at) > kPresetSampleMax) {
             p_.say(Toast::PathTooLong);
             return;

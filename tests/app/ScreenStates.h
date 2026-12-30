@@ -277,6 +277,13 @@ struct Rig {
         key(Key::Ok);
         ui->keyUp(verb);
     }
+    void heldKey(Key verb) {   // long enough that the key alone is no tap
+        ui->keyDown(verb);
+        sv.now += 400;
+        ui->tick();
+        key(Key::Ok);
+        ui->keyUp(verb);
+    }
     void shiftKey(Key k) {
         ui->keyDown(Key::Shift);
         key(k);
@@ -1141,7 +1148,8 @@ inline const ScreenStateList& screenStates() {
         {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Right); r.key(Key::Ok); }},
         {"project-name", [](Rig& r) { snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT"); r.key(Key::File); toRow(*r.ui, 2); r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); r.ui->turn(0, 6); }},
         // a project with no kit has no ALTERNATES: the page says so
-        {"browse-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); }},
+        {"browse-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); r.ui->turn(0, -1); }},
+        {"browse-yours-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); }},
         {"browse-files", [](Rig& r) { filesPage(r); }},
         {"browse-files-used", [](Rig& r) {
              filesPage(r);
@@ -1609,18 +1617,28 @@ inline const ScreenStateList& screenStates() {
                                if (r.ui->browseItem(i) == 12) row = i;
                            while (r.ui->browseIdx() < row) r.key(Key::Right);
                            r.key(Key::Ok);
-                           const auto save = [&r] {
-                               r.ui->keyDown(Key::Shift);
-                               r.key(Key::Ok);
-                               r.ui->keyUp(Key::Shift);
-                           };
                            r.key(Key::Flt1);
-                           save();
+                           r.heldKey(Key::Add);
                            r.sv.now += 400;   // sooner, it is the press that opened the page
                            r.key(Key::Ok);
-                           save();
+                           r.heldKey(Key::Add);
+                           r.sv.now += 400;
                            r.ui->turn(3, 1);
                            r.key(Key::Ok);
+                       }});
+        // YOURS: that one, and a sampler lane's sample
+        all.push_back({"browse-yours", [](Rig& r) {
+                           strcpy(r.pj->name, "PAPER TRAM");
+                           r.ui->layerDown(7);
+                           r.ui->layerUp(7);
+                           r.key(Key::Flt1);
+                           r.heldKey(Key::Add);
+                           r.sv.now += 400;
+                           r.key(Key::Ok);
+                           r.key(Key::PartK);
+                           for (int i = 0; i < 40 && !r.ui->browse().yours(); ++i) r.ui->turn(0, -1);
+                           r.sv.now += 5000;
+                           r.ui->tick();
                        }});
         all.push_back({"movers_lane_loud", [](Rig& r) {
                            fourMovers(r);

@@ -789,7 +789,6 @@ static void indexFollows() {
     gIndexWanted = !(listed && writeIndexFile(*gStorage, fp));   // if it fails the next start reads the files again
 }
 
-
 PresetDrop presetDrop(int id) {
     if (!gStorage || !gList) return PresetDrop::NoCard;
     // unread, UNDO could not put it back

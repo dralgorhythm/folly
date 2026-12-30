@@ -23,7 +23,7 @@ The device's messages say what happened; this page says how. Every page key open
 | dot, PRINT | press | anywhere | with the lane keys as notes on any page but NOTES, light notes that play by themselves; again on any page puts them out |
 | dot, PRINT | hold | anywhere | + lane keys: print those lanes |
 | dot, PRINT | hold | EXCITE, BODY, COLOUR | + OK: save the lane's sound |
-| dot, PRINT | hold | SOUNDS | + OK: save the lane's sound; on KITS, all ten as a kit |
+| dot, PRINT | hold | SOUNDS | + OK: save the lane's sound, or the sample on show; on KITS, all ten as a kit |
 | dot, PRINT | hold | STEPS | + OK: keep the lane's steps as a phrase of this song, MINE 1 to 8 |
 | dot, PRINT | SHIFT + | anywhere | make what all ten lanes just played the next empty Ground, and go there |
 | −, LANE DOWN | press | anywhere | the lane after. With a step held, an octave down |
@@ -82,7 +82,7 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring, CLEAR | hold | HARMONY | + OK: remove this chord. One always stays |
 | small ring, CLEAR | hold | HAND | + OK: take the picked card out of the hand. The same again throws away one you made |
 | small ring, CLEAR | hold | SONG | + OK: take the picked slot out of the song, or on CHANGES the picked change |
-| small ring, CLEAR | hold | SOUNDS | + OK, twice, on KITS: delete a kit you kept. UNDO straight after brings it back |
+| small ring, CLEAR | hold | SOUNDS | + OK, twice, on KITS, YOURS or FILES: delete this one. UNDO straight after brings it back |
 | small ring, CLEAR | hold | PROJECTS | + OK, twice: delete the song on the row from the card |
 | small ring, CLEAR | hold | FX | + OK: put this effect back on its first preset |
 | small ring, CLEAR | hold | MIX'S PAGES | + OK: put this page back to its plain settings. The model stays, and so does what the lanes send |

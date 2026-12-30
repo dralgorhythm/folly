@@ -5,7 +5,6 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "app/FactoryKits.h"
 #include "app/FxSettings.h"
 #include "app/Model.h"
 #include "app/Params.h"
@@ -36,7 +35,8 @@ constexpr int kPresetIdMin = 10;   // 0..9 stay unused
 constexpr int kPresetBuiltinFirst = 900;   // the engines' own (app/Params.cpp kEnginePresets); never a card file's
 constexpr int kPresetBuiltins = 100;
 constexpr int kPresetFirstUser = kPresetBuiltinFirst + kPresetBuiltins;   // a saved preset gets the next id from here
-constexpr int kPresetFirstSample = 20000;   // a sampler lane's: a Folly that skips their files never gives a number twice
+constexpr int kPresetFirstSample =
+    20000;   // a sampler lane's: a Folly that skips their files never gives a number twice
 constexpr int kPresetUserMax = 32000;
 constexpr int kPresetFactoryMore = 32001;   // an older build refuses these files
 // past it a project's int16 is negative, which means none; 32768..65534 is kept for a third range
@@ -186,8 +186,7 @@ inline bool presetRoleOk(int role) { return role == (int)Role::None || isSoundRo
 inline bool presetHeadOk(int id, UnitId engine, int role, int voices, const char* name) {
     int n = 0;
     return presetIdOk(id) && (engine == core::unit::Sampler || presetDefs(engine, n)) && presetRoleOk(role) &&
-        voices >= 1 && voices <= presetVoicesMax(engine) &&
-        presetNameOk(name, kPresetNameMax + 2);
+        voices >= 1 && voices <= presetVoicesMax(engine) && presetNameOk(name, kPresetNameMax + 2);
 }
 
 // 8 each, clamped.
@@ -218,9 +217,9 @@ inline void presetColourDefaults(PresetRecord& r) {
 // Version 2: magic "DBPR", 2, id, engine, role, voices, value count, COLOUR count, place[2], name[24], sends[3], mask,
 // amp[8], delay[8], reverb[8], chorus[8], COLOUR int16[16], values int16[72], CRC-32.
 // A value past its count takes its default. An engine that plays a sample has the card sample's lasting name after its
-// values, zero-ended; value 0 is the built-in one that plays where the card lacks it. The sampler's values are a byte each.
-// With movers, 64 bytes more: at 252 their count and record size, then each (source, target, start, follow, depth,
-// rate, skew, phase, fade), zeros to the CRC-32 in the last four.
+// values, zero-ended; value 0 is the built-in one that plays where the card lacks it. The sampler's values are a byte
+// each. With movers, 64 bytes more: at 252 their count and record size, then each (source, target, start, follow,
+// depth, rate, skew, phase, fade), zeros to the CRC-32 in the last four.
 constexpr int kPresetOffPlace = 14, kPresetOffName = 16, kPresetOffSends = 40, kPresetOffFx = 44, kPresetOffColour = 76;
 constexpr int kPresetColours = 16;
 static_assert(engines::colour::kOfSound <= kPresetColours, "a preset file holds the sound's own of COLOUR");
@@ -266,7 +265,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
         r.v[i] = i < nv ? clampDef((int16_t)core::rd16(d + kPresetOffValues + 2 * i), defs[i]) : defs[i].def;
     if (r.engine == core::unit::Sampler) {
         if (nv != kPresetSamplerPlaces) return PresetParse::Field;
-        defaultSampler(r.v);
+        for (int i = 0; i < kParamsPerPage; ++i) r.v[kPresetSamplerMaster + i] = pageDef(PG_GLOB).p[i].def;
         for (int i = 0; i < kPresetSamplerKnobs; ++i) {
             const SamplerKnob& k = samplerKnob(i);
             const int v = (int8_t)d[kPresetOffValues + i];

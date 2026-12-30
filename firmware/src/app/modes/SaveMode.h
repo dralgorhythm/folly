@@ -34,7 +34,7 @@ class SaveMode final : public ModeController {
     int source() const { return src_; }
     bool replaces() const { return over_ && canReplace(); }
     int sample() const { return sample_; }   // kept in place of the lane's sound; -1: the lane's
-    int targetId() const { return replaces() ? src_ : presetNextId(); }   // -1: no room or no card
+    int targetId() const;   // -1: no room or no card
 
    private:
     bool canReplace() const { return presetExists(src_); }
