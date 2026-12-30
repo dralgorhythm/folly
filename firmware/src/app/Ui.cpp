@@ -2451,7 +2451,7 @@ void Ui::keepWork(uint32_t now, bool atOnce) {
 }
 
 // `of`, with the first free number from 2 if a slot has that name.
-void Ui::copyName(const char* of, Str<16>& out) const {
+void Ui::copyName(const char* of, Str<24>& out) const {
     const auto taken = [&](const char* name) {
         SlotInfo si;
         for (int i = 0; i < kCardSlots; ++i)
@@ -2543,7 +2543,7 @@ void Ui::saveGoes() {
     }
     char was[sizeof(pj_.name)];
     memcpy(was, pj_.name, sizeof(was));
-    Str<16> name;
+    Str<24> name;
     if ((!own || !pj_.name[0]) && nameOfFirmware(pj_.name)) nextName(cardSlots_, projectMark(clean()), 1, name);
     else if (had) name.add(pj_.name);
     else copyName(pj_.name, name);
@@ -2618,7 +2618,7 @@ void Ui::pasteSlot() {
         return;
     }
     if (read != &copy) copy = *read;
-    Str<16> name;
+    Str<24> name;
     copyName(si.name, name);
     memset(copy.name, 0, sizeof(copy.name));
     memcpy(copy.name, name.c_str(),

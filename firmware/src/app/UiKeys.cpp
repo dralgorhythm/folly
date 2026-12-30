@@ -461,9 +461,10 @@ const char* Ui::verbMarks() const {
     const Key k = holds_.verb;
     if (k == Key::Count || holds_.marked) return nullptr;
     if (k == Key::Add)
-        return stepMode_.house()                                                                              ? "PHRASE"
-            : ps.mode == Mode::Sound || ps.mode == Mode::Movers || (ps.mode == Mode::Browse && !browseKits()) ? "SOUND"
-                                                                                                              : nullptr;
+        return stepMode_.house()                                                           ? "PHRASE"
+            : ps.mode == Mode::Browse && browseKits()                                      ? "KIT"
+            : ps.mode == Mode::Sound || ps.mode == Mode::Movers || ps.mode == Mode::Browse ? "SOUND"
+                                                                                           : nullptr;
     const bool ring = k == Key::Clear;
     if (ring && ps.lockOn) return "LOCKS";
     if (stepMode_.house()) return stepMode_.marked() ? "STEP" : nullptr;

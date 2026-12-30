@@ -145,7 +145,7 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
                 c.why = Toast::NotTheLoadedSong;
                 return true;
             }
-            if (bd.id == NameMade) c.value.add(nameAt_ && !strcmp(pj.name, nameLast_) ? "MADE UP" : "ITS OWN");
+            if (bd.id == NameMade) c.value.add(made_.made(pj.name) ? "MADE UP" : "ITS OWN");
             else if (bd.id == NameAt) c.value.num(cur_ + 1).ch('/').num(kNameLen);
             else if (pj.name[cur_] > ' ') c.value.ch(pj.name[cur_]);
             else c.value.add("SPACE");
@@ -263,24 +263,14 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             memset(s + n, 0, (size_t)(kNameLen + 1 - n));
             return true;
         }
-        case NameMade: {
-            if (!names()) return true;
-            char* s = p_.project().name;
-            if (!nameAt_ || strcmp(s, nameLast_)) {
-                memcpy(nameOwn_, s, sizeof(nameOwn_));
-                nameFrom_ = projectMark(p_.clean());
-                nameAt_ = 0;
+        case NameMade:
+            if (names()) {
+                Project& pj = p_.project();
+                made_.turn(
+                    pj.name, sizeof(pj.name), projectMark(p_.clean()), sg,
+                    [&](uint32_t at, int step, Str<24>& out) { return nextName(p_.cardSlots(), at, step, out); });
             }
-            Str<16> made;
-            const int to = (int)(nextName(p_.cardSlots(), nameFrom_ + (uint32_t)(nameAt_ + sg), sg, made) - nameFrom_);
-            // 0 stands between its two neighbours, whatever is skipped
-            nameAt_ = nameAt_ && (nameAt_ < 0) != (to < 0) ? 0 : to;
-            memset(s, 0, sizeof(nameOwn_));
-            if (nameAt_) memcpy(s, made.c_str(), (size_t)made.size());
-            else memcpy(s, nameOwn_, sizeof(nameOwn_));
-            memcpy(nameLast_, s, sizeof(nameLast_));
             return true;
-        }
         case TaughtAt:
             if (p_.taughtCount()) setTaughtRow(clampi(taughtRow() + sg, 0, p_.taughtCount() - 1));
             return true;

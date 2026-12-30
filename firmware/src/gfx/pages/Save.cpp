@@ -63,8 +63,8 @@ void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     cv.text(F::kMono400_16, lx + lw / 2, ly + 134, b.c_str(), kCardLine, Align::Center, 0, lw - 40);
     cv.text(F::kMono400_16, lx + lw / 2, ly + 160, c.c_str(), kCardLine, Align::Center, 0, lw - 40);
     cv.text(F::kMono400_16, 56, 404,
-            "CURSOR AND CHARACTER EDIT THE NAME (KEYS AROUND " GLYPH_OK " TOO)   " GLYPH_OK " SAVES   L CANCELS", kDim,
-            Align::Left, 0, 848);
+            "NAME FINDS ANOTHER   CURSOR AND CHARACTER TYPE YOURS   " GLYPH_OK " SAVES   L CANCELS", kDim, Align::Left,
+            0, 848);
 }
 
 }   // namespace gfx::page

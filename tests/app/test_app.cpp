@@ -10369,6 +10369,7 @@ static void testSavePreset() {
     const int count0 = presetCount();
     constexpr int kLib = 11;   // 0011 Chorus Arp, a PRISM preset of the library
     Rig r;
+    strcpy(r.pj->name, "TIN TRAM");
     loadInBrowse(r, kLib);
     const int part = r.ui->part();
     ok(partEd(*r.pj, part).preset == kLib, "a library preset is on the part");
@@ -10378,14 +10379,24 @@ static void testSavePreset() {
     ok(r.ui->mode() == Mode::Sound, "on the FILTER page");
     r.marked(Key::Add);
     ok(r.ui->mode() == Mode::Save, "the dot held and three bars on a sound page opens SAVE PRESET");
-    ok(std::string(r.ui->saveName(), 12) == "Chorus Arp 2" && r.ui->saveCategory() == presetRole(kLib),
-       std::string("the name starts from the loaded preset's: '") + r.ui->saveName() + "'");
+    ok(std::string(r.ui->saveName(), 8) == "Tin Bass" && r.ui->saveCategory() == presetRole(kLib),
+       std::string("the name is the song's first word and the role: '") + r.ui->saveName() + "'");
     const std::string role0 = r.val(2);
-    ok(r.label(0) == "CURSOR" && r.label(1) == "CHARACTER" && r.val(1) == "C" && r.val(3) == "NEW" &&
-           r.val(4) == "1000",
-       "the knobs: cursor, character, category, mode, id: " + r.val(4));
+    ok(r.label(0) == "CURSOR" && r.label(1) == "CHARACTER" && r.val(1) == "T" && r.label(3) == "NAME" &&
+           r.val(3) == "THE SONG'S" && r.val(5) == "NEW" && r.val(4) == "1000",
+       "the knobs: cursor, character, category, name, id, mode: " + r.val(4));
+    r.turn(2, 1);
+    const std::string other = r.ui->saveName();
+    ok(other.compare(0, 4, "Tin ") == 0 && other.compare(0, 8, "Tin Bass") != 0,
+       "another ROLE, another name: " + other);
+    r.turn(2, -1);
+    r.turn(3, 1);
+    ok(r.val(3) == "MADE UP" && std::string(r.ui->saveName(), 4) != "Tin ",
+       std::string("NAME finds another word: ") + r.ui->saveName());
+    r.turn(3, -1);
+    ok(r.val(3) == "THE SONG'S" && std::string(r.ui->saveName(), 8) == "Tin Bass", "and turns back to the song's");
     r.turn(1, 1);
-    ok(r.val(1) == "D", "knob 2 changes the character");
+    ok(r.val(1) == "U", "knob 2 changes the character");
     r.key(Key::Right);
     r.turn(2, 1);
     ok(r.val(0) == "2/20" && r.val(2) != role0,
@@ -10401,7 +10412,7 @@ static void testSavePreset() {
     r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Sound && has(r.toast(), "SAVED"), "OK saves and returns: " + r.toast());
     ok(dp.fileWrites == writes0 + 1 && presetCount() == count0 + 1 && presetExists(1000) &&
-           std::string(presetName(1000)) == "Dhorus Arp 2",
+           std::string(presetName(1000)) == "Uin Bass",
        "one file, on the list at once: " + std::string(presetName(1000)));
     ok(partEd(*r.pj, part).preset == 1000 && r.ui->browseLoaded(part) == 1000, "the part now shows the new preset");
     ok(presetBright(1000) == presetBright(kLib) && presetLength(1000) == presetLength(kLib),
@@ -10420,11 +10431,14 @@ static void testSavePreset() {
     }
     // replace it
     r.marked(Key::Add);
-    ok(r.ui->mode() == Mode::Save && r.ui->saveSource() == 1000 && r.val(3) == "NEW",
-       "the dot held and three bars again: the source is the preset just saved");
-    r.turn(3, 1);
-    ok(r.val(3) == "REPLACE" && r.val(4) == "1000" && std::string(r.ui->saveName(), 10) == "Dhorus Arp",
-       "knob 4 switches to REPLACE, the id is the preset's own");
+    ok(r.ui->mode() == Mode::Save && r.ui->saveSource() == 1000 && r.val(5) == "REPLACE",
+       "the dot held and three bars again: the sound just saved, ready to be replaced");
+    ok(r.val(3) == "ITS OWN" && r.val(4) == "1000" && std::string(r.ui->saveName(), 8) == "Uin Bass",
+       "under its own name and id");
+    r.turn(5, -1);
+    ok(r.val(5) == "NEW" && r.val(4) == "1001" && std::string(r.ui->saveName(), 8) == "Tin Bass",
+       std::string("SAVE AS NEW: the song's name again: ") + r.ui->saveName());
+    r.turn(5, 1);
     r.pj->sounds[part].params[pr::CUTOFF] = 444;
     const int writes1 = dp.fileWrites;
     r.key(Key::Ok);
@@ -10437,7 +10451,7 @@ static void testSavePreset() {
     ok(r.ui->mode() == Mode::Sound && has(r.toast(), "SAVED") && dp.fileWrites == writes1 + 1 &&
            presetCount() == count0 + 1,
        "the second OK replaces it: " + r.toast());
-    ok(std::string(presetName(1000)) == "Ehorus Arp 2", std::string("under its new name: ") + presetName(1000));
+    ok(std::string(presetName(1000)) == "Vin Bass", std::string("under its new name: ") + presetName(1000));
     {
         int16_t v[cap::kSoundParams] = {};
         ok(presetLoad(1000) && presetValues(v, 1000) && v[pr::CUTOFF] == 444,
@@ -10464,7 +10478,7 @@ static void testSavePreset() {
     r.marked(Key::Add);
     r.turn(1, -1);
     r.turn(1, -1);   // C -> B -> A... down to space
-    for (int i = 0; i < 4 && r.val(1) != "SPACE"; ++i) r.turn(1, -1);
+    for (int i = 0; i < 40 && r.val(1) != "SPACE"; ++i) r.turn(1, -1);
     ok(r.val(1) == "SPACE", "the character wraps down to SPACE");
     r.key(Key::Ok);
     ok(r.ui->mode() == Mode::Save && has(r.toast(), "NAME NEEDS A LETTER") && dp.fileWrites == writes2,
@@ -10495,16 +10509,25 @@ static void testSavePreset() {
     r.key(Key::Ok);
     if (r.ui->mode() != Mode::Sound) r.soundKey(Key::Flt1);
     r.marked(Key::Add);
-    ok(r.ui->mode() == Mode::Save && r.ui->saveSource() == -1 && r.cell(3).dis &&
-           std::string(r.ui->saveName(), 6) == "BELL 2",
+    ok(r.ui->mode() == Mode::Save && r.ui->saveSource() == -1 && r.cell(5).dis &&
+           std::string(r.ui->saveName(), 4) == "Tin ",
        "a built-in preset: the mode is NEW only: '" + std::string(r.ui->saveName()) + "'");
-    r.turn(3, 1);
-    ok(r.val(3) == "NEW" && has(r.toast(), "NOTHING TO REPLACE"), "turning it says why");
+    r.turn(5, 1);
+    ok(r.val(5) == "NEW" && has(r.toast(), "NOTHING TO REPLACE"), "turning it says why");
     r.sv.now += 500;
     r.key(Key::Ok);
     ok(presetExists(1001), "the next new preset takes the next id: " + r.toast());
+    strcpy(r.pj->name, "NEW SONG");
+    r.marked(Key::Add);
+    r.turn(5, -1);
+    strcpy(r.pj->name, "OWL LAMP");   // a SAVE that waited gave it one meanwhile
+    r.sv.now += 500;
+    r.key(Key::Ok);
+    ok(presetExists(1002) && !strcmp(r.pj->name, "OWL LAMP"),
+       std::string("a song named while SAVE is open keeps that name: ") + r.pj->name);
     // a card that cannot be written; no card
     r.marked(Key::Add);
+    r.turn(5, -1);
     r.sv.now += 500;
     dp.failWrites = true;
     const int n = presetCount();
@@ -12590,7 +12613,19 @@ static void testKeepKit() {
     ok(r.ui->browseIdx() == kFactoryKitCount + 1 && r.ui->browse().kitOwn(r.ui->browseIdx()) &&
            r.ui->browseCount() == kFactoryKitCount + 3,
        "and the cursor is on the kit, in the list");
-    r.key(Key::Right);
+    r.marked(Key::Add);
+    ok(r.ui->browse().keepRow(r.ui->browseIdx()) && r.sv.kitWrites == 1 &&
+           std::string(r.ui->browseKitName(r.ui->browseIdx())) == "DUSK 2" && r.label(3) == "NAME" &&
+           r.val(3) == "THE SONG'S",
+       "the dot held and three bars, from any row: the song's second kit, with a name: " +
+           std::string(r.ui->browseKitName(r.ui->browseIdx())));
+    r.turn(3, 1);
+    const std::string made = r.ui->browseKitName(r.ui->browseIdx());
+    ok(r.val(3) == "MADE UP" && made != "DUSK 2" && made.find(' ') != std::string::npos, "NAME makes one up: " + made);
+    r.turn(3, -1);
+    ok(r.val(3) == "THE SONG'S" && std::string(r.ui->browseKitName(r.ui->browseIdx())) == "DUSK 2", "and turns back");
+    r.turn(1, 5);
+    for (int i = 0; i < 80 && std::string(r.ui->browseKitName(r.ui->browseIdx())) != "DUSK"; ++i) r.turn(2, 1);
     r.pj->sounds[3].colour[engines::colour::PAN] = -111;
     r.key(Key::Ok);
     ok(r.sv.kitWrites == 1 && has(r.toast(), "AGAIN REPLACES DUSK"),
@@ -12602,7 +12637,7 @@ static void testKeepKit() {
     r.key(Key::Right);
     r.turn(2, 1);
     const std::string typed = r.ui->browseKitName(r.ui->browseIdx());
-    ok(typed != "DUSK" && typed.size() == 4, "CHARACTER changes the first letter: " + typed);
+    ok(typed != "DUSK 2" && typed.size() == 6, "CHARACTER changes the first letter: " + typed);
     r.key(Key::Ok);
     ok(b.count() == 3 && b.own(2) && b.at(2).name == typed && has(r.toast(), (typed + " KEPT").c_str()),
        "kept under the typed name at once: " + r.toast());
@@ -12612,6 +12647,8 @@ static void testKeepKit() {
     r.ui->turn(0, 1);
     r.ui->turn(0, -1);   // leaving KITS and coming back names the row as the song again
     for (int i = 0; i < 40; ++i) r.key(Key::Right);
+    r.turn(1, 8);
+    for (int i = 0; i < 80 && std::string(r.ui->browseKitName(r.ui->browseIdx())) != "RELEASE"; ++i) r.turn(2, 1);
     r.key(Key::Ok);
     ok(r.sv.kitWrites == 3 && has(r.toast(), "NAME TAKEN"), "a release kit's name is refused: " + r.toast());
     r.key(Key::Left);
@@ -12654,6 +12691,23 @@ static void testKeepKit() {
     for (int i = 0; i < 30; ++i) w.ui->turn(0, -1);
     ok(w.ui->browseKits() && w.ui->browseCount() == kFactoryKitCount,
        "with no card's bank there is nothing to keep to, and no row");
+}
+
+// The first thing kept from a song the firmware named gives the song the name the thing took, and UNDO leaves it.
+static void testKeptNamesTheSong() {
+    Rig r;
+    r.sv.withKits();
+    strcpy(r.pj->name, "NEW SONG");
+    r.key(Key::PartK);
+    for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);
+    r.marked(Key::Add);
+    const std::string kit = r.ui->browseKitName(r.ui->browseIdx());
+    ok(kit != "NEW SONG" && kit.size() > 4 && !strcmp(r.pj->name, "NEW SONG"),
+       "only shown, it changes nothing: " + kit);
+    r.key(Key::Ok);
+    ok(r.sv.kitWrites == 1 && kit == r.pj->name, std::string("kept: the song has its kit's name: ") + r.pj->name);
+    r.key(Key::SongK);
+    ok(kit == r.pj->name, std::string("UNDO doesn't take the name: ") + r.pj->name);
 }
 
 // Ours and the card's together; GROUP goes from one group to the next.
@@ -13448,6 +13502,7 @@ int main() {
     testKeepKit();
     testUndoWaits();
     testThrowsEnd();
+    testKeptNamesTheSong();
     testKitGroups();
     testFirstTenMinutes();
     testHand();

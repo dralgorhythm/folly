@@ -3,6 +3,7 @@
 
 #include <bitset>
 
+#include "app/SongNames.h"
 #include "app/HotSet.h"
 #include "app/Kit.h"
 #include "app/NearField.h"
@@ -51,6 +52,7 @@ class BrowseMode final : public ModeController {
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
+    bool toKeep();   // to KITS' last row, with a name; false: not on KITS, or no card
     bool naming() const { return kits_ && keepRow(idx_); }
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool clicks(const Bind& b) const override { return b.id == Scroll || b.id == Scroll3; }
@@ -132,6 +134,7 @@ class BrowseMode final : public ModeController {
     void varyOver();
     void loadKit();
     void keepKit();
+    NameTurn made_;
     void clearKit();
     bool kitBack();
     void keepNamed();

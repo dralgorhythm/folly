@@ -23,7 +23,7 @@ int main() {
     std::string last;
     int same = 0;
     for (uint32_t i = 0; i < kNamesMade; ++i) {
-        Str<16> n;
+        Str<24> n;
         if (!nameAt(i, n)) continue;
         const std::string name = n.c_str(), first = name.substr(0, name.find(' '));
         ok(name.size() <= 13 && all.insert(name).second, name + " is short, and comes once");
@@ -39,7 +39,7 @@ int main() {
     CardSlots card(sv);
     std::set<std::string> words;
     for (int slot = 0; slot < kCardSlots; ++slot) {
-        Str<16> n;
+        Str<24> n;
         nextName(card, 77, 1, n);   // the same song thirty times
         const std::string name = n.c_str();
         const size_t gap = name.find(' ');
@@ -51,7 +51,7 @@ int main() {
         card.refresh(slot);
         ok(!nameIsFree(card, n.c_str()), "and then not");
     }
-    Str<16> a, b;
+    Str<24> a, b;
     const uint32_t from = nextName(card, 500, 1, a), to = nextName(card, from + 1, 1, b);
     nextName(card, to - 1, -1, b);
     ok(!strcmp(a.c_str(), b.c_str()), "one on and one back is the same name");

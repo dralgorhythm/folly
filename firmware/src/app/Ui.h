@@ -654,7 +654,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
         if (saveWaits_ == slot) saveWaits_ = -1;
     }
     void saveGoes() override;
-    void copyName(const char* of, Str<16>& out) const override;
+    void copyName(const char* of, Str<24>& out) const override;
     int tape_ = -1;   // the slot C held; -1: none
     void deleteSlot() override;
     void copySlot() override;

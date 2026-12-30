@@ -219,11 +219,16 @@ class Undo {
         seen();
     }
 
+    // No gesture: the name the song got by itself.
+    void named() {
+        j_.absorb(offsetof(Project, name), offsetof(Project, name) + sizeof(Project::name));
+        settled();
+    }
     // No gesture: the song's name and loudness survive any undo, and a song deleted from that slot can't come back over
     // it.
     void saved(int slot) {
         spend(slot);
-        j_.absorb(offsetof(Project, name), offsetof(Project, name) + sizeof(Project::name));
+        named();
         j_.absorb(offsetof(Project, loud), offsetof(Project, loud) + sizeof(Project::loud));
         settled();
     }
