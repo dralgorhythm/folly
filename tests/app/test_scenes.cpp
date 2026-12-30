@@ -17,6 +17,7 @@
 #include "fx/FxModels.h"
 #include "fx/FxRepeat.h"
 #include "fx/lane/Shortwave.h"
+#include "fx/lane/VoiceTune.h"
 #include "fx/lane/Singer.h"
 
 namespace {
@@ -140,6 +141,31 @@ struct Film {
             constexpr float kChord[] = {60.0f, 64.0f, 67.0f};
             for (int k = 0; k < 3; ++k) r.sv.levelsNow[(size_t)(fx::lane::kVoiceNotes + k)] = kChord[k] / 128.0f;
         }
+        if (e.effect == core::unit::LaneVoiceTune) {
+            // a word with each note, a little off C major; what the effect makes of it, in short
+            constexpr int kTunes = 2, kSpeed = 3, kHarmony = 5;
+            constexpr float kNote = 1.0f / 128.0f;
+            constexpr int kWords[] = {61, 64, 62, 66, 65};
+            constexpr uint32_t kChord = 0x91, kScale = 0xab5;
+            const uint32_t hit = r.tp.hitAtMs[lane], may = e.v[kTunes] == 1 ? kChord : kScale;
+            if (hit != sung) sung = hit, vowel = (vowel + 1) % 5;
+            r.sv.levelsNow = {};
+            if (r.sv.laneNow[lane] > 0.2f) {
+                const float in = (float)kWords[vowel] - 0.4f, slow = real(kSpeed),
+                            came = slow > 0.0f ? 1.0f - expf(-(float)(r.sv.now - hit) / slow) : 1.0f;
+                int to = (int)in;
+                while (!(may >> to % 12 & 1)) --to;
+                int far[2];
+                fx::lane::tuneOthers(e.v[kHarmony], to, kChord, far);
+                r.sv.levelsNow[fx::lane::kTuneHeard] = in * kNote;
+                r.sv.levelsNow[fx::lane::kTuneLead] = (in + ((float)to - in) * came * (float)e.v[0] * 0.001f) * kNote;
+                r.sv.levelsNow[fx::lane::kTuneTo] = (float)to * kNote;
+                for (int k = 0; k < 2; ++k)
+                    r.sv.levelsNow[(size_t)(fx::lane::kTuneOther + k)] = far[k] ? (float)(to + far[k]) * kNote : 0.0f;
+                r.sv.levelsNow[fx::lane::kTuneLoud] = 0.2f;
+                r.sv.levelsNow[fx::lane::kTuneMay] = (float)may / 4096.0f;
+            }
+        }
         if (e.effect == core::unit::LaneSinger) {
             // its values, and what its level() says
             constexpr int kVoices = 2, kVowel = 4, kSay = 5, kHold = 7, kOwnVoice = fx::lane::kSingers + 1;
@@ -238,8 +264,9 @@ int moves(const char* name, Rig& r, int lane, int most, const std::function<void
         if (n > worst) worst = n, at = i;
     }
     r.sv.active[lane] = 0;
-    // its record turns for as long as the song goes
-    r.tp.playing = r.sound(lane).slots.rec[0].effect != core::unit::LaneStutter;
+    // its record turns, and its moth flies, for as long as the song goes
+    const core::UnitId effect = r.sound(lane).slots.rec[0].effect;
+    r.tp.playing = effect != core::unit::LaneStutter && effect != core::unit::LaneVoiceTune;
     if (!r.tp.playing) r.sv.sweepNow = 0.0f;
     if (r.sound(lane).slots.rec[0].effect == core::unit::LaneLamp) r.sound(lane).slots.rec[0].v[2] = 0;
     // a runner on its way to a knob, or a sinking hill, takes many pictures
@@ -483,6 +510,7 @@ void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
     int16_t* const v = r.sound(3).slots.rec[0].v;
     v[fx::lane::MODEL] = (int16_t)model;
     v[fx::lane::WET] = 700;
+    if (d.id == core::unit::LaneVoiceTune) v[5] = 3;   // HARMONY on: LEVEL and WIDTH are the other voices'
     r.key(Key::ModK);
     r.sv.now += 1500;
 }
@@ -492,7 +520,8 @@ std::string slotName(const fx::lane::EffectDesc& d, int model) {
 // Pictures that are the lane's sound and glide to it.
 bool isTheSound(const fx::lane::EffectDesc& d) {
     return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser ||
-        d.id == core::unit::LaneStutter || d.id == core::unit::LaneResonator || d.id == core::unit::LaneShortwave;
+        d.id == core::unit::LaneStutter || d.id == core::unit::LaneResonator || d.id == core::unit::LaneShortwave ||
+        d.id == core::unit::LaneVoiceTune;
 }
 // ... and whose knobs glide
 bool glidesTo(const fx::lane::EffectDesc& d) {
@@ -514,10 +543,11 @@ int walkSlot(const fx::lane::EffectDesc& d, int model, int knob) {
     if (at == fx::lane::kNoValue) return 0;
     const core::ParamDef& p = d.params[at];
     const bool list = p.show == core::Display::List;
+    const bool sizes = d.id == core::unit::LaneVoiceTune && p.name == std::string("MOUTH");   // Milo's three
     // heard after a short sound, and soon
     const bool holds = d.id == core::unit::LaneSinger && p.name == std::string("HOLD");
     return walkHeard(
-        slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, 0, glidesTo(d),
+        slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, sizes ? 2 : 0, glidesTo(d),
         [&](Rig& r, int v) {
             slotUp(r, d, model);
             r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v);

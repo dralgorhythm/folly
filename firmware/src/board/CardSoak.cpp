@@ -130,7 +130,7 @@ void soakStart(uint32_t rounds) {
     if (r != FR_OK && r != FR_EXIST) fail(SoakError::Open, (uint32_t)r);
 }
 
-void soakStep(const app::Project& pj, app::Project& scratch, const app::SampleLib& lib) {
+void soakStep(const app::Project& pj, app::Project& scratch, app::SampleLib& lib) {
     if (!soakStatus.running) return;
     if (soakStatus.rounds >= soakStatus.target) {
         soakStatus.running = 0;

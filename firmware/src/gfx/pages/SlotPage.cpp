@@ -292,7 +292,6 @@ void shortwaveSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
                      f.moves);
 }
 
-#if DBOY_VOICE_TUNE
 // The notes of the song's chord at a step of the Ground, a bit a pitch class
 uint32_t chordBits(const Project& pj, const Ground& g, int step) {
     int iv[kMaxChordNotes];
@@ -357,7 +356,6 @@ void voiceTown(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v
     scenes::hillTown(cv, views::backdropOf(core::unit::HillTown + kCast), kPartHex[lane], last.opened, last.dtMs, t,
                      f.moves);
 }
-#endif
 
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     drawLanePlace(cv, ui, f, SLOT_DELAY, v);
@@ -388,9 +386,7 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneSinger, core::unit::Chapel, singerChapel},
     {core::unit::LaneCrease, core::unit::FoldCliff, creaseCliff},
     {core::unit::LaneShortwave, core::unit::Wireless, shortwaveSet},
-#if DBOY_VOICE_TUNE
     {core::unit::LaneVoiceTune, core::unit::HillTown, voiceTown},
-#endif
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().onShow();

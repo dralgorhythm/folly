@@ -112,6 +112,7 @@ bool FxAmp::process(const float* l, const float* r, float* ol, float* or_, int n
 }
 
 void FxAmp::reset() {
+    ear = Ear();
     amp_.reset();
     lite_.reset();
     quiet_ = 0;

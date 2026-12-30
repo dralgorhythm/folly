@@ -46,7 +46,7 @@ static void sanitizeTodaysPages(Project& pj) {
     }
 }
 
-bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib* lib, int* missing) {
+bool readProject(ByteSource& in, Project& scratch, Project& out, SampleLib* lib, int* missing) {
     const bool ok = readProject(in, scratch, out, engines::paramsOf, lib, missing);
     if (ok) sanitizeTodaysPages(out);
     return ok;
@@ -60,7 +60,7 @@ bool packMore(ProjectPack& pack, const Project& pj, const SampleLib* lib) {
 uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* lib) {
     return encodeKit(k, out, room, engines::paramsOf, lib);
 }
-bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, int* missing) {
+bool readKit(ByteSource& in, Project& scratch, Kit& out, SampleLib* lib, int* missing) {
     if (!readKit(in, scratch, out, engines::paramsOf, lib, missing)) return false;
     const uint8_t group = out.group;
     sanitizeTodaysPages(scratch);
@@ -1128,7 +1128,7 @@ void putKitSamples(Out& o, const Sound* sounds, const SampleLib* lib) {
             sampleTable().used[sounds[l].params[0]] = true;
     putMarked(o, lib, count);
 }
-void getSamples(Cur& c, const SampleLib* lib, int* missing) {
+void getSamples(Cur& c, SampleLib* lib, int* missing) {
     const int n = c.u16(0);
     char key[256];
     for (int e = 0; e < n && c.in->ok; ++e) {
@@ -1140,18 +1140,19 @@ void getSamples(Cur& c, const SampleLib* lib, int* missing) {
         }
         key[got] = 0;
         if (!lib || old < 0 || old >= kMaxSamples) continue;
-        const int now = lib->find(key);
+        int now = lib->find(key);
+        if (now < 0) now = lib->addMissing(key);
         sampleTable().map[old] = (int16_t)now;
-        if (now < 0 && missing) ++*missing;
+        if (missing && (now < 0 || lib->items[now].gone)) ++*missing;
     }
 }
-void remap(Project& pj) {   // a sample SMPL did not name or this card lacks loses its slices or loop points
+void remap(Project& pj) {   // a sample SMPL did not name, or with no place in the list, loses its slices or loop points
     auto to = [](int s) { return s >= 0 && s < kMaxSamples ? sampleTable().map[s] : (int16_t)-1; };
     for (SliceMap& m : pj.slices)
         if (m.sample >= 0 && (m.sample = to(m.sample)) < 0) m.count = 0;
     for (LoopFit& f : pj.loops)
         if (f.sample >= 0) f.sample = to(f.sample);
-    for (int l = 0; l < kLanes; ++l) {   // a sound whose sample is missing plays sample 0; a lock, the sound's own
+    for (int l = 0; l < kLanes; ++l) {   // a sound whose sample has no number plays sample 0; a lock, the sound's own
         Sound& so = pj.sounds[l];
         if (!core::playsSample(so.engine)) continue;
         if (so.params[0] >= 0) {
@@ -1322,7 +1323,7 @@ struct HeadSeen : ByteSource {
     }
 };
 
-bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, const SampleLib* lib, int* missing) {
+bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, SampleLib* lib, int* missing) {
     HeadSeen seen(in);
     if (!readProject(seen, scratch, scratch, paramsOf, lib, missing)) return false;
     kitOf(scratch, scratch.name, out);
@@ -1349,18 +1350,22 @@ bool readHeader(ByteSource& in, FileHeader& h) {
         h.size <= kMaxFileBytes;
 }
 
-bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf paramsOf, const SampleLib* lib,
-                 int* missing) {
+bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf paramsOf, SampleLib* lib, int* missing) {
     if (missing) *missing = 0;
     FileHeader h;
     if (!readHeader(src, h)) return false;
     makeProject(scratch, paramsOf);
     for (int16_t& m : sampleTable().map) m = -1;
     bool samples = false;
+    const int listed = lib ? lib->count : 0;
+    char* const paths = lib && lib->pathRoom ? lib->pathRoom(0) : nullptr;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
     for (int i = 0; i < h.sections && in.ok; ++i) {
-        if (body.left < 12) return false;   // a section's frame
+        if (body.left < 12) {   // a section's frame
+            in.ok = false;
+            break;
+        }
         const uint32_t t = body.u32(0);
         const int version = body.u16(0);
         body.u16(0);   // flags
@@ -1392,7 +1397,11 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
         }
         s.skip();   // the rest, or an unknown section
     }
-    if (!in.ok || body.left != 0 || in.crc != h.crc) return false;
+    if (!in.ok || body.left != 0 || in.crc != h.crc) {
+        if (lib) lib->count = listed;   // a damaged file's names
+        if (paths) lib->pathRoom((int)(paths - lib->pathRoom(0)));
+        return false;
+    }
     if (lib && samples) remap(scratch);
     sanitize(scratch, paramsOf);
     tidy(scratch);

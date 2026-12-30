@@ -68,7 +68,7 @@ class HostServices : public app::Services {
     bool autoDeg = true;
     int stops = 0;
     app::Project scratch;
-    const app::SampleLib* lib = nullptr;
+    app::SampleLib* lib = nullptr;
     const app::HotSet* hot = nullptr;   // role scroll's alternates
     const app::HotSet* hotSet() const override { return hot; }
     bool dims = false;   // as the board: a screen and key lights that can be dimmed

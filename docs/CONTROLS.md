@@ -53,6 +53,7 @@ Leave any of these for a better page. A place may stay empty (DBOY_CONTROLS_ADD=
 | FX | CREASE | any | FOLD · UNFOLD · TIME · LEAN | EDGE · TONE · KEEP LOW · WET |
 | FX | SINGER | any | VOICES · HARMONY · VOWEL · SAY | OPEN · HOLD · BREATH · WET |
 | FX | SHORTWAVE | any | CHORD · VALVES · VOICE · STATIC | AFTERGLOW · — · — · WET |
+| FX | VOICE TUNE | any | TUNES TO · SPEED · MOUTH · HARMONY | WIDTH · LEVEL · — · WET |
 | WHOLE MIX | EFFECT A | any | TIME · FEEDBACK · SMEAR · SPREAD | MOD · TONE · LOW CUT · DELAY 1 |
 | WHOLE MIX | EFFECT B | any | SIZE · DECAY · DIFFUSION · PRE-DLY | MOD · DAMP · LOW CUT · REVERB 1 |
 | MIX | MIX | any | REVERB 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · LEVEL 1 |
