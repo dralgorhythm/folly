@@ -5247,7 +5247,8 @@ static void testPackSong() {
             if (r != app::FilesRead::Whole) return false;
         }
         lib->packs = folder.c_str() + 7;
-        const bool ok = board::card.writeSong((std::string(folder.c_str()) + "/SONG.DBP").c_str(), *pj, *lib);
+        const bool ok =
+            board::card.writeSong((std::string(folder.c_str()) + "/" + lib->packs + ".DBP").c_str(), *pj, *lib);
         lib->packs = nullptr;
         return ok;
     };
@@ -5271,7 +5272,7 @@ static void testPackSong() {
             r = board::card.readSong(app::kFileRow, app::Which::Saved, in, *lib, missing, false);
         return r;
     };
-    const char* const song = "Sample/PAPER TRAM 2/SONG.DBP";
+    const char* const song = "Sample/PAPER TRAM 2/PAPER TRAM 2.DBP";
     const auto plays = [&](int lane) {
         char key[app::kSamplePathMax];
         lib->keyOf(in.sounds[lane].params[0], key, sizeof key);
@@ -5281,7 +5282,24 @@ static void testPackSong() {
     CHECK(plays(0) == "PAPER TRAM 2/Kick #2.wav" && plays(1) == "PAPER TRAM 2/kick.wav");
     CHECK(board::card.openSong(song) == app::SongFile::Same);
     CHECK(opens("MUSIC/Kick.wav") == app::SongRead::Failed && opens("none/x.DBP") == app::SongRead::Failed);
-    CHECK(board::card.openSong(song) == app::SongFile::Other);
+    CHECK(board::card.openSong(song) == app::SongFile::Same);   // one that can't be opened leaves the last one
+    const std::string deep = "Sample/" + std::string(400, 'x') + "/a.DBP";
+    CHECK(board::card.openSong(deep.c_str()) == app::SongFile::None);
+    CHECK(board::card.openSong(song) == app::SongFile::Same);
+    // a sample beside its packed song is that song's
+    const auto uses = [&](const char* path) {
+        char key[app::kSamplePathMax];
+        app::SampleLib::keyOfFile(path, key);
+        std::string by;
+        app::SongUse u;
+        for (int n = 0; board::card.songUse(n, key, ("/" + std::string(path)).c_str(), u); ++n) {
+            if (u.uses) by += u.name;
+            CHECK(!u.unread);
+        }
+        return by;
+    };
+    CHECK(uses("Sample/PAPER TRAM 2/kick.wav") == "PAPER TRAM" && uses("Sample/PAPER TRAM 2/other.wav").empty());
+    CHECK(uses("Sample/Mine/kick.wav").empty() && uses("top.wav").empty());
     // a slot's own file opens too, and a byte turned is refused
     CHECK(board::card.saveSlot(3, *pj, *lib));
     std::vector<uint8_t> bytes = fileBytes(song);

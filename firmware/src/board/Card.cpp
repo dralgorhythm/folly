@@ -2925,11 +2925,16 @@ bool Card::writeSong(const char* path, const Project& pj, const SampleLib& lib) 
     return bytes && putSong(path, markFor(1, bytes, crc32(gCheckMap, bytes)));
 }
 app::SongFile Card::openSong(const char* path) {
-    const bool same = !strcasecmp(path, gSongFile);
+    char was[sizeof gSongFile];
+    strcpy(was, gSongFile);
+    if (strlen(path) >= sizeof gSongFile) return app::SongFile::None;
     strcpy(gSongFile, path);
     SlotFile f;
-    if (!mounted() || !lookAt(kFileSlot, 0, f) || !f.whole) return app::SongFile::None;
-    return same ? app::SongFile::Same : app::SongFile::Other;
+    if (!mounted() || !lookAt(kFileSlot, 0, f) || !f.whole) {
+        strcpy(gSongFile, was);   // it may still be read, for its bar
+        return app::SongFile::None;
+    }
+    return !strcasecmp(path, was) ? app::SongFile::Same : app::SongFile::Other;
 }
 
 namespace {
@@ -3197,8 +3202,8 @@ bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out
     constexpr const char* kBeside[] = {"KEPT.DBP", "CRASH.DBP"};
     constexpr int kSlotPlaces = 2 * kCardSlots, kWorkPlace = kSlotPlaces + (int)(sizeof kBeside / sizeof kBeside[0]);
     out = {};
-    if (at > kWorkPlace || !mounted()) return false;
-    char path[40];
+    if (at > kWorkPlace + 1 || !mounted()) return false;
+    char path[app::kSamplePathMax + 8];
     const auto ask = [&] {
         const FRESULT r = f_open(&gFile, path, FA_READ);
         if (r == FR_NO_FILE || r == FR_NO_PATH) return;
@@ -3210,6 +3215,22 @@ bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out
         }
         out.unread |= !whole;
     };
+    if (at > kWorkPlace) {   // the pack it lies in: NAME/NAME.DBP
+        out.song = (uint8_t)at;
+        const char* const file = strrchr(orKey, '/');
+        const char* folder = file;
+        while (folder > orKey && folder[-1] != '/') --folder;
+        const int all = (int)(file - orKey), own = (int)(file - folder);
+        if (all + own + 5 >= (int)sizeof path) out.unread = true;
+        else if (own) {
+            memcpy(path, orKey + 1, (size_t)all - 1);
+            path[all - 1] = '/';
+            memcpy(path + all, folder, (size_t)own);
+            strcpy(path + all + own, ".DBP");
+            ask();
+        }
+        return true;
+    }
     if (at == kWorkPlace) {   // another evening's, when the card came in after the start
         SlotFile w[2];
         out.song = (uint8_t)at;

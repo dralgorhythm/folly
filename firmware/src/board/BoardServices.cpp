@@ -504,9 +504,8 @@ class BoardServices : public app::Services {
     }
     app::SampleLib* list() override { return samples; }
     bool newFolder(app::Str<48>& path) override {
-        if (!board::card.newFolder(path)) return false;
-        board::card.keepLateTakes(*samples);   // a take with no file yet can't be copied
-        return true;
+        // a take with no file can't be copied
+        return !board::card.keepLateTakes(*samples) && board::card.newFolder(path);
     }
     void dropFolder(const char* path) override { board::card.dropFolder(path); }
     bool writeSong(const char* path, const app::Project& pj) override {
