@@ -239,6 +239,7 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut);
 enum class PresetDrop : uint8_t { Gone, NoCard, Unread, Failed };
 PresetDrop presetDrop(int id);
 int presetBack();
+bool presetCanBack();
 
 bool presetLibraryOpen();
 int presetPlays(int id, bool& unread);   // the sample one of the player's sounds plays, from its file; -1: none

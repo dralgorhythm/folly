@@ -151,7 +151,8 @@ class SampleRows {
 // Once, at start-up; unset: a knob's text is a number.
 void setSampleLib(SampleLib* lib);
 const SampleLib* sampleLib();
-int listedSample(const char* key);   // SampleLib::find, and what the card has but no list joins it. -1: neither
+// SampleLib::find; what the card has but no list joins it, and with `missing` what it lacks too. -1: neither
+int listedSample(const char* key, bool missing = false);
 
 // `storage`: kFactoryFrames values
 constexpr uint32_t kFactoryRate = 44100;
