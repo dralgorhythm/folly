@@ -52,8 +52,10 @@ float Bench::pipe(const audio::Strip* s, uint32_t n, float before, float stepMs)
         const float a = ((float)c - from) * wide, b = a + wide;
         const uint32_t i0 = a > 0.0f ? (uint32_t)a : 0, i1 = b < (float)n && c < last ? (uint32_t)b : n;
         int top = 0;
+        float whole = 1.0f;
         if (i0 < i1 && s->holds(end_ - n + i0)) {
             uint32_t at = s->index(end_ - n + i0);
+            whole = s->whole(end_ - n + i0);
             const int16_t* const ring = s->ring();
             for (uint32_t k = i0; k < i1; ++k) {
                 const int x = ring[at] < 0 ? -ring[at] : ring[at];
@@ -61,10 +63,10 @@ float Bench::pipe(const audio::Strip* s, uint32_t n, float before, float stepMs)
                 if (++at == s->size()) at = 0;
             }
         }
-        const float peak = (float)top * (1.0f / 32768.0f);
+        const float full = (float)top * (1.0f / 32768.0f), peak = full * whole;
         if (peak > most) most = peak;
         const uint8_t v =
-            peak > Icing::kTooLoudPeak ? Icing::kTooLoud : Icing::of(fminf(held_.take(peak, colMs), 0.84f));
+            full > Icing::kTooLoudPeak ? Icing::kTooLoud : Icing::of(fminf(held_.take(peak, colMs), 0.84f));
         if (!goes_ || c < -Icing::kCols) continue;
         Icing& bar = bar_[c < 0 ? now_ ^ 1 : now_];
         // what begins a hair before the line belongs to it

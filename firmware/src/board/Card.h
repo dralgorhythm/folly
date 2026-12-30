@@ -63,7 +63,7 @@ class Card {
     // As loadSome, into the audition buffer unless it is in the cache; the next one overwrites it.
     Load auditionSome(app::SampleLib& lib, int i);
     bool reading() const;   // ask again on the next pass
-    // Every sample a project uses, in a fresh cache. Call with the sound stopped.
+    // Every sample a project uses, in a cache with nothing else but takes no card has. Call with the sound stopped.
     void loadProjectSamples(app::SampleLib& lib, const app::Project& pj);
     // When ensureLoaded just refused a sample as Full (app/SampleCache.h). makeHole first. True: once no voice reads
     // from [lo, hi), ensureLoaded puts it there. False: liftCache, then with every sampler faded packCache, then

@@ -161,6 +161,29 @@ void times() {
     }
 }
 
+// A lane is held lower on the strip than the line input, and played as it was heard, also after another turn of HEARS
+void ofLanes() {
+    Rig r(5 * kBar, {{live::WHEN, live::BEAT}});
+    r.strip.ofLane(true);
+    r.plugged = [](uint32_t t) { return 7.0f * tone(t); };   // 6 dB over full scale
+    r.run(kBar);
+    r.hit();
+    long at = r.now();
+    r.run(8000);
+    ok(r.like(at + 400, at + 400 - kBeat, 1, 7000) > 0.9999, "a loud lane isn't cut off");
+    const double level = r.loud(at + 400, 7000), in = 20 * log10(2.1 / sqrt(2.0));
+    r.strip.turn(1.0f, 2);
+    r.strip.ofLane(false);
+    r.plugged = tone;
+    r.hit();
+    at = r.now();
+    r.run(kBeat);
+    ok(fabs(r.loud(at + 400, 7000) - level) < 0.1, "it is as loud once HEARS is turned");
+    r.run(kBeat);
+    ok(fabs(r.loud(r.now() - 7000, 7000) - (level - 20 * log10(7.0))) < 0.1, "and then the line input as it is");
+    ok(level > in && level < in + 2.3, "as loud as it came in: " + std::to_string(level - in));
+}
+
 void tuned() {
     for (const uint32_t frames : {0u, (uint32_t)(5 * kBar)})
         for (const int semis : {12, 7, -5, 24}) {
@@ -434,6 +457,7 @@ void descriptor() {
 int main() {
     descriptor();
     times();
+    ofLanes();
     tuned();
     sounds();
     held();

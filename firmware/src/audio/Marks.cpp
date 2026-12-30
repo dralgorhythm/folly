@@ -20,8 +20,9 @@ void Marks::init(float rate) {
 
 int Marks::block(Strip& strip, const float* x, int frames) {
     float peak = 0.0f, was = last_, all = 0.0f, change = 0.0f;
+    const float most = strip.sane();
     for (int i = 0; i < frames; ++i) {
-        const float v = x[i] > -4.0f && x[i] < 4.0f ? x[i] : 0.0f;
+        const float v = x[i] > -most && x[i] < most ? x[i] : 0.0f;
         all += v * v;
         change += (v - was) * (v - was);
         was = v;

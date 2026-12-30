@@ -1663,6 +1663,10 @@ static void testTakes() {
     const std::vector<int16_t> was(audio, audio + lib->items[late].length);
     CHECK(board::card.hasLateTakes(*lib) && !board::card.hasLateTakes(*lib, true));
     CHECK(board::card.keepLateTakes(*lib) == 2 && !strncmp(lib->items[late].name, "UNSAV", 5));
+    board::card.loadProjectSamples(*lib, *pj);   // another song comes, and they stay: nobody else has them
+    CHECK(lib->items[late].data && lib->items[late2].data && lib->items[late].data != lib->items[late2].data &&
+          !memcmp(lib->items[late].data, was.data(), was.size() * 2));
+    CHECK(board::card.cacheUsedBytes() == 2 * (lib->items[late].length + lib->items[late2].length));
     pin(true);
     CHECK(loopFor(200) == 1 && board::card.hasLateTakes(*lib, true));
     CHECK(board::card.keepLateTakes(*lib) == 0 && !board::card.hasLateTakes(*lib));
@@ -3450,7 +3454,7 @@ static void testHandsHaveTheirOwnFolder() {
     CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K21 next=3") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
-    for (const char* run : {"K26", "K26 next=3", "K27", "K27 next=1", "K27 next=9"})
+    for (const char* run : {"K27", "K27 next=1", "K27 next=9", "K28", "K28 next=5"})
         CHECK(homeAt(run) == std::string(board::kLiveHome) + "/");
     CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
@@ -5050,7 +5054,7 @@ void testCard() {
     testSessionLeavesARelease({"K23", "PLAY"});
     testSessionLeavesARelease({"K24", "PLAY"});
     testSessionLeavesARelease({"K27", "PLAY"});
-    testSessionLeavesARelease({"K26", "PLAY"});
+    testSessionLeavesARelease({"K28", "PLAY"});
     testHandsComeAfterTheCables();
     testHandsHaveTheirOwnFolder();
     testDamagedCard();

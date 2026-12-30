@@ -37,8 +37,8 @@ void Shelf::hear(const audio::Strip* s, bool playing) {
     wide_ = line_[1] - line_[0];
 }
 
-template <class At>
-void Shelf::fill(uint32_t rate, uint32_t frames, At&& at) {
+template <class At, class Whole>
+void Shelf::fill(uint32_t rate, uint32_t frames, At&& at, Whole&& whole) {
     constexpr uint32_t kReads = 256;   // of a column, at most
     int left = Icing::kCols / 3;
     for (int i = 0; i < n_; ++i) {
@@ -50,9 +50,9 @@ void Shelf::fill(uint32_t rate, uint32_t frames, At&& at) {
             int top = 0;
             for (uint32_t k = a, by = (b - a + kReads - 1) / kReads; k < b; k += by)
                 if (const int x = at(k); x > top || -x > top) top = x < 0 ? -x : x;
-            const float peak = (float)top * (1.0f / 32768.0f);
+            const float full = (float)top * (1.0f / 32768.0f), peak = full * whole(a);
             bar_[i].h[cols_[i]] =
-                peak > Icing::kTooLoudPeak ? Icing::kTooLoud : Icing::of(fminf(held_[i].take(peak, ms), 0.84f));
+                full > Icing::kTooLoudPeak ? Icing::kTooLoud : Icing::of(fminf(held_[i].take(peak, ms), 0.84f));
         }
     }
 }
@@ -69,13 +69,16 @@ void Shelf::read(const audio::Strip* s) {
         begins_[i] = line_[i];
     }
     if (s)
-        fill(s->rate(), end_, [&](uint32_t in) {
-            const uint32_t p = line_[0] + in;
-            return s->holds(p) ? s->ring()[s->index(p)] : (int16_t)0;
-        });
+        fill(
+            s->rate(), end_,
+            [&](uint32_t in) {
+                const uint32_t p = line_[0] + in;
+                return s->holds(p) ? s->ring()[s->index(p)] : (int16_t)0;
+            },
+            [&](uint32_t in) { return s->whole(line_[0] + in); });
 }
 
-void Shelf::read(const int16_t* data, uint32_t frames, uint32_t rate, uint32_t span, int places) {
+void Shelf::read(const int16_t* data, uint32_t frames, uint32_t rate, uint32_t span, int places, float whole) {
     inBars_ = places > 0;
     if (!data || !frames) {
         n_ = 0, data_ = nullptr, was_ = 0;
@@ -89,7 +92,7 @@ void Shelf::read(const int16_t* data, uint32_t frames, uint32_t rate, uint32_t s
     n_ = wide_ ? (int)((frames + wide_ - 1) / wide_) : 0;
     if (n_ > places) n_ = places;
     for (int i = 0; i <= n_; ++i) line_[i] = (uint32_t)i * wide_;
-    fill(rate, frames, [&](uint32_t in) { return data[in]; });
+    fill(rate, frames, [&](uint32_t in) { return data[in]; }, [=](uint32_t) { return whole; });
 }
 
 void Shelf::keepLast(int n) {

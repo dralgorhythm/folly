@@ -240,7 +240,7 @@ class BoardServices : public app::Services {
             return false;
         }
         audio::Recorder::Config c;
-        int lane = instrument.hears();
+        int lane = instrument.hearsLane();
         c.gain = audio::levelParts(what, instrument.heardGain(), lane, k);
         c.source = lane < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
         c.lane = (int8_t)lane;
@@ -270,6 +270,7 @@ class BoardServices : public app::Services {
         o.playing = recorder.playing();
         o.lane = (int8_t)recorder.lane();
         o.gain = recorder.gain();
+        o.whole = recorder.whole();
         o.took = (uint8_t)recorder.kept().bars;
         o.from = (uint8_t)recorder.windowFrom();
     }

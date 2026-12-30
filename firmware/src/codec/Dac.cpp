@@ -146,6 +146,8 @@ void Dac::sendPhones() { writeRegisterFull(ANA_HP_CTRL_REG, (uint16_t)(phones_ <
 static constexpr int phonesCode(int db) { return kHpBase - 2 * db; }
 static_assert(phonesCode(app::Brightness::kPhonesTop) >= 0 && phonesCode(app::Brightness::kPhonesLow) <= 0x7F,
               "7 bits a channel");
+static_assert(phonesCode(app::Brightness{}.phones) >= 0x15,
+              "the jack is as loud as in every release until PHONES is turned");
 
 void Dac::setPhones(int db) {
     const uint8_t code = (uint8_t)phonesCode(db);

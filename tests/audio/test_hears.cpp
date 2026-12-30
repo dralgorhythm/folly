@@ -25,10 +25,11 @@ worlds::WorldDesc spy() {
     return d;
 }
 
-// the loudest sample on the strip from there on
+// the loudest sample on the strip from there on, 32767 full scale
 int most(const audio::Strip& strip, uint32_t from) {
     int m = 0;
-    for (uint32_t i = from; i != strip.end(); ++i) m = std::max(m, abs(strip.ring()[strip.index(i)]));
+    for (uint32_t i = from; i != strip.end(); ++i)
+        m = std::max(m, (int)((float)abs(strip.ring()[strip.index(i)]) * strip.whole(i)));
     return m;
 }
 

@@ -335,6 +335,8 @@ void read(const audio::Strip& strip, uint32_t now, Head& h, float g, float dg, f
     const int32_t lo = last < 0 ? last : 0, hi = last > 0 ? last : 0;
     const int32_t behind = (int32_t)(strip.end() - pos);
     if (behind - lo + 1 > (int32_t)strip.held()) return;
+    const float whole = strip.whole(pos);
+    g *= whole, dg *= whole;
     if (behind - hi < kNear && !(step == kOne && frac == 0 && behind > hi)) {
         const float x = behind > 0 ? (float)ring[strip.index(pos)] : 0.0f;
         for (int k = 0; k < m; ++k, g += dg) out[k] += g * x;
@@ -353,11 +355,11 @@ void read(const audio::Strip& strip, uint32_t now, Head& h, float g, float dg, f
         return;
     }
     int32_t f = frac;
-    const bool whole = (int32_t)i + lo >= 1 && (int32_t)i + hi + 2 < (int32_t)size;
+    const bool inside = (int32_t)i + lo >= 1 && (int32_t)i + hi + 2 < (int32_t)size;
     for (int k = 0; k < m; ++k, f += step, g += dg) {
         int32_t j = (int32_t)i + (f >> kFracBits) - 1;
         float a, b, c, d;
-        if (whole) {
+        if (inside) {
             const int16_t* const p = ring + j;
             a = p[0], b = p[1], c = p[2], d = p[3];
         } else {
