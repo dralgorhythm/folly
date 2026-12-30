@@ -1044,8 +1044,8 @@ With a card it cannot use, Folly starts, plays the demo and says what is wrong. 
 ### What is on it
 - `FOLLY`: everything that came with Folly. An update replaces this folder, so keep nothing of your own in it.
 - `MY FOLLY`: your songs, your sounds and your settings.
-- `Sample`: your own samples, as WAV files in folders. Your takes go in `Sample/REC`.
-- `PHRASES`: your own phrases, as short MIDI files.
+- `Sample`: your samples, WAV files in folders; your takes in `Sample/REC`.
+- `PHRASES`: your phrases, short MIDI files.
 - `Export`: what you export.
 
 Folly writes only in `MY FOLLY`, `Sample/REC` and `Export`, moves or deletes other files only in `FILES`, and checks every save. Make a backup anyway.
