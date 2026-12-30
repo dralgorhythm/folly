@@ -133,7 +133,8 @@ class FxSection {
     void setInsertOn(int part, bool on);
     bool slotOn(int slot) const { return !((slotOff_ >> slot) & 1u); }
     bool insertOn(int part) const { return !((insertOff_ >> part) & 1u); }
-    void clear();   // empties every line and tail: the audio must not run
+    void run(bool on);   // PLAY and STOP, for the AMPs the lanes have
+    void clear(bool sameSong = false);   // empties every line and tail: the audio must not run
 
     float tailPeak(int e) const { return peak_[e]; }
     bool asleep(int e) const { return sleeping_[e]; }

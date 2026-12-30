@@ -391,8 +391,14 @@ void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
     still_ = !ringing();
 }
 
-DBOY_COLD void LaneChain::clear() {
+DBOY_COLD void LaneChain::clear(bool sameSong) {
     for (Slot& s : slot_) {
+        if (sameSong && s.u && s.u->amp) {   // it stays with its amp, which knows how loud the lane is
+            s.u->amp->quiet();
+            rest(s);
+            s.heard = false;
+            continue;
+        }
         if (s.u) pool_->give(s.u);
         s.u = nullptr;
         s.asleep = true;

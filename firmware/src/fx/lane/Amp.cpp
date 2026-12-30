@@ -146,7 +146,8 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
                                                    : 1.0f;
     // down first: a DRIVE thrown up must not be heard before it is evened
     const float base1 = s.base + (s.baseTo < s.base ? 8.0f * ease : 0.25f * ease) * (s.baseTo - s.base),
-                level1 = s.level + ease * (s.levelTo - s.level), trim1 = ear.trim + ease * (heard - ear.trim);
+                level1 = s.level + ease * (s.levelTo - s.level),
+                trim1 = ear.trim + (ear.back ? 1.0f : ease) * (heard - ear.trim);
     const float g0 = s.base * ear.trim * s.level, dG = (base1 * trim1 * level1 - g0) * per;
     float g = g0;
     if (same) {
@@ -172,6 +173,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     s.base = base1;
     s.level = level1;
     ear.trim = trim1;
+    ear.back = false;
     ear.inE = ear.inE * keep + inE;
     ear.outE = ear.outE * keep + outE;
     return pk + 0.0f * outE;   // lets NaN through
