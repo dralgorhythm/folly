@@ -291,6 +291,23 @@ void levelsParts() {
     ok(r.strip.last(true, true, l) && l.turns == Strip::kTurns && l.turn[0].lane == 2, "of many turns the last ones");
 }
 
+// The knob goes over more lanes than the strip notes: the four bars before are still the first lane's
+void sweptOver() {
+    for (int to = 2; to <= 12; ++to) {
+        Rig r(9 * kBar + 77);
+        r.strip.ofLane(true);
+        r.bars(4.1, 0.3f);
+        for (int lane = 1; lane < to; ++lane) r.strip.turn(lane == 1 ? 0.1f : 0.8f, lane), r.bars(0.05, 0.3f);
+        std::vector<int16_t> room(8 * kBar);
+        Strip::Last l;
+        Kept k;
+        int lane = to;
+        ok(r.strip.last(true, true, l) && copyLast(r.strip, l, room.data(), k), "there are bars");
+        ok(levelParts(l, 0.8f, lane, k) == 0.0f && lane == 1 && plays(k, 0, 1000, 0.3f / Strip::kLaneWhole),
+           "HEARS swept from lane 1 to " + std::to_string(to) + ": the take is of lane " + std::to_string(lane));
+    }
+}
+
 void keepsBars() {
     Strip::Last l;
     Kept k;
@@ -451,6 +468,7 @@ int main() {
     lending();
     keepsBars();
     lanesAreLower();
+    sweptOver();
     levelsParts();
     keepsOne();
     hush();
