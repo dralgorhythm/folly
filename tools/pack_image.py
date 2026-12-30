@@ -13,7 +13,8 @@
     packed code is called through a pointer that CALLED does not explain
     the firmware's own unpacking, run in an emulated core on the .bin, leaves anything but what the linker made
     the memory protection unit does not guard exactly that part
-    more than HELD_MOST bytes of packed code can run while the audio is held once (app::AudioHold)
+    more than HELD_MOST bytes of packed code can run while the audio is held once (app::AudioHold), HELD_ONCE for what
+        a hand asks for
 
 The packed form is a checksum, then what tools/squeeze.cpp makes. memory/PackedForm.h is what both ends share.
 """
@@ -39,6 +40,10 @@ STUCK = 3_000_000_000
 # bytes of packed code one AudioHold may run: 75 cache lines, 130 cycles each from SDRAM and 60 from flash, so the audio
 # waits an estimated 10 us longer, 1.4% of a block. What holds it every frame or pass stays in flash.
 HELD_MOST = 2400
+# ... and what a hand asks for once: 220 lines, 30 us longer than from flash (estimated). UNDO's hold with its code in
+# flash was timed at 124 us at most, a song's landing at 262. Undo::look and tick run for some passes after a change
+HELD_ONCE = 7000
+ONCE = r"^app::(Ui::(putTake|handKey|tempTurn)|RowMode::deal|Undo::(look|tick|(song|cards)OnOwn))\(|^board::BoardServices::previewPreset\("
 
 
 # Who calls packed code through a table, a virtual function or a callback, which the image does not show. A new one
@@ -454,10 +459,13 @@ def check(elf):
     if not holds:
         print("FAIL no app::AudioHold in the image: renamed, or inlined? tools/pack_image.py finds the code that runs while the audio waits by its calls")
         return 1
-    print(f"packed: at most {holds[0][0]} B of its code run while the audio is held once ({holds[0][2][:60]}), {HELD_MOST} may; {len(holds)} places hold it")
-    if holds[0][0] > HELD_MOST:
+    may = lambda f: HELD_ONCE if re.search(ONCE, f) else HELD_MOST
+    for limit in (HELD_ONCE, HELD_MOST):
+        most = next((h for h in holds if may(h[2]) == limit), (0, [], "nothing"))
+        print(f"packed: at most {most[0]} B of its code run while the audio is held once ({most[2][:60]}), {limit} may; {len(holds)} places hold it")
+    if any(bytes_ > may(f) for bytes_, _, f in holds):
         for bytes_, runs, f in holds:
-            if bytes_ > HELD_MOST:
+            if bytes_ > may(f):
                 print(f"FAIL {bytes_} B of packed code can run while {f[:90]} holds the audio:")
                 print("\n".join(f"  {n:6d}  {name[:110]}" for n, name in runs[:8]))
         print("Hold it for less, or move what runs there to a file that is not in firmware/platform/packed_*.ld.")
