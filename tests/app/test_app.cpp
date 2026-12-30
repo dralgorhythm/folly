@@ -10191,6 +10191,9 @@ static void testExportScreen() {
     ok(r.val(6) == "MIDI FILE", "then a MIDI file");
     r.turn(6, 5);
     ok(r.val(6) == "TO SHARE" && r.ui->exportKind() == EXPORT_PACK, "and a pack, and stops there");
+    const int was = r.ui->exportSongIndex();
+    r.turn(5, 1);
+    ok(r.val(5) == "ALL OF IT" && r.ui->exportSongIndex() == was, "a pack is the whole song: " + r.val(5));
     r.turn(6, -1);
     r.turn(6, -2);
     r.turn(5, 2);

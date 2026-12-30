@@ -110,7 +110,11 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
         case ExportSong: {
             const int s = exportSong();
             c.label.add("EXPORTS");
-            if (s == kRowSong) c.value.add("SONG");
+            if (p_.exportSession().kind() == EXPORT_PACK) {
+                c.value.add("ALL OF IT");
+                c.dis = true;
+                c.why = Toast::PackIsWhole;
+            } else if (s == kRowSong) c.value.add("SONG");
             else c.value.ch('G').num(s + 1);
             return true;
         }

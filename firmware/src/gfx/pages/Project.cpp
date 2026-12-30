@@ -115,7 +115,8 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
     const int song = ui.exportSongIndex(), kind = ui.exportKind();
     Text t;
-    if (song == app::kRowSong) {
+    if (kind == app::EXPORT_PACK) cv.text(F::kDisplay700_22, kExX, 99, pj.name[0] ? pj.name : "THE SONG", acc);
+    else if (song == app::kRowSong) {
         uint32_t steps = 0;
         for (int s = 0; s < pj.rowLen; ++s) steps += app::rowSlotSteps(pj, s);
         const int bars = (int)(steps / cap::kStepsPerBar);
