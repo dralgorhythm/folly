@@ -40,8 +40,9 @@ STUCK = 3_000_000_000
 # bytes of packed code one AudioHold may run: 75 cache lines, 130 cycles each from SDRAM and 60 from flash, so the audio
 # waits an estimated 10 us longer, 1.4% of a block. What holds it every frame or pass stays in flash.
 HELD_MOST = 2400
-# ... and what a hand asks for once: 220 lines, 30 us longer than from flash (estimated). UNDO's hold with its code in
-# flash was timed at 124 us at most, a song's landing at 262. Undo::look and tick run for some passes after a change
+# ... and what a hand asks for once, by name: 220 lines, 30 us longer than from flash if all of it ran. Twenty minutes of
+# random hands came to 7 us more at most (modelled); UNDO holds for 124 us (card K28). Undo::look and tick run for some
+# passes after a change
 HELD_ONCE = 7000
 ONCE = r"^app::(Ui::(putTake|handKey|tempTurn)|RowMode::deal|Undo::(look|tick|(song|cards)OnOwn))\(|^board::BoardServices::previewPreset\("
 

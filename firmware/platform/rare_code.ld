@@ -1,8 +1,9 @@
-/* What the sound and the hands ask for only now and then, INCLUDEd at the start of the linker script's .packed: it runs from SDRAM, where a line of code takes twice as long to
-   come as from flash, and is packed there, which gives a third of its size back. By function: what one key, one press, one landing or one start asks for. How
-   much of it may run while the main loop holds the audio is limited (tools/pack_image.py --check). What a note, a step, a bar or a stream of messages runs does not belong here, nor what
-   runs while an option is on or a block is late, though no shipped song shows it: 8 KB of what notes and bars run raised songs by up to 2.2 points at their dearest
-   (tools/board_cost.py BUILD --as-card). A name that no longer exists is no fault: that function is in flash again. */
+/* What the sound and the hands ask for only now and then, INCLUDEd at the start of the linker script's .packed: it runs from SDRAM, where a line of
+   code takes twice as long to come as from flash, and is packed there, which gives a third of its size back. By function: what one key, one press, one landing or
+   one start asks for. How much of it may run while the main loop holds the audio is limited (tools/pack_image.py --check). What a note, a step, a bar, a block or a
+   stream of messages runs in any song a player can make does not belong here: 8 KB of what notes and bars run raised songs by up to 2.2 points at their dearest
+   (tools/board_cost.py BUILD --as-card). That tool plays no MIDI, live input, overload, THIN or lock on an effect: for those read who calls it. A name that no longer
+   exists is no fault: that function is in flash again. */
     /* A MIDI key, a sound that is tried, a stop, another song */
     *(.text._ZN5audio10Instrument10endPreviewEv .text._ZN5audio10Instrument10midiNoteOnEiii .text._ZN5audio10Instrument10sendAllOffEv
       .text._ZN5audio10Instrument11leaderStopsEv .text._ZN5audio10Instrument11midiNoteOffEii .text._ZN5audio10Instrument11releaseHeldERNS0_8MidiHeldE
@@ -19,11 +20,6 @@
     /* A held change that lands */
     *(.text._ZN3app10Performers3addEPviiii .text._ZN3app11TempOverlay10swapWorldsERNS_6GroundE .text._ZN3app11TempOverlay3addEPviiii
       .text._ZN3app9SongKnobs13worldsSwappedERKNS_6GroundE)
-    /* THIN's choice of what rests */
-    *(.text._ZN3app7thinCutERKNS_6GroundEiPKNS_6PhraseE .text._ZN3app7thinCutERKNS_7ProjectERKNS_6GroundEi
-      .text._ZSt13__adjust_heapIPtitN9__gnu_cxx5__ops15_Iter_less_iterEEvT_T0_S5_T1_T2_
-      .text._ZSt13__introselectIPtiN9__gnu_cxx5__ops15_Iter_less_iterEEvT_S4_S4_T0_T1_
-      .text._ZZN3app7thinCutERKNS_6GroundEiPKNS_6PhraseEENKUlRKNS_8StepCoreEiiE_clES8_ii)
     /* The rest: once at a landing or a load */
     *(.text._ZN3app14factoryKitIntoEiRNS_3KitE .text._ZN3app9emptySongERNS_7ProjectE)
     /* What a press asks for once and the main loop runs with the audio held: pack_image.py, HELD_ONCE. A card also when it lands */
