@@ -457,6 +457,8 @@ constexpr PageDef kPages[] = {
 
 const char* needs(const int16_t* v, int p) {
     if (p == BEND_TIME) return v[BEND] == 0 ? "BEND" : nullptr;
+    if (p == DECAY) return dsp::decayNeeds(v[SUSTAIN]);
+    if (p == RELEASE) return dsp::releaseNeeds(v[SUSTAIN]);
     return (p == IDX_DECAY || p == VEL_IDX || p == IDX_HOLD || p == KEY_IDX) && v[INDEX] <= 0 ? "INDEX" : nullptr;
 }
 

@@ -121,6 +121,9 @@ void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     enum { ATTACK, DECAY, SUSTAIN, RELEASE, VEL_SENS, LEVEL, PAN, CHOKE };
     constexpr float kFoot = 368.0f, kTall = 250.0f, kAll = 1.0f / 127.0f, kHeld = 230.0f;
     harbour(cv);
+    for (const int own : {DECAY, RELEASE})
+        if (const char* const waits = ui.ampWaits(own); waits && f.active == ui.placeOfKnob(own))
+            drawNeeds(cv, waits, acc);
     const Moves& m = f.moves;
     const float ms[3] = {(float)envMs(pg[ATTACK]), (float)envMs(pg[DECAY]), (float)envMs(pg[RELEASE])};
     const float x1 = 40.0f + 44.0f * scenes::turns(ms[0]), x2 = x1 + 8.0f + 44.0f * scenes::turns(ms[1]),

@@ -508,6 +508,11 @@ constexpr PageDef kPages[] = {
     {"BODY", Group::Body, {TUNE, DETUNE, SHIMMER, WIDTH, ATTACK, DECAY, SUSTAIN, RELEASE}},
 };
 
+DBOY_COLD const char* needs(const int16_t* v, int p) {
+    if (p == DECAY) return dsp::decayNeeds(v[SUSTAIN]);
+    return p == RELEASE ? dsp::releaseNeeds(v[SUSTAIN]) : nullptr;
+}
+
 }   // namespace
 
 // The kernel tests use these presets (tests/engines/test_grain.cpp), on built-in samples (app/SampleLib.cpp: 7 Crash, 8
@@ -546,6 +551,7 @@ const EngineDesc kDesc = {
     tail,
     level,
     presetRows(kPresets),
+    needs,
 };
 
 }   // namespace grain
