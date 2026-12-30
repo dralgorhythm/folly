@@ -2544,7 +2544,7 @@ void Ui::saveGoes() {
     char was[sizeof(pj_.name)];
     memcpy(was, pj_.name, sizeof(was));
     Str<16> name;
-    if (!own && nameOfFirmware(pj_.name)) nextName(cardSlots_, projectMark(clean()), 1, name);
+    if ((!own || !pj_.name[0]) && nameOfFirmware(pj_.name)) nextName(cardSlots_, projectMark(clean()), 1, name);
     else if (had) name.add(pj_.name);
     else copyName(pj_.name, name);
     memset(pj_.name, 0, sizeof(pj_.name));

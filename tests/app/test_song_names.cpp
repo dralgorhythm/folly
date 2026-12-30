@@ -4,6 +4,7 @@
 #include <string>
 
 #include "app/CardSlots.h"
+#include "app/ProjectMark.h"
 #include "app/SongNames.h"
 #include "HostServices.h"
 
@@ -54,6 +55,12 @@ int main() {
     const uint32_t from = nextName(card, 500, 1, a), to = nextName(card, from + 1, 1, b);
     nextName(card, to - 1, -1, b);
     ok(!strcmp(a.c_str(), b.c_str()), "one on and one back is the same name");
+    static Project made,
+        again;   // the name's place comes from the song's mark, and the card holds no byte after the name
+    memset(made.name, 'X', sizeof(made.name) - 1);
+    makeDemo(made);
+    makeDemo(again);
+    ok(projectMark(made) == projectMark(again), "DEMO is one song, whatever was called something longer before it");
     printf("song names: %d checks, %d failed\n", checks, failed);
     return failed != 0;
 }
