@@ -5,6 +5,7 @@
 #include "app/Cell.h"
 #include "app/FileRows.h"
 #include "app/SampleLib.h"
+#include "app/Fmt.h"
 #include "app/roles/CardFiles.h"
 
 // FILES, the stop left of KITS on SOUNDS: the card's own folders and files. A row rested on is heard; three bars opens
@@ -26,6 +27,10 @@ class Dig {
     void tick();   // every pass while open
     void move(int by);
     void press();   // three bars
+    void clear();   // the small ring and three bars: asks, then deletes
+    // UNDO. The file goes from the card only when FILES is left, or another one is deleted. False: nothing to bring
+    // back
+    bool back();
     void turn(Knob k, int way);
     void cell(Knob k, Cell& c) const;
     bool place(int& value, int& lo, int& hi) const;
@@ -40,6 +45,8 @@ class Dig {
     // what the file under the cursor is; null: not looked at yet
     const FileLook* look() const { return looked_ ? &look_ : nullptr; }
     int heard() const { return heard_; }   // its sample, for its picture; -1: none
+    // Who else plays the file under the cursor. Empty until it was asked to go
+    void users(Str<32>& out) const;
     bool puts() const { return state_ == State::Ready && row_ < count() && kind(row_) == FileKind::Wav; }
 
    private:
@@ -51,6 +58,19 @@ class Dig {
     void to(int row);
     void rested();
     void put();
+    struct Names {
+        char key[kSamplePathMax], whole[kSamplePathMax];
+        const char* path() const { return whole + 1; }
+    };
+    bool names(int row, Names& out) const;   // false: no song can name it
+    bool songPlays(const Names& n) const;   // the song in hand
+    __attribute__((noinline)) bool gonePlays() const;   // its names lie on the stack only while it asks
+    void hide(const char* path, bool on);
+    static constexpr uint32_t kReadMs = 600;   // a press counts once the answer can have been read
+    uint32_t knownAt_ = 0;
+    void look();   // through one more song or sound
+    void hidden();   // the file on its way out is no row
+    bool goes(bool now);
     bool path(int row, char* to, size_t size) const;
 
     Panel& p_;
@@ -64,6 +84,15 @@ class Dig {
     bool rests_ = false, looked_ = false;
     int heard_ = -1;
     FileLook look_;
+    enum class Ask : uint8_t { No, Looks, Known } ask_ = Ask::No;
+    uint32_t askUntil_ = 0;
+    int asksAt_ = 0;   // CardFiles::songUse's place, then the player's sounds
+    bool asksSounds_ = false;
+    int uses_ = 0, unread_ = 0;
+    int16_t lastUse_ = -1, lastUnread_ = -1;   // a song counts once
+    char user_[24] = "";
+    char gone_[kSamplePathMax - 1] = "";   // deleted, and still on the card
+    uint32_t goneAt_ = 0;   // Undo::newest then
 };
 
 }   // namespace app

@@ -573,6 +573,7 @@ void BrowseMode::fix() {
         dig_.tick();
         return;
     }
+    dig_.tick();
     const bool smp = p_.isSamplerPart(p_.curSound()), other = smp != smp_ && list();
     // counting reads the whole library, and every pass of the main loop comes here
     if (!other && p_.ps.mode != Mode::Browse) return;
@@ -1167,10 +1168,11 @@ bool BrowseMode::key(Key k) {
             else load();
             return true;
         case Key::Clear:
-            if (!kits_) return false;
-            clearKit();
+            if (files_) dig_.clear();
+            else if (kits_) clearKit();
+            else return false;
             return true;
-        case Key::SongK: return kits_ && !p_.ps.shift && kitBack();
+        case Key::SongK: return !p_.ps.shift && ((kits_ && kitBack()) || (files_ && dig_.back()));
         default: return false;
     }
 }

@@ -69,6 +69,9 @@ class Card {
     bool openFolder(const char* path);
     app::FilesRead readFolder(app::FileRows& rows);
     bool fileLook(const char* path, app::FileLook& out);
+    bool readLefts();
+    bool songUse(int at, const char* key, const char* orKey, app::SongUse& out);
+    app::FilesRead dropFile(const char* path, bool now);
     int64_t bytesLeft();
     bool reading() const;   // ask again on the next pass
     // Every sample a project uses, in a cache with nothing else but takes no card has. Call with the sound stopped.

@@ -3425,7 +3425,7 @@ static void testSessionLog() {
     constexpr int kHung = 4;   // the power goes in this run, and the next start skips it
     baseCard();
     CHECK(boot());
-    putText("NEMRUN.TXT", "K21");
+    putText("NEMRUN.TXT", "T1");
     std::string want;
     int index = 0, count = 0, starts = 0;
     bool done = false;
@@ -3434,7 +3434,7 @@ static void testSessionLog() {
         const board::SessionRun* run = board::sessionBegin(index, count, done);
         ++starts;
         if (index == kHung + 1)
-            want += "\r\n=== K21 run 5/" + std::to_string(count) + " did not finish (hang or power cut): skipped\r\n";
+            want += "\r\n=== T1 run 5/" + std::to_string(count) + " did not finish (hang or power cut): skipped\r\n";
         CHECK(board::sessionActive());
         const std::string mid = "status " + std::to_string(starts) + "\r\n",
                           block = "block " + std::to_string(index) + "\r\n";
@@ -3467,26 +3467,26 @@ static void testSessionNextBuild() {
         baseCard();
         CHECK(boot());
         CHECK(f_mkdir("_next") == FR_OK);
-        if (waits) putText("_next/Drumboy_Pro_Fw_K21B.bin", "second");
-        putText("NEMRUN.TXT", "K21");
+        if (waits) putText("_next/Drumboy_Pro_Fw_T1B.bin", "second");
+        putText("NEMRUN.TXT", "T1");
         int index = 0, count = 0;
         bool done = false;
-        CHECK(board::sessionBegin(index, count, done) && std::string(board::sessionId()) == "K21");
+        CHECK(board::sessionBegin(index, count, done) && std::string(board::sessionId()) == "T1");
         try {
             board::sessionFinish(count - 1, "end\r\n", 5);
         } catch (const Restart&) {}
         char t[48] = "";
         CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) &&
-              std::string(t).rfind(waits ? "K21B\r\n" : "K21 done", 0) == 0);
-        CHECK(board::card.readIfPresent("Drumboy_Pro_Fw_K21B.bin", t, sizeof t) == waits);
-        CHECK(!board::card.readIfPresent("_next/Drumboy_Pro_Fw_K21B.bin", t, sizeof t));
+              std::string(t).rfind(waits ? "T1B\r\n" : "T1 done", 0) == 0);
+        CHECK(board::card.readIfPresent("Drumboy_Pro_Fw_T1B.bin", t, sizeof t) == waits);
+        CHECK(!board::card.readIfPresent("_next/Drumboy_Pro_Fw_T1B.bin", t, sizeof t));
         const board::SessionRun* r = board::sessionBegin(index, count, done);
-        CHECK(waits ? r && !(r->load & board::LoadByHand) && std::string(board::sessionId()) == "K21B" : !r && done);
+        CHECK(waits ? r && !(r->load & board::LoadByHand) && std::string(board::sessionId()) == "T1B" : !r && done);
         if (!waits) continue;
         try {
             board::sessionFinish(count - 1, "end\r\n", 5);
         } catch (const Restart&) {}
-        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind("K21B done", 0) == 0);
+        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind("T1B done", 0) == 0);
         CHECK(!board::sessionBegin(index, count, done) && done);
     }
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
@@ -3519,14 +3519,14 @@ static void testHandsHaveTheirOwnFolder() {
         return std::string(board::ownPath(""));
     };
     CHECK(homeAt("K16 next=0") == "MY FOLLY/");
-    CHECK(homeAt("K21 next=1") == "MY FOLLY/");
-    CHECK(homeAt("K21 next=0") == "MY FOLLY/");
-    CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
-    CHECK(homeAt("K21 next=3") == std::string(board::kHandsHome) + "/");
+    CHECK(homeAt("T1 next=1") == "MY FOLLY/");
+    CHECK(homeAt("T1 next=0") == "MY FOLLY/");
+    CHECK(homeAt("T1 next=5") == std::string(board::kHandsHome) + "/");
+    CHECK(homeAt("T1 next=2") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
     for (const char* run : {"K27", "K27 next=1", "K27 next=9", "K28", "K28 next=5"})
         CHECK(homeAt(run) == std::string(board::kLiveHome) + "/");
-    CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
+    CHECK(homeAt("T1 next=5") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
     CHECK(!board::card.slotInfo(1, si));
     pj->bpm = 77;
@@ -3571,7 +3571,7 @@ static void testSessionLeavesARelease(const std::vector<std::string>& builds) {
 static void testHandsComeAfterTheCables() {
     baseCard();
     CHECK(boot());
-    putText("NEMRUN.TXT", "K21");
+    putText("NEMRUN.TXT", "T1");
     putText("NEMDIAG.TXT", "");
     int index = -1, count = 0;
     bool done = false;
@@ -4951,6 +4951,8 @@ static void testFiles() {
 
     // the same name in both folders: each is its own file
     const int theirs = lib->fileAt("FOLLY/SAMPLES/Twin.wav", false), mine = lib->fileAt("Sample/Twin.wav", false);
+    lib->hide("Sample/Twin.wav", true);
+    CHECK(!lib->items[theirs].gone);
     CHECK(theirs != mine && hear(theirs) == 4000 && hear(mine) == 600);
     // on the card, and not in the list: no song lacks it, and a sound finds it
     wav("Sample/Mine/Late.wav", 800, 700);
@@ -4994,7 +4996,51 @@ static void testFiles() {
     lib->keyOf(pj->sounds[1].params[0], key, sizeof key);
     CHECK(!strcmp(key, "/MUSIC/kicks/Deep.wav"));
     CHECK(board::card.ensureLoaded(*lib, pj->sounds[1].params[0]) == board::Card::Load::Ok);
-    CHECK(f_unlink("MUSIC/kicks/Deep.wav") == FR_OK);
+    // who names it: both saves of a song, one of them older; damage is said
+    app::SongUse use;
+    const auto users = [&](const char* of) {
+        std::string all;
+        for (int at = 0; board::card.songUse(at, of, "/none", use); ++at) {
+            if (use.uses) all += std::to_string(use.song) + ":" + use.name + " ";
+            if (use.unread) all += std::to_string(use.song) + "? ";
+        }
+        return all;
+    };
+    const std::string one = "1:" + std::string(pj->name) + " ";
+    CHECK(users("/music/KICKS/deep.wav") == one && users("/MUSIC/top.wav").empty() && users("Deep.wav").empty());
+    const int sample = pj->sounds[1].params[0];
+    pj->sounds[1].params[0] = 0;
+    CHECK(board::card.saveSlot(1, *pj, *lib));
+    CHECK(users("/MUSIC/kicks/Deep.wav") == one);   // the save before
+    pj->sounds[1].params[0] = (int16_t)sample;
+    ++pj->bpm;
+    CHECK(board::card.saveSlot(1, *pj, *lib));
+    putFile("MY FOLLY/KEPT.DBP", {1, 2, 3});
+    CHECK(users("/MUSIC/kicks/Deep.wav").find(one) == 0 && users("/MUSIC/top.wav").find("? ") != std::string::npos);
+    CHECK(f_unlink("MY FOLLY/KEPT.DBP") == FR_OK);
+    putFile("MY FOLLY/PROJ9.DBP", {'N', 'M', 'P', 'J', 99});   // a newer Folly's
+    CHECK(users("/MUSIC/top.wav") == "8? ");
+    CHECK(f_unlink("MY FOLLY/PROJ9.DBP") == FR_OK);
+    // the kept work, until this device has seen it
+    CHECK(board::card.keepWork(*pj, WorkPlace{}, *lib));
+    CHECK(users("/MUSIC/kicks/Deep.wav") == one);
+    start();
+    CHECK(users("/MUSIC/kicks/Deep.wav").size() > one.size());
+    // deleted, but never before the card has been checked
+    start();
+    CHECK(board::card.dropFile("MUSIC/top.wav", false) == app::FilesRead::More);
+    FILINFO there;
+    CHECK(f_stat("MUSIC/top.wav", &there) == FR_OK);
+    while (board::card.checkSome(2)) {}
+    CHECK(board::card.dropFile("MUSIC/top.wav", false) == app::FilesRead::Whole);
+    CHECK(f_stat("MUSIC/top.wav", &there) == FR_NO_FILE);
+    FIL held;
+    CHECK(f_open(&held, "MUSIC/kicks/Third.wav", FA_READ) == FR_OK);
+    CHECK(board::card.dropFile("MUSIC/kicks/Third.wav", false) == app::FilesRead::More);
+    CHECK(board::card.dropFile("MUSIC/kicks/Third.wav", true) == app::FilesRead::Failed);
+    f_close(&held);
+    CHECK(board::card.dropFile("MUSIC/kicks/Third.wav", true) == app::FilesRead::Whole);
+    CHECK(board::card.dropFile("MUSIC/kicks/Deep.wav", true) == app::FilesRead::Whole);
     start();
     CHECK(board::card.samplesMissing(1, false, *lib) == 1);
     CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 1);
@@ -5248,11 +5294,9 @@ void testCard() {
     testDeadSector();
     testSessionLog();
     testSessionNextBuild();
-    testSessionLeavesARelease({"K21", "K21B", "PLAY"});
-    testSessionLeavesARelease({"K21", "PLAY"});
-    testSessionLeavesARelease({"K21B", "PLAY"});
-    testSessionLeavesARelease({"K23", "PLAY"});
-    testSessionLeavesARelease({"K24", "PLAY"});
+    testSessionLeavesARelease({"T1", "T1B", "PLAY"});
+    testSessionLeavesARelease({"T1", "PLAY"});
+    testSessionLeavesARelease({"T1B", "PLAY"});
     testSessionLeavesARelease({"K27", "PLAY"});
     testSessionLeavesARelease({"K28", "PLAY"});
     testHandsComeAfterTheCables();

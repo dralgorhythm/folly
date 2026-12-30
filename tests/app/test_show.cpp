@@ -5,6 +5,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "HostServices.h"
 #include "app/SampleLib.h"
@@ -297,6 +298,47 @@ static void testWaitsForSamples() {   // its drums may be on the card
     }
 }
 
+// A file deleted while the card was still being checked goes after the show: the player's song waits where the song is
+// read without what cards and kits add to it.
+static void testDeleteWaits() {
+    Rig r;
+    static std::vector<std::string> room;
+    room.reserve(64);
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 ? room.emplace_back((size_t)bytes, 0).data() : nullptr; };
+    r.sv.lib = r.lib.get();
+    setSampleLib(r.lib.get());
+    r.sv.moreFiles = {"top.wav"};
+    r.sv.dropWaits = true;
+    r.pj->bpm = 77;
+    r.ui->undoing().start();
+    const auto marked = [&] {
+        r.ui->keyDown(Key::Clear);
+        r.key(Key::Ok);
+        r.ui->keyUp(Key::Clear);
+    };
+    r.key(Key::PartK);
+    for (int i = 0; i < 40; ++i) r.ui->turn(0, -1);
+    r.run(3000);
+    marked();
+    r.run(2000);
+    marked();
+    ok(r.toast().find("DELETED") != std::string::npos, "a file is deleted: " + r.toast());
+    r.key(Key::PartK);
+    r.run(3000);
+    const std::unique_ptr<Project> was{new Project};
+    memcpy((void*)was.get(), r.pj.get(), sizeof(Project));
+    ok(r.ui->startShow(), "the show starts: " + r.toast());
+    r.run(6000);
+    r.sv.dropWaits = false;
+    r.run(1000);
+    ok(r.tp.playing && r.ui->showing() && r.sv.dropped.empty(), "the file waits through the show");
+    r.key(Key::Stop);
+    r.run(3000);
+    ok(!memcmp(was.get(), r.pj.get(), sizeof(Project)), "the player's song is back");
+    ok(r.sv.dropped.size() == 1, "and then the file goes");
+    setSampleLib(nullptr);
+}
+
 int main() {
     testWaitsForSamples();
     testAnyInput();
@@ -304,6 +346,7 @@ int main() {
     testGoesRound();
     testNotNow();
     testWires();
+    testDeleteWaits();
     printf("%s: %d checks, %d failed\n", fails ? "FAIL" : "ok", checks, fails);
     return fails ? 1 : 0;
 }

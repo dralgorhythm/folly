@@ -74,6 +74,9 @@ static void drawLook(Canvas& cv, const Ui& ui, uint32_t acc) {
     if (!l->frames) a.add(d.kind(row) == FileKind::Wav ? "A WAV FOLLY CAN'T PLAY" : "NOT A WAV");
     say(cv, y, a.c_str(), l->frames ? kDim : kWarn);
     say(cv, y += 22, b.c_str(), kDim);
+    Str<32> who;
+    d.users(who);
+    cv.text(F::kDisplay600_16, kLookMid, kTopY + kBoxH - 30, who.c_str(), kInk, Align::Center, 0, kLookW - 16);
 }
 
 void drawFiles(Canvas& cv, const Ui& ui, uint32_t acc) {

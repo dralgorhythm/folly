@@ -2511,8 +2511,7 @@ void Card::dropLeft() {
     if (leftGoes_ && !checked_ && !beginWrite()) letGoKeep();
     while (leftGoes_ && keepSome() == Keep::More) {}
 }
-bool Card::hasLeft(int slot, uint32_t save) {
-    if (!mounted()) return false;
+bool Card::readLefts() {
     if (!leftsRead_) {
         static DIR dir;
         FILINFO fi;
@@ -2527,6 +2526,10 @@ bool Card::hasLeft(int slot, uint32_t save) {
         f_closedir(&dir);
         leftsRead_ = true;
     }
+    return true;
+}
+bool Card::hasLeft(int slot, uint32_t save) {
+    if (!mounted() || !readLefts()) return false;
     SlotFile f[2];
     return (lefts_ >> slot & 1) && lookBoth(kLeftSlots + slot, f, save) && newest(f) >= 0;
 }
@@ -2992,6 +2995,67 @@ bool Card::keepEarlierWork(int which) {
     left_ = was;
     if (ok) put_ = app::Toast::WorkSetAside;
     return ok;
+}
+
+// Two places a slot: its two saves, then what was left of it. Then the songs kept beside the slots, and the kept work
+// where it is not the song in hand.
+bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out) {
+    constexpr const char* kBeside[] = {"KEPT.DBP", "CRASH.DBP"};
+    constexpr int kSlotPlaces = 2 * kCardSlots, kWorkPlace = kSlotPlaces + (int)(sizeof kBeside / sizeof kBeside[0]);
+    out = {};
+    if (at > kWorkPlace || !mounted()) return false;
+    char path[40];
+    const auto ask = [&] {
+        const FRESULT r = f_open(&gFile, path, FA_READ);
+        if (r == FR_NO_FILE || r == FR_NO_PATH) return;
+        bool whole = false;
+        if (r == FR_OK) {
+            FileSource src(gFile);
+            out.uses |= app::namesSample(src, key, orKey, out.name, whole);
+            f_close(&gFile);
+        }
+        out.unread |= !whole;
+    };
+    if (at == kWorkPlace) {   // another evening's, when the card came in after the start
+        SlotFile w[2];
+        out.song = (uint8_t)at;
+        out.unread = !lookBoth(kWorkSlot, w);
+        const int now = newest(w);
+        if (now < 0 || (w[now].marked && workSeen_.is(w[now].generation, w[now].crc))) return true;
+        slotPath(path, kWorkSlot, kSlotExt[now]);
+        ask();
+        return true;
+    }
+    if (at >= kSlotPlaces) {
+        out.song = (uint8_t)at;
+        strcpy(path, ownPath(kBeside[at - kSlotPlaces]));
+        ask();
+        return true;
+    }
+    const bool left = at & 1;
+    int slot = at / 2;
+    out.song = (uint8_t)slot;
+    if (left && !readLefts()) out.unread = true;
+    if (left && !(lefts_ >> slot & 1)) return true;
+    if (left) slot += kLeftSlots;
+    SlotFile f[2];
+    const bool read = lookBoth(slot, f);
+    for (int i = 0; i < 2; ++i) {
+        slotPath(path, slot, kSlotExt[i]);
+        if (f[i].whole) ask();
+        out.unread |= f[i].unread || f[i].other;
+    }
+    out.unread |= !read;
+    return true;
+}
+
+app::FilesRead Card::dropFile(const char* path, bool now) {
+    if (!now && mounted() && !checked_ && !looked_) return app::FilesRead::More;
+    if (!path) return app::FilesRead::Whole;
+    if (!beginWrite()) return app::FilesRead::Failed;
+    const FRESULT r = f_unlink(path);
+    if (r == FR_LOCKED && !now) return app::FilesRead::More;
+    return r == FR_OK || r == FR_NO_FILE || r == FR_NO_PATH ? app::FilesRead::Whole : app::FilesRead::Failed;
 }
 
 bool Card::forgetLeft(int slot) { return deleteSlot(kLeftSlots + slot); }

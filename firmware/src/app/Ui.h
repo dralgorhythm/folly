@@ -186,7 +186,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // The demo plays by itself (app/UiShow.cpp); the first key or knob only ends it.
     bool startShow();   // false: says why not
     void playShow() override;
-    bool showing() const { return show_.on; }
+    bool showing() const override { return show_.on; }
     uint32_t showLoops() const { return show_.starts ? show_.starts - 1 : 0; }
 
     void cells(Cell out[8]) const;
