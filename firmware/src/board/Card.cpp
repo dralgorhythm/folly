@@ -2623,7 +2623,7 @@ namespace {
 struct SongInParts {
     SlotFile f[2];   // as they were at the start
     app::ProjectReader reader;
-    int slot = 0, which = -1;
+    int slot = 0, which = 0;   // all 0, as it lies in SDRAM
     bool fell = false, spoilt = false;
     uint8_t misses = 0;   // the file would not open: one failed transfer costs no song
     WorkMark work = {};
