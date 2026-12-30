@@ -14,13 +14,23 @@
 
 namespace gfx::page {
 
+static void silent(Canvas& cv, const SampleItem& s) {
+    footer(cv,
+           Text()
+               .add(s.name)
+               .add(s.gone      ? " IS NOT ON THE CARD"
+                        : s.bad ? " CAN'T BE READ"
+                                : "   (not loaded)")
+               .c_str());
+}
+
 // LOOP, and SLICE while slicing is off. The sampler's other pages are scenes (gfx/scenes/Beach.cpp).
 static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, const int16_t* pg) {
     const SampleLib& lib = ui.samples();
     if (!lib.count) return;
     const SampleItem& smp = lib.items[clampi(pg[0], 0, lib.count - 1)];
     if (!smp.data || !smp.length) {
-        footer(cv, (Text().add(smp.name).add("   (not loaded)")).c_str());
+        silent(cv, smp);
         return;
     }
     constexpr int kStep = scenes::kPx, W = kWidth, x0 = 30, w = W - 60,
@@ -304,7 +314,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                      views::backdropOf(core::unit::Sampler + kCast)};
         in.loopIn = (float)ui.shownValue(PG_LOOP, LP_IN) * (1.0f / 127.0f);
         scene(cv, in, kPartHex[ui.part()]);
-        if (smp && (!smp->data || !smp->length)) footer(cv, (Text().add(smp->name).add("   (not loaded)")).c_str());
+        if (smp && (!smp->data || !smp->length)) silent(cv, *smp);
         drawSoundLabel(cv, ui, f);
         return;
     }
@@ -329,7 +339,11 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         else if (pg[SLC_MODE] == SLICE_OFF) {
             drawSample(cv, ui, f, 0x6a6058, sp);
             caption(cv, "SLICING IS OFF: TURN MODE TO STEP OR SYNC");
-        } else footer(cv, "CUTTING THE SAMPLE");
+        } else if (const SampleItem* s =
+                       sp[0] >= 0 && sp[0] < ui.samples().count ? &ui.samples().items[sp[0]] : nullptr;
+                   s && (s->gone || s->bad))
+            silent(cv, *s);
+        else footer(cv, "CUTTING THE SAMPLE");
     } else if (page == PG_SAMP) {
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
         drawSampAmp(cv, ui, f, pg, acc);

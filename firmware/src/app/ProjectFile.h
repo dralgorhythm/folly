@@ -23,6 +23,7 @@ class ByteSource {
    public:
     virtual ~ByteSource() {}
     virtual bool read(void* data, size_t len) = 0;
+    virtual bool skip(size_t len);   // reads it, unless the source can do better
 };
 
 // Returns the byte count; 0: `room` is too small. `lib`: its samples' names go into the file; null writes none.
@@ -122,6 +123,8 @@ bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, Samp
              int* missing = nullptr);
 bool readHeader(ByteSource& in, FileHeader& h);   // checks magic, version, size
 void headerInfo(const FileHeader& h, SlotInfo& out);
+// What ProjectReader::missing() will say, from the file's start. Reads SMPL alone and checks no CRC. 0: no song too.
+int samplesMissing(ByteSource& in, const SampleLib& lib);
 
 bool packMore(ProjectPack& pack, const Project& pj, const SampleLib* lib);
 using ProjectHeader = FileHeader;   // what the slot list reads

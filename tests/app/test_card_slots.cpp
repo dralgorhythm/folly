@@ -45,6 +45,13 @@ struct FakeSv : CardStore {
     }
     const Project* peekSlot(int, int&) override { return nullptr; }
     void takePeek(Project&) override {}
+    bool left = false;
+    bool hasLeft(int, uint32_t) override { return left; }
+    int counts = 0, lacks = 2, leftLacks = 1;
+    int samplesMissing(int, bool left) override {
+        ++counts;
+        return left ? leftLacks : lacks;
+    }
     Project& draft() override {
         static Project p;
         return p;
@@ -79,6 +86,32 @@ static void listingTests() {
     si.bpm = 1;
     c.info(0, si);
     ok(si.bpm == 140, "a query hands out the cached copy");
+}
+
+static void missingTests() {
+    FakeSv sv;
+    sv.put(0, "TECHNO", 140);
+    CardSlots c(sv);
+    SlotInfo si;
+    ok(!c.countMissing(0) && !c.countMissing(1) && !sv.counts, "a slot not read yet, or empty, has nothing to count");
+    ok(c.info(0, si) && !si.missing && !sv.counts, "listing the songs counts no sample");
+    ok(c.countMissing(0) && c.info(0, si) && si.missing == 2, "asked for, it is there");
+    ok(!c.countMissing(0) && sv.counts == 1, "once");
+    sv.lacks = 0;
+    c.samplesChanged();
+    ok(c.countMissing(0) && c.info(0, si) && !si.missing, "the samples are back");
+    sv.lacks = 3;
+    c.readAgain();
+    c.has(0);
+    c.countMissing(0);
+    sv.left = true;
+    c.ensureRead();
+    ok(c.countMissing(0) && c.info(0, si) && si.left && si.missing == 1,
+       "of the changed song, once it is known there is one");
+    sv.left = false;
+    sv.lacks = 1000;
+    c.refresh(0);
+    ok(c.countMissing(0) && c.info(0, si) && si.missing == 255, "a new save is counted again, up to what a byte holds");
 }
 
 static void refreshTests() {
@@ -222,6 +255,7 @@ static void refreshAllTests() {
 
 int main() {
     listingTests();
+    missingTests();
     refreshTests();
     comingTests();
     pieceTests();

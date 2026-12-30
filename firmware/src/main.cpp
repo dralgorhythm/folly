@@ -217,6 +217,7 @@ static void newSamples() {
     gNewSamples = false;
     const int more = samples->foldersInMore();
     if (const int n = board::card.indexNew(*samples)) ui->say(app::Toast::SamplesAdded, n);
+    ui->samplesChanged();
     samplesLeftOut(more);
 }
 

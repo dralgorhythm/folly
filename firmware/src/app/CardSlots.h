@@ -56,6 +56,17 @@ class CardSlots {
         info_[i] = SlotInfo();
     }
 
+    // Asks the card once for a slot's `missing`, until the slot or the list of samples changes. True: it has changed.
+    bool countMissing(int i) {
+        if (!has_[i] || coming_ == i || !(toCount_ >> i & 1)) return false;
+        toCount_ &= ~(1u << i);
+        const int n = card_.samplesMissing(i, info_[i].left);
+        const uint8_t was = info_[i].missing;
+        info_[i].missing = (uint8_t)(n < 255 ? n : 255);
+        return info_[i].missing != was;
+    }
+    void samplesChanged() { toCount_ = kAll; }
+
     // Until re-read, info() const has the old ones. Skips the slot a song is on its way to: refresh(i) reads that.
     void readAgain() { toLook_ = toRead_ = coming_ >= 0 ? kAll & ~(1u << coming_) : kAll; }
 
@@ -121,9 +132,11 @@ class CardSlots {
         has_[i] = has;
         info_[i] = now;
         toLook_ &= ~(1u << i);
+        toCount_ |= 1u << i;
     }
     void lookForLeft(int i) {
         info_[i].left = has_[i] && card_.hasLeft(i, info_[i].save);
+        toCount_ |= 1u << i;   // it may be another of the slot's songs that comes next
         toRead_ &= ~(1u << i);
     }
 
@@ -135,7 +148,7 @@ class CardSlots {
     uint8_t other_[kCardSlots] = {};
     int8_t coming_ = -1;   // the slot takes() named; -1: none
     // a bit a slot: not looked at yet; not known yet if it was left with changes
-    uint32_t toLook_ = kAll, toRead_ = kAll;
+    uint32_t toLook_ = kAll, toRead_ = kAll, toCount_ = kAll;
 };
 
 }   // namespace app

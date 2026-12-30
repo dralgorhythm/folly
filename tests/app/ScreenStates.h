@@ -463,6 +463,15 @@ inline void handDeal(Rig& r) {
 }
 
 // cut by the firmware's own slicer at its attacks
+// Lane 1's sample is one the card lacks.
+inline void missSample(Rig& r) {
+    static char path[64];
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 && bytes < (int)sizeof path ? path : nullptr; };
+    app::setEngine(*r.pj, 0, core::unit::Sampler, engines::paramsOf);
+    r.pj->sounds[0].params[2] = r.pj->sounds[0].params[7] = 127;
+    r.pj->sounds[0].params[0] = (int16_t)r.lib->addMissing("Mine/Porch Break.wav");
+    r.sv.lib = r.lib;
+}
 inline void setupSlice(Rig& r) {
     const int kick = r.lib->find("@Kick 808"), snare = r.lib->find("@Snare Crack"), hat = r.lib->find("@Hat Closed");
     const SampleItem kItem = r.lib->items[kick < 0 ? 0 : kick], sItem = r.lib->items[snare < 0 ? 1 : snare],
@@ -1113,6 +1122,10 @@ inline const ScreenStateList& screenStates() {
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); }},
         {"project-unsaved", [](Rig& r) {
              r.sv.saveSlot(1, *r.pj); r.ui->startedOn({1, false}); r.key(Key::File); r.pj->bpm = 99; r.sv.now += 1000; r.ui->tick(); }},
+        {"project-missing", [](Rig& r) {
+             missSample(r); r.sv.saveSlot(1, *r.pj); r.ui->refreshCard(); r.key(Key::File); toRow(*r.ui, 1); r.sv.now += 1000; r.ui->tick(); }},
+        {"sample-missing", [](Rig& r) { missSample(r); r.soundPage(PG_SMP); }},
+        {"slices-missing", [](Rig& r) { missSample(r); r.soundPage(PG_SLC); r.ui->turn(0, 1); }},
         {"project-export", [](Rig& r) { r.key(Key::File); toRow(*r.ui, kCardSlots); }},
         // a punched sheet
         {"project-export-midi", [](Rig& r) { r.key(Key::File); toRow(*r.ui, kCardSlots); r.ui->turn(6, 1); r.ui->turn(6, 1); }},

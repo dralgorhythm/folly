@@ -198,7 +198,8 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             s.len = lib.items[it].length;
             s.sub.add(lib.cats[lib.items[it].cat]);
             // known once the sample has been loaded
-            if (lib.items[it].length) s.sub.add("  ").fixed(lib.seconds(it), 2).add(" s");
+            if (lib.items[it].gone) s.sub.add("  NOT ON THE CARD");
+            else if (lib.items[it].length) s.sub.add("  ").fixed(lib.seconds(it), 2).add(" s");
             for (int k = 0; k < kLanes; ++k)
                 if (samplerOf(pj, k) && sampleOf(pj, k) == it) {
                     s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1);

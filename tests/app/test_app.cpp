@@ -5406,9 +5406,19 @@ static void testSamplePaths() {
         MemSource again(bad), good(sink.bytes);
         ok(!readProject(again, *scratch, *out, &c, &missing) && c.count == listed,
            "a damaged file adds nothing to the samples listed");
+        const auto lacks = [](const std::vector<uint8_t>& file, const SampleLib& lib) {
+            MemSource s(file);
+            return samplesMissing(s, lib);
+        };
+        ok(lacks(sink.bytes, c) == 1 && lacks(sink.bytes, a) == 0 && c.count == listed,
+           "a song says what it misses before it is loaded, and lists nothing");
+        for (size_t cut = 0; cut < sink.bytes.size(); cut += 97)
+            if (const int n = lacks({sink.bytes.begin(), sink.bytes.begin() + (long)cut}, c); n < 0 || n > 1)
+                ok(false, "a cut file misses " + std::to_string(n));
         ok(readProject(good, *scratch, *out, &c, &missing) && missing == 1 && c.count == listed + 1 &&
                laneEd(*out, 0, 7).smp[0][0] == listed && !strcmp(c.items[listed].path, "Kick/Bravo.wav"),
            "a removed sample is listed by its path, and its lane keeps it");
+        ok(lacks(sink.bytes, c) == 1, "listed as missing, it is missing still");
         delete out;
         delete scratch;
     }
@@ -5421,6 +5431,20 @@ static void testSamplePaths() {
         r.sv.lib = &c;
         r.key(Key::Ok);
         ok(has(r.toast(), "SAMPLES MISSING: 1"), "loading on a card without the sample says so: " + r.toast());
+        r.memory();
+        const int row = r.ui->slot();
+        SlotInfo si;
+        r.ui->turn(4, -1);
+        r.ui->turn(4, 1);
+        r.ui->tick();
+        ok(r.ui->slot() == row && r.ui->slotInfo(row, si) && !si.missing, "a row passed over is not looked into");
+        r.sv.now += 1000;
+        r.ui->tick();
+        ok(r.ui->slotInfo(row, si) && si.missing == 1, "its row says so before a load");
+        r.sv.lib = &a;
+        r.ui->samplesChanged();
+        r.ui->tick();
+        ok(r.ui->slotInfo(row, si) && !si.missing, "the sample back in the list: nothing is missing");
     }
     // app/SampleCache.h
     {

@@ -20,6 +20,7 @@ struct SlotInfo {
     uint32_t save = 0;   // differs for every save
     bool left = false;
     bool other = false;   // empty but not free: another firmware's files
+    uint8_t missing = 0;   // samples its next load lacks; known once CardSlots::countMissing looked
     bool unread = false;   // the card did not answer: what the slot holds is not known
 };
 
@@ -74,6 +75,8 @@ class CardStore {
     virtual Left leftEnds(bool now) { return Left::Failed; }
     virtual bool hasLeft(int slot, uint32_t save) { return false; }
     virtual const Project* peekLeft(int slot, int& missing) { return nullptr; }
+    // How many samples that song names and this card lacks; no sample is read, nor the song checked. 0: can't say too.
+    virtual int samplesMissing(int slot, bool left) { return 0; }
     virtual bool slotHas(int slot, const Project& pj) { return false; }
     // why the card is not being written to (kNoToast: it is)
     virtual Toast cardProblem() { return kNoToast; }
