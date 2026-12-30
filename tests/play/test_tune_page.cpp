@@ -26,7 +26,7 @@ void ok(bool good, const char* what) {
 struct Singer {
     std::vector<float> own;   // TUNE_VOICE
     size_t at = 0;
-    float note = 0, phase = 0, age = 0, soft = 0;
+    float note = 0, phase = 0, age = 0, soft = 0, loud = 0.6f;
     float next() {
         if (!own.empty()) return at < own.size() ? own[at++] : 0.0f;
         if (note <= 0) return soft *= 0.99f;
@@ -35,7 +35,7 @@ struct Singer {
         phase += hz / kRate;
         phase -= floorf(phase);
         soft += 0.2f * ((phase - 0.5f) - soft);
-        return 0.6f * soft;
+        return loud * soft;
     }
 };
 
@@ -49,6 +49,7 @@ struct Page {
     FILE* film = nullptr;
     long samples = 0;
     int changed = 0;
+    bool asked = false;   // the main loop draws only then
 
     Page() {
         r.lane(kLane) = r.lane(0);
@@ -86,7 +87,9 @@ struct Page {
         static uint8_t arena[gfx::kFrameArenaBytes];
         gfx::Canvas cv(arena, sizeof arena);
         for (int k = 0; k <= fx::lane::kTuneMay; ++k) r.sv.levelsNow[(size_t)k] = d.level(state, k);
+        const uint32_t rev = r.ui->revision();
         r.ui->tick();
+        asked = r.ui->revision() != rev;
         r.ui->settle();
         gfx::drawScreen(cv, *r.ui);
         ok(!cv.overflowed(), "the page fits its list");
@@ -146,19 +149,19 @@ int main() {
     }
     p.pass(60);
     p.pass(1);
-    ok(p.changed == 0, "nobody sings: it stands still");
+    ok(p.changed == 0 && !p.asked, "nobody sings: it stands still, and is not drawn");
     const std::vector<uint16_t> empty = p.px;
 
     // PLAY is off, and somebody sings: a B, which F major hasn't, goes to the C or the A# next to it
     p.sing(58.4f, 20);
     int moved = 0;
-    for (int i = 0; i < 10; ++i) p.pass(1), moved += p.changed > 0;
+    for (int i = 0; i < 10; ++i) p.pass(1), moved += p.changed > 0 && p.asked;
     ok(moved >= 9, "PLAY is off and it moves with the voice");
     // the hill goes to the first note, and that is its seventh semitone
     ok(p.ridge(120 - 7 * 5, 46, 286) > 20, "a house stands at the note the voice is put on");
     p.sing(0, 80);
     p.pass(1);
-    ok(p.changed == 0, "nobody sings any more: it comes to rest");
+    ok(p.changed == 0 && !p.asked, "nobody sings any more: it comes to rest");
 
     // every knob shows on what was sung, though nothing sounds
     constexpr int kTunes = 2, kHarmony = 5, kEachSide = 3;   // LEVEL and WIDTH are the other voices'
@@ -199,6 +202,29 @@ int main() {
     p.pass(120);
     p.pass(1);
     ok(p.changed == 0, "after STOP it comes to rest");
+
+    // a voice that hardly comes in, far under it and then well over it
+    const auto asks = [&] {   // the word in the lane's colour, top right
+        int n = 0;
+        for (size_t y = 95; y < 115; ++y)
+            for (size_t x = 780; x < 936; ++x) n += p.px[y * gfx::kWidth + x] == gfx::rgb565(kPartHex[kLane]);
+        return n > 100;
+    };
+    ok(!asks(), "a voice that is loud enough is asked for nothing");
+    p.singer.loud = 0.012f;
+    p.sing(60.2f, 300);
+    ok(asks(), "one that hardly comes in: NEEDS GAIN");
+    p.sing(0, 60);
+    ok(asks(), "and it stays while the singer reaches for the knob");
+    p.r.pj->hears = 1;
+    p.sing(60.2f, 5);
+    ok(!asks(), "GAIN is the line input's: a lane that is heard has none");
+    p.r.pj->hears = 0;
+    p.singer.loud = 0.6f;
+    p.sing(60.2f, 5);
+    ok(!asks(), "loud enough again, the word goes");
+    p.sing(0, 200);
+    ok(!asks(), "and a rest does not bring it back");
 
     // a bar on another part of the hill, and STOP just after its bar line
     p.play();

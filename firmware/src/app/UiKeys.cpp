@@ -205,7 +205,7 @@ float Ui::valuesOf(int enc) const {
     if (is(Mode::Step, SourceMode::EuRotate)) return (float)lane().len;
     if (is(Mode::Step, SourceMode::Pick) || is(Mode::World, WorldMode::Seed)) return feel::kGlide;
     if (is(Mode::ProjectM, ProjectMode::NameChar) || is(Mode::Save, SaveMode::SvChar) ||
-        (is(Mode::Browse, BrowseMode::BrowseLane) && browseMode_.naming()))
+        is(Mode::Browse, BrowseMode::FileChar) || (is(Mode::Browse, BrowseMode::BrowseLane) && browseMode_.naming()))
         return feel::kLetters;
     float stop = 0.0f;
     if (placeOf(b, &stop) < 0.0f) return 0.0f;
@@ -473,11 +473,11 @@ const char* Ui::verbMarks() const {
     if (onSong()) return !onChanges() ? "SLOT" : ring ? "CHANGE" : nullptr;
     if (ps.mode == Mode::ProjectM) return "SONG";
     if (place() == Place::Fx) return ring ? "RESET" : "EFFECT";
+    if (ps.mode == Mode::Browse && browseMode_.files()) return "FILE";
     if (!ring) return nullptr;
     return onCables()                                    ? "CABLES"
         : onTaught()                                     ? "ROW"
         : ps.mode == Mode::Browse && browseKits()        ? "KIT"
-        : ps.mode == Mode::Browse && browseMode_.files() ? "FILE"
         : ps.mode == Mode::Browse && browseMode_.yours() ? "SOUND"
         : ps.mode == Mode::Mixer && mixPages().beside()  ? "RESET"
                                                          : nullptr;
@@ -646,7 +646,7 @@ const uint8_t* Ui::knobOrder() const {
         uint8_t from[8];
     };
     static constexpr Row kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{1, 5, 4, 7, 6, 0, 2, 3}},
-                         kSamplerAmp = {{0, 1, 2, 3, 4, 7, 6, 5}};
+                         kSamplerAmp = {{4, 7, 6, 5, 0, 1, 2, 3}};
     const Row* r = nullptr;
     const Place p = place();
     if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;

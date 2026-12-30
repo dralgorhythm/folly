@@ -6,6 +6,7 @@
 #include "app/FileRows.h"
 #include "app/SampleLib.h"
 #include "app/Fmt.h"
+#include "app/SongNames.h"
 #include "app/roles/CardFiles.h"
 
 // FILES, the stop left of KITS on SOUNDS: the card's own folders and files. A row rested on is heard; three bars opens
@@ -18,7 +19,7 @@ class Panel;
 class Dig {
    public:
     enum class State : uint8_t { Shut, Reading, Ready, NoCard, Failed };
-    enum Knob : uint8_t { Folder, Letter, Scroll, Scroll3, Ok, Room };
+    enum Knob : uint8_t { Folder, Letter, Scroll, Scroll3, Ok, Room, Char };   // while naming: CURSOR, NAME, ...
 
     explicit Dig(Panel& p) : p_(p) {}
 
@@ -28,6 +29,15 @@ class Dig {
     void move(int by);
     void press();   // three bars
     void clear();   // the small ring and three bars: asks, then deletes
+    void lift();   // C and three bars: the file in hand
+    // P and three bars: the file in hand gets its name in this folder, and three bars moves it there. It is copied and
+    // read back; the old one goes when no song, sound or kit has it
+    void paste();
+    bool naming() const { return naming_; }
+    const char* inHand() const { return from_; }   // its path; "": none
+    const char* newName() const { return to_ + stem_; }   // while naming, without .wav
+    int cursor() const { return cur_; }
+    int moving() const { return step_ == Step::No ? -1 : done_; }   // percent
     // UNDO. The file goes from the card only when FILES is left, or another one is deleted. False: nothing to bring
     // back
     bool back();
@@ -46,7 +56,7 @@ class Dig {
     const FileLook* look() const { return looked_ ? &look_ : nullptr; }
     int shown();   // Panel::shownSample: the file under the cursor joins the list
     int heard() const { return heard_; }   // its sample, for its picture; -1: none
-    // Who else plays the file under the cursor. Empty until it was asked to go
+    // Who else plays the file under the cursor. Empty until it was asked to go, or was moved
     void users(Str<32>& out) const;
     bool puts() const { return state_ == State::Ready && row_ < count() && kind(row_) == FileKind::Wav; }
 
@@ -63,13 +73,25 @@ class Dig {
         char key[kSamplePathMax], whole[kSamplePathMax];
         const char* path() const { return whole + 1; }
     };
-    bool names(int row, Names& out) const;   // false: no song can name it
+    bool names(const char* path, Names& out) const;   // false: no song can name it
+    bool names(int row, Names& out) const;
     bool songPlays(const Names& n) const;   // the song in hand
-    __attribute__((noinline)) bool gonePlays() const;   // its names lie on the stack only while it asks
+    __attribute__((noinline)) bool plays(const char* path) const;   // its names lie on the stack only while it asks
+    __attribute__((noinline)) bool listed(const char* path) const;
+    __attribute__((noinline)) bool mayGo();
     void hide(const char* path, bool on);
     static constexpr uint32_t kReadMs = 600;   // a press counts once the answer can have been read
     uint32_t knownAt_ = 0;
+    void asks();
     void look();   // through one more song or sound
+    void usersOf(Str<32>& out) const;
+    void go();   // the name is right
+    void carry();   // a file on its way: a piece a pass
+    void renames();
+    void arrives();   // it is there and reads back
+    void ends();
+    char* stem() { return to_ + stem_; }
+    int stemMost() const;   // letters
     void hidden();   // the file on its way out is no row
     bool goes(bool now);
     bool path(int row, char* to, size_t size) const;
@@ -94,6 +116,14 @@ class Dig {
     char user_[24] = "";
     char gone_[kSamplePathMax - 1] = "";   // deleted, and still on the card
     uint32_t goneAt_ = 0;   // Undo::newest then
+    char from_[kSamplePathMax - 1] = "", to_[kSamplePathMax - 1] = "";
+    enum class Step : uint8_t { No, Copies, Looks, Drops } step_ = Step::No;
+    bool naming_ = false;
+    bool here_ = false;   // the song in hand played it when it had arrived
+    uint8_t stem_ = 0, cur_ = 0;   // where to_'s file name begins
+    int done_ = 0;
+    char stays_[32] = "";   // who keeps the old one, of the file moved last
+    NameTurn made_;
 };
 
 }   // namespace app

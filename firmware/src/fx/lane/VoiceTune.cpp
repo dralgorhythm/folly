@@ -504,6 +504,8 @@ constexpr EffectDesc kVoiceTune = {core::unit::LaneVoiceTune,
                                    place,
                                    level,
                                    true,
-                                   needs};
+                                   needs,
+                                   kTuneHeard};
+static_assert(fitsCaps(kVoiceTune), "VOICE TUNE fits its unit");
 }   // namespace lane
 }   // namespace fx

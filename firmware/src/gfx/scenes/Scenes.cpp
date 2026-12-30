@@ -26,7 +26,7 @@ constexpr Row kScenes[] = {
     {core::unit::Grain, engines::grain::SAMPLE, engines::grain::TUNE, scenes::rainField},
     {core::unit::Prism, engines::prism::MODEL, engines::prism::CUTOFF, nullptr},
     // AMP: the same scene
-    {core::unit::Prism, engines::prism::ATTACK, engines::prism::ATTACK, nullptr},
+    {core::unit::Prism, engines::prism::ATK_CURVE, engines::prism::ATK_CURVE, nullptr},
     {core::unit::Bow, engines::bow::HAND, engines::bow::TUNE, scenes::nextDoor},
     {core::unit::Live, engines::live::PLAYS, engines::kNoParam, scenes::sliceOfCake},
 };

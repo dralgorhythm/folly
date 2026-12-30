@@ -246,25 +246,21 @@ void demoGround(const Project& pj, Ground& g, int which) {
         if (kWaiting[which][k]) waiting(pj, g, kWaits[k], kWaiting[which][k]);
 }
 
-// noinline: a page's key can lead to makeDemo from deep down, so the copies stay off the stack (tools/stack_check.py)
-[[gnu::noinline]] void soundsFromV0(Project& pj) {
+// In place, for the stack: a page's key can lead to makeDemo from deep down (tools/stack_check.py).
+void soundsFromV0(Project& pj) {
     struct From {
         int lane, v0;
     };   // its lane in DEMO V0
-    // STAB keeps V0's sends only
-    static constexpr From kFrom[] = {{D_PERC, 1}, {D_BASS, 0}, {D_STAB, 3}, {D_TUNE, 4}};
-    constexpr int kKept = (int)(sizeof(kFrom) / sizeof(kFrom[0]));
-    // not all ten: 2 KB of the stack
-    const Sound kept[kKept] = {pj.sounds[kFrom[0].v0], pj.sounds[kFrom[1].v0], pj.sounds[kFrom[2].v0],
-                               pj.sounds[kFrom[3].v0]};
-    const FxSettings fx = pj.fx;
-    for (int i = 0; i < kKept; ++i) {
-        const From& f = kFrom[i];
-        pj.sounds[f.lane] = kept[i];
-        memcpy(pj.fx.amp[f.lane], fx.amp[f.v0], sizeof fx.amp[0]);
-        memcpy(pj.fx.send[f.lane], fx.send[f.v0], sizeof fx.send[0]);
+    // TUNE first: PERC goes where it was. STAB keeps V0's sends only
+    static constexpr From kFrom[] = {{D_TUNE, 4}, {D_PERC, 1}, {D_BASS, 0}, {D_STAB, 3}};
+    static_assert(D_PERC == 4 && D_BASS > 4 && D_STAB > 4 && D_TUNE > 4, "none is written over before it is copied");
+    for (const From& f : kFrom) {
+        pj.sounds[f.lane] = pj.sounds[f.v0];
+        memcpy(pj.fx.amp[f.lane], pj.fx.amp[f.v0], sizeof pj.fx.amp[0]);
+        memcpy(pj.fx.send[f.lane], pj.fx.send[f.v0], sizeof pj.fx.send[0]);
     }
 }
+// noinline: `fresh` leaves the stack again
 [[gnu::noinline]] void freshFx(Project& pj, std::initializer_list<int> lanes) {
     FxSettings fresh;
     defaultFx(fresh);

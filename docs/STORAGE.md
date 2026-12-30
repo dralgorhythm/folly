@@ -62,7 +62,7 @@ The slot has no known switch for the slider on a card's side: a card with the sl
   and a save there is refused. A file that does not read beside one that does is a damaged save of ours, and the next save replaces it. Takes, exports and new
   presets only get a free name. The other names inside `MY FOLLY` (`PRESETS/INDEX.PIX`, `PRESET.JNL`, `CRASH.DBP`, `KEPT.DBP`, the `.TXT` files below) are the
   firmware's.
-- **A file of the player's is deleted only by the player**, in FILES on SOUNDS, one WAV at a time (`Card::dropFile`), and never before the card's check.
+- **A file of the player's is deleted only by the player**, in FILES on SOUNDS, one WAV at a time (`Card::dropFile`), and never before the card's check. Moving one deletes the old file only once the copy has read back the same (`Card::copySome`).
 - **What a computer leaves for itself is not read:** names that begin with a dot, and hidden and system files. A Mac puts a `._NAME.KIT` beside each
   `NAME.KIT`, and they sort first.
 - **A release is all in `/FOLLY`, and nothing of the player's is ever written there** (`shipped()` in `Card.cpp`, `tools/make_sd_content.py`), so an update
@@ -104,7 +104,7 @@ It names the save it was made from: once the slot holds another save it is ignor
   function (`app/NotesMark.h`). Any other such tape is only in UNDO, until the power goes, as is any song with every slot taken.
 
 **A sample a song names and the card lacks** stays in the song: its lane is silent and says so, a save names it again, and it plays once the file is back.
-PROJECTS counts them on the tape before a load. It reads only the part of the file with their names (`samplesMissing`, `ProjectFile.cpp`), once the row has rested.
+PROJECTS counts them on the tape before a load, and shows the lanes that play in the song, its key and its Worlds. All of it is read from the song's own file (`songTells`, `ProjectFile.cpp`), once the row has rested: a save holds no summary, so any older song tells the same.
 
 **The work in memory is kept too**, in `WORK.DBP` and `WORK.BAK`, written and checked as a project's two files are. Never while TEMP is held or a recording
 runs, and never to a slot.
