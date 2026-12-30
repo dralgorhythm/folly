@@ -23,3 +23,6 @@
     */src/fx/lane/Lamp.cpp.*(.text .text.*)
     */src/fx/lane/Phaser.cpp.*(.text .text.*)
     */src/fx/lane/Resonator.cpp.*(.text .text.*)
+    */src/fx/FxSection.cpp.*(.text .text.*)
+    */src/fx/FxDelay.cpp.*(.text .text.*)
+    */src/fx/FxPunch.cpp.*(.text .text.*)

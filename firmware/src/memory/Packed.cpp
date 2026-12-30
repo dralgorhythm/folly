@@ -1,7 +1,6 @@
 #include "memory/Packed.h"
 
 #include "main.h"
-#include <string.h>
 #include "memory/Mpu.h"
 #include "memory/PackedForm.h"
 #include "memory/SdramHeap.h"
@@ -20,13 +19,13 @@ void unpack() {
     const uint8_t* const form = _sidata + (_edata - _sdata);
     const uint32_t bytes = (uint32_t)(_epacked - _siitcm);
     const uint32_t code = (uint32_t)(uintptr_t)_packed_code;
-    // Its model, 57 KB, lies in ITCM, where nothing runs yet; 96 KB more in RAM_D1, in the room of the instrument,
-    // which is made later.
-    static_assert(sizeof(packed::Model) <= 64 * 1024 - 0x100, "ITCMRAM in the linker script");
-    packed::Second& second = *(packed::Second*)lent();
-    void* const first = _sitcm;
-    packed::Reader(*(packed::Model*)first, second, form + sizeof(uint32_t)).read(_siitcm, bytes, code);
-    memset(&second, 0, sizeof(second));
+    // Its model, 57 KB, lies in ITCM and 96 KB more in RAM_D1: where the sound's code goes afterwards, so nothing runs
+    // there yet.
+    static_assert(sizeof(packed::Model) <= 64 * 1024 - 0x100 && sizeof(packed::Second) <= 96 * 1024,
+                  "ITCMRAM, and the ASSERT for .d1code, in the linker script");
+    void *const first = _sitcm, *const second = _sd1code;
+    packed::Reader(*(packed::Model*)first, *(packed::Second*)second, form + sizeof(uint32_t))
+        .read(_siitcm, bytes, code);
     packed::turnCode(_siitcm, code, -1);
     if (packed::checksum(_siitcm, bytes) != *(const uint32_t*)form) Error_Handler();
     const uint32_t* from = (const uint32_t*)_siitcm;

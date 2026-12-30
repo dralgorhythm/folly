@@ -12,6 +12,7 @@ using core::rd32;
 
 constexpr uint32_t kBufferSectors = kCardCheckBuffer / 512, kEntry = 32;
 constexpr uint32_t kBad = 0x0FFFFFF7u, kEnd = 0x0FFFFFF8u;
+constexpr uint32_t kGoesOn = 0x80000000u;   // on a waiting cluster: its folder is half read, the word below says where
 }   // namespace
 
 const char* cardFaultName(CardFault f) {
@@ -36,7 +37,7 @@ void CardCheck::begin(SectorReader& disk, uint32_t cardSectors, uint32_t volume,
                       size_t mapBytes, uint32_t* folders) {
     report_ = CardReport{};
     fault_ = CardFault::None;
-    head_ = tail_ = sector_ = byte_ = mapBase_ = 0;
+    waiting_ = sector_ = byte_ = mapBase_ = 0;
     disk_ = &disk;
     cardSectors_ = cardSectors;
     part_ = volume;
@@ -142,8 +143,7 @@ void CardCheck::walk() {
     memset(map_, 0, mapBytes_);
     report_.files = report_.folders = 0;
     report_.tailCount = 0;
-    head_ = 0;
-    tail_ = 1;
+    waiting_ = 1;
     folders_[0] = root_;
     at_ = At::Folder;
 }
@@ -166,14 +166,24 @@ CardFault CardCheck::table() {
 }
 
 CardFault CardCheck::folder() {
-    if (head_ == tail_) {
+    if (!waiting_) {
         mapBase_ += (uint32_t)mapBytes_ * 8u;
         if (mapBase_ <= highest_) walk();
         else at_ = At::Done;
         return CardFault::None;
     }
+    cluster_ = folders_[--waiting_];
+    if (cluster_ & kGoesOn) {
+        cluster_ &= ~kGoesOn;
+        const uint32_t at = folders_[--waiting_];
+        sector_ = at / (kSector + 1);
+        byte_ = at % (kSector + 1);   // up to kSector: its sector is done
+        at_ = At::Entries;
+        return read(data_ + (cluster_ - 2) * perCluster_ + sector_, sectorBuf_, 1)
+            ? CardFault::None
+            : fault(CardFault::ReadFailed, cluster_);
+    }
     if (report_.folders == kCardCheckFoldersAll) return CardFault::TooManyFolders;
-    cluster_ = folders_[head_++ % kCardCheckFolders];
     sector_ = byte_ = 0;
     ++report_.folders;
     at_ = At::Entries;
@@ -198,9 +208,16 @@ CardFault CardCheck::entries(uint32_t reads) {
         const uint32_t start = rd16(d + 20) << 16 | rd16(d + 26), size = rd32(d + 28);
         if (d[11] & 0x10) {
             if (start < 2 || start >= clusters_) return fault(CardFault::BadFolder, c);
-            if (tail_ - head_ >= kCardCheckFolders) return CardFault::TooManyFolders;
-            folders_[tail_++ % kCardCheckFolders] = start;
-            continue;
+            const bool room = waiting_ < kCardCheckFolders - 2 * kCardCheckNested;
+            if (!room) {
+                if (waiting_ + 3 > kCardCheckFolders) return CardFault::TooManyFolders;
+                folders_[waiting_++] = sector_ * (kSector + 1) + byte_;
+                folders_[waiting_++] = c | kGoesOn;
+            }
+            folders_[waiting_++] = start;
+            if (room) continue;
+            at_ = At::Folder;
+            return CardFault::None;
         }
         ++report_.files;
         if (start == 0) {

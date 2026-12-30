@@ -40,6 +40,7 @@ What is wrong with the card is said once, when it is found out (`Card::problem`,
 | Full | Plays, keeps every song; a deleted song makes room at once | CARD FULL, and the keys that delete a song |
 | Locked in its own registers | Plays from it, writes nothing | THE CARD IS LOCKED: NOTHING CAN BE SAVED |
 | Damaged | Plays what reads, writes nothing | CARD ERROR: CHECK IT ON A COMPUTER |
+| More than 65,536 folders | Plays what reads, writes nothing | TOO MANY FILES |
 | Slow | Waits up to a second for each transfer; the specification allows a card half that | |
 
 The slot has no known switch for the slider on a card's side: a card with the slider at LOCK is written to all the same.

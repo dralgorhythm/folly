@@ -2,8 +2,6 @@
 #include "core/Cold.h"
 #include "fx/ReadLine.h"
 
-#include <string.h>
-
 namespace fx {
 
 DBOY_COLD void FxChorus::prepare(float sr) {
@@ -21,7 +19,7 @@ DBOY_COLD void FxChorus::prepare(float sr) {
 }
 
 void FxChorus::reset() {
-    memset(ring_, 0, sizeof(ring_));
+    ring_.assign(2 * kRing, 0.0f);   // the first time makes it
     for (int c = 0; c < 2; ++c) hpState_[c] = lp_[c] = 0.0f;
     w_ = 0;
     ret_.jump(0.0f);
@@ -59,7 +57,7 @@ float FxChorus::process(const float* inL, const float* inR, float* outL, float* 
     const float* in[2] = {inL, inR};
     float* out[2] = {outL, outR};
     float peak = 0.0f;
-    float* const ring[2] = {ring_[0], ring_[1]};
+    float* const ring[2] = {ring_.data(), ring_.data() + kRing};
     const float fb = fb_, hpA = hpA_, msToS = sr_ * 0.001f, lag = 0.5f * width_, inc = inc_;
     float hp[2] = {hpState_[0], hpState_[1]}, lp[2] = {lp_[0], lp_[1]};
     int w = w_;
