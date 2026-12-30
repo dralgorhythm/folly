@@ -15,7 +15,7 @@ class CardTimes {
     static constexpr int kFolders = 300, kInEach = 10;   // files of one byte
     static constexpr int kNames = 600;   // of 28 letters, in one folder
     static constexpr uint32_t kCopied = 1024u * 1024u;
-    static constexpr int kParts = 12;
+    static constexpr int kTimings = 12;
     void begin(int part, uint32_t now);
     // Main loop, once a pass. True: the part is over (one that listens ends with its time)
     bool step(app::Project& pj, app::SampleLib& lib, uint32_t now);

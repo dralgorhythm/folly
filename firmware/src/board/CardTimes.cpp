@@ -14,9 +14,9 @@ namespace board {
 namespace {
 // in the order of PartTour's kFiles
 enum class Job : uint8_t { Check, Folders, Clear, Names, List, Copy, Listen, Audition };
-constexpr Job kJobs[] = {Job::Check, Job::Folders, Job::Check, Job::Clear,  Job::Names,    Job::List, Job::List,
-                         Job::Copy,  Job::Copy,    Job::Clear, Job::Listen, Job::Audition};
-static_assert(sizeof(kJobs) / sizeof(kJobs[0]) == CardTimes::kParts, "a job a part");
+constexpr Job kJobs[] = {Job::Check, Job::Folders, Job::Check, Job::Clear, Job::Names,  Job::List,
+                         Job::List,  Job::Copy,    Job::Copy,  Job::Clear, Job::Listen, Job::Audition};
+static_assert(sizeof(kJobs) / sizeof(kJobs[0]) == CardTimes::kTimings, "a job a part");
 constexpr const char* kJobName[] = {"check", "folders", "clear", "names", "list", "copy", "listen", "audition"};
 constexpr uint32_t kSliceUs = 4000;   // a pass of Card's reads
 constexpr uint32_t kListMs = 25000;
@@ -227,8 +227,7 @@ bool CardTimes::copy() {
     if (at_ == 0) {
         crc = 0;
         if (reads && f_open(&gFrom, inFolder(writes ? kSource : kCopy), FA_READ) != FR_OK) failed(FR_DISK_ERR);
-        else if (writes &&
-                 f_open(&gTo, inFolder(reads ? kCopy : kSource), FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) {
+        else if (writes && f_open(&gTo, inFolder(reads ? kCopy : kSource), FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) {
             if (reads) f_close(&gFrom);
             failed(FR_DISK_ERR);
         }

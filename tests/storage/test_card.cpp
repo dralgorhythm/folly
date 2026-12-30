@@ -3049,7 +3049,7 @@ static void testFileTimes() {
     uint32_t now = 1000;
     char line[600];
     const auto gone = [&] { return f_stat(board::CardTimes::kFolder, &fi) == FR_NO_FILE; };
-    for (int part = 0; part < board::CardTimes::kParts; ++part) {
+    for (int part = 0; part < board::CardTimes::kTimings; ++part) {
         t.begin(part, now);
         for (const uint32_t from = now; now - from < 60000 && !t.step(*pj, own, now);) {
             now += 5;

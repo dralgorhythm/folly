@@ -304,7 +304,7 @@ int main() {
             t.cut();
             check(t.step(*r.ui, *r.pj, r.tp, r.sv.now), name + ": ends with its work");
         }
-        check(t.done() && n == board::CardTimes::kParts, std::to_string(n) + " parts for the card's files");
+        check(t.done() && n == board::CardTimes::kTimings, std::to_string(n) + " parts for the card's files");
     }
     for (const auto kind : {board::PartTour::Vending, board::PartTour::Mirror}) {
         Rig r;

@@ -985,7 +985,7 @@ constexpr Part kFiles[] = {
     {"SAMPLES IN THEIR PLACE", kListenSecs, overSong},
     {"SAMPLES FROM THE PREVIEW", kListenSecs, overSong},
 };
-static_assert(sizeof(kFiles) / sizeof(kFiles[0]) == CardTimes::kParts, "a part a job");
+static_assert(sizeof(kFiles) / sizeof(kFiles[0]) == CardTimes::kTimings, "a part a job");
 struct List {
     const Part* part;
     int n;
