@@ -590,7 +590,8 @@ int FxPlate::clearSome(int samples, int at) {
     const int total = kShort + mask_ + 1;
     const int end = at + samples > total ? total : at + samples;
     for (int k = at; k < end;) {   // short_, then ring_
-        float *p = k < kShort ? short_ + k : ring_ + k - kShort, *const to = p + ((k < kShort && end > kShort ? kShort : end) - k);
+        float *p = k < kShort ? short_ + k : ring_ + k - kShort,
+              *const to = p + ((k < kShort && end > kShort ? kShort : end) - k);
         k += (int)(to - p);
         for (; p < to; ++p) *p = 0.0f;
     }
