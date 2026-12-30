@@ -176,6 +176,7 @@ class Card {
     bool slotHas(int slot, const app::Project& pj, const app::SampleLib& lib);
     app::Left leftEnds(bool now);
     bool leftGoes() const { return leftGoes_; }   // keepSome is at it
+    bool forgetLeft(int slot);
     bool hasLeft(int slot, uint32_t save = 0);   // of that save (0: the slot's current one)
     Work loadWork(app::Project& pj, app::Project& scratch, app::SampleLib& lib, app::WorkPlace& at, int& missing);
     // The check the first write needs, about `reads` reads at a time, writing nothing. Call every pass after a start of

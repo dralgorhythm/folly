@@ -378,6 +378,7 @@ bool makeDemo(Project& pj) {
     pj.sounds[D_TOM].movers[0] = moverOn(MSRC_VEL, MTGT_LEVEL, kTomHeld, MFOL_PER_HIT);
     // BROKEN TOY, its TONE down so the lane is no louder
     putLaneEffect(pj, D_BELL, 0, {core::unit::LaneDelay, {500, 2, 11, 500, 600, 450, 0, 400, 750}});
+    memset(pj.name, 0, sizeof(pj.name));   // the song's mark counts what lies after the name
     strcpy(pj.name, "DEMO");
     pj.bpm = 100;
     pj.swing = kSwing58;

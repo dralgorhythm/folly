@@ -2853,6 +2853,11 @@ static void testLeft() {
                   before(4) == m - 1 && loaded(4) == m);
         }
         CHECK(start() && before(4) == 23 && loaded(4) == 24);
+        long wrote = sd::stats.sectorsWritten;
+        CHECK(leaves(4, 23) == Left::Same && left(4) == -1 && sd::stats.sectorsWritten == wrote);   // only listened to
+        CHECK(leaves(4, 30) == Left::Kept && left(4) == 30);
+        CHECK(board::card.forgetLeft(4) && left(4) == -1 && loaded(4) == 24 && before(4) == 23);
+        CHECK(start() && left(4) == -1 && loaded(4) == 24);
         // opened and saved, it is the newest, and the one it was opened over is the save before
         before(4);
         CHECK(board::card.saveSlot(4, *pj, *lib) && loaded(4) == 23 && before(4) == 24);

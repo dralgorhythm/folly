@@ -2481,6 +2481,11 @@ Card::Keep Card::keepSome() {
             if (!ok) break;
             gKeep.of = {{'L', 'E', 'F', 'T'}, f[newest(f)].generation, f[newest(f)].save};
             memcpy(gKeepBytes + gKeep.projectBytes - sizeof(gKeep.of), &gKeep.of, sizeof(gKeep.of));
+            // the save before, only listened to: the card has it
+            if (const SlotFile& old = f[1 - newest(f)]; old.whole && old.marked &&
+                old.projectBytes + sizeof(gKeep.of) == gKeep.projectBytes &&
+                old.crc == crc32(gKeepBytes, old.projectBytes))
+                return leftIs(app::Left::Same);
             gKeep.step = KeepJob::Look;
             break;
         }
@@ -2890,6 +2895,7 @@ bool Card::keepEarlierWork(int which) {
     return ok;
 }
 
+bool Card::forgetLeft(int slot) { return deleteSlot(kLeftSlots + slot); }
 // The older file goes first: a power cut between the two leaves the project as it was.
 bool Card::deleteSlot(int slot) {
     if (leftGoes_ && gKeep.slot == slot) dropLeft();

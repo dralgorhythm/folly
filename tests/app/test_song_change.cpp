@@ -2996,6 +2996,162 @@ static void testShowUnderCheck() {
     }
 }
 
+// A slot's two saves and the song with changes: none comes in another's place, whatever is pressed around them.
+static void testLastSave() {
+    for (const bool playing : {false, true}) {
+        const std::string how = playing ? ", playing" : ", stopped";
+        std::vector<uint8_t> first, second;
+        const auto edit = [](Rig& r) {
+            tapKey(r, Key::Lane);
+            change(r);
+        };
+        const auto begins = [&](Rig& r) {
+            makeFactoryProject(5, *r.made);
+            r.sv.saveSlot(4, *r.made);
+            r.ui->refreshCard();
+            bring(r, false, 3);
+            edit(r);
+            tapKey(r, Key::File);
+            toRow(*r.ui, 3);
+        };
+        const auto save = [&](Rig& r) {
+            if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
+            toRow(*r.ui, 3);
+            r.ui->keyDown(Key::Shift);
+            tapKey(r, Key::Ok);
+            r.ui->keyUp(Key::Shift);
+        };
+        const auto plays = [&](Rig& r) {
+            if (!playing) return;
+            r.play();
+            r.to(2);
+        };
+        const auto picks = [&](Rig& r) {   // LAST SAVE, not yet pressed
+            if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
+            toRow(*r.ui, 3);
+            saidIn(r, 1100);
+            r.ui->turn(2, -1);
+            ok(r.ui->saveBefore() != nullptr, "(LAST SAVE is there)" + how);
+        };
+        const auto now = [](Rig& r) { return bytesOf(r, r.ui->clean()); };
+        const auto ready = [&](Rig& r) {
+            begins(r);
+            save(r);
+            saidIn(r, 1100);
+            edit(r);
+            save(r);
+            first = r.sv.before[3];
+            second = r.sv.card[3];
+            ok(!first.empty() && first != second && now(r) == second, "(two saves)" + how);
+            saidIn(r, 1100);
+            plays(r);
+        };
+        const auto brings = [&](Rig& r) {
+            picks(r);
+            tapKey(r, Key::Ok);
+            if (playing) lands(r);
+        };
+        {
+            Rig r;
+            ready(r);
+            brings(r);
+            ok(now(r) == first, "LAST SAVE brings it" + how);
+            saidIn(r, 1500);
+            bring(r, playing, 4);
+            saidIn(r, 3000);
+            ok(r.sv.left[3].empty(), "only listened to, it is no song with changes" + how);
+            bring(r, playing, 3);
+            ok(now(r) == second, "and the slot brings the newest" + how);
+            brings(r);
+            edit(r);
+            const auto changed = now(r);
+            bring(r, playing, 4);
+            saidIn(r, 3000);
+            ok(leftIn(r, 3) == changed, "changed, it is kept" + how);
+        }
+        {
+            Rig r;
+            ready(r);
+            edit(r);
+            bring(r, playing, 4);
+            saidIn(r, 3000);
+            bring(r, playing, 3);
+            saidIn(r, 3000);
+            bring(r, playing, 3);
+            ok(now(r) == second && !r.sv.left[3].empty(), "(as saved, with changes beside it)" + how);
+            saidIn(r, 3000);
+            save(r);
+            ok(r.ui->asking() && !r.sv.left[3].empty(), "a save asks before it drops them" + how);
+            saidIn(r, 500);
+            save(r);
+            ok(r.sv.left[3].empty() && r.sv.card[3] == second && r.sv.before[3] == first,
+               "and drops them, though the song is saved already: " + r.toast() + how);
+            bring(r, playing, 4);
+            bring(r, playing, 3);
+            ok(now(r) == second, "so the song just saved is what comes" + how);
+        }
+        {
+            Rig r;
+            ready(r);
+            r.sv.leftLate = true;
+            edit(r);
+            brings(r);
+            saidIn(r, 200);
+            save(r);
+            ok(r.ui->asking() && r.sv.card[3] == second, "changes on their way to the card count: it asks" + how);
+        }
+        {
+            Rig r;
+            ready(r);
+            edit(r);
+            const auto changed = now(r);
+            r.sv.cardChecks = true;
+            save(r);
+            saidIn(r, 500);
+            ok(r.ui->saveWaits(), "(a save waits)" + how);
+            brings(r);
+            r.sv.cardChecks = false;
+            saidIn(r, 3000);
+            ok(now(r) == first && r.sv.card[3] == second && r.sv.before[3] == first && leftIn(r, 3) == changed,
+               "a save that waits doesn't write over the one asked for; the song stays beside the slot" + how);
+        }
+        {
+            Rig r;
+            ready(r);
+            edit(r);
+            r.sv.cardChecks = true;
+            save(r);
+            saidIn(r, 500);
+            r.sv.cardChecks = false;
+            for (int i = 0; i < 100 && r.ui->saveWaits(); ++i) r.block();
+            tapKey(r, Key::Ok);
+            if (playing) lands(r);
+            ok(!has(r.toast(), "SAVED: "), "a save that waited swallows no key: " + r.toast() + how);
+        }
+        if (!playing) continue;
+        {
+            Rig r;
+            ready(r);
+            picks(r);
+            tapKey(r, Key::Ok);
+            save(r);
+            ok(has(r.toast(), "LAST SAVE IS COMING") && r.sv.before[3] == first,
+               "a save doesn't write over the one that waits for its bar: " + r.toast());
+            lands(r);
+            ok(now(r) == first && r.ui->loadedSlot() == 3, "which lands, of its slot");
+        }
+        {
+            Rig r;
+            ready(r);
+            picks(r);
+            tapKey(r, Key::Ok);
+            tapKey(r, Key::Stop);
+            for (int i = 0; i < 50; ++i) r.block();
+            ok(now(r) == first, "STOP before its bar: LAST SAVE comes all the same");
+        }
+    }
+}
+
 // The show has the player's song in the card's room: the first touch brings it back, whatever the card did.
 static void testCardUnderShow() {
     enum { Same, Other, Empty, Unkept };
@@ -3235,6 +3391,7 @@ static void everything() {
     testCardOutAgain();
     testStopMeanwhile();
     testChosenAgainAfterStop();
+    testLastSave();
     testTapePlays();
 }
 

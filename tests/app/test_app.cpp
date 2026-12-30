@@ -5146,6 +5146,16 @@ static void testProjectFile() {
         ok(si.bpm == 99, "UNDO leaves the saved file");
     }
     {
+        Rig n;
+        n.memory(2);
+        n.saves();
+        memset(n.pj->name, 0, sizeof(n.pj->name));
+        n.saves();
+        SlotInfo si;
+        ok(n.sv.slotInfo(2, si) && si.name[0] && si.name[0] != ' ',
+           "all its letters taken off, it gets a made-up name");
+    }
+    {
         const auto older = r.sv.before[2];
         r.pj->bpm = 99;
         r.ui->startedOn({2, false});

@@ -353,6 +353,10 @@ struct WebServices : HostServices {
         if (leftFresh) changed.insert(songFile(leftTo));
         changed.insert(leftFile(leftTo));
     }
+    bool forgetLeft(int slot) override {
+        changed.insert(leftFile(slot));
+        return HostServices::forgetLeft(slot);
+    }
     bool deleteSlot(int slot) override {
         if (unreadable(slot) || !HostServices::deleteSlot(slot)) return false;
         changed.insert(songFile(slot));

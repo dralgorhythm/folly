@@ -480,9 +480,9 @@ The big one is the sound you hear. An amber ring means it is only on trial.
 - `ALTERNATES` offers other sounds for the same job, picked to suit the kit.
 
 ### Save your own
-- **A sound**: on {{key:SOUNDS}} or any sound page, hold {{key:PRINT}} and press {{key:OK}}. It has a name from the song, `Paper Bass`; {{key:OK}} saves it. A sound of yours is replaced, after a second press; `SAVE AS` makes a new one.
-- **All ten as a kit**: the same on `KITS`. The effects go with them.
-- `NAME` makes up another name. `CURSOR` and `CHARACTER` type yours.
+- **A sound**: on {{key:SOUNDS}} or any sound page, hold {{key:PRINT}} and press {{key:OK}}. {{key:OK}} again saves it as `Paper Bass`, after the song. Yours is replaced, after another press; `SAVE AS` makes a new one.
+- **All ten as a kit**: {{key:PRINT}} + {{key:OK}} on `KITS`, then {{key:OK}}. Effects go too.
+- `NAME` makes up another; `CURSOR` and `CHARACTER` type yours.
 - **Delete a kit of yours**: go to it, hold {{key:CLEAR}} and press {{key:OK}}, twice. {{key:UNDO}} straight after brings it back.
 
 ### Three keys for one sound
