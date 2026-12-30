@@ -17,10 +17,13 @@ static void folderMark(Canvas& cv, int x, int y, uint32_t c) {
 static int laneMarks(Canvas& cv, const Ui& ui, int row, int right, int y) {
     char key[kSamplePathMax];
     if (!ui.browse().dig().key(row, key)) return right;
+    Str<2 * kSamplePathMax> whole;   // its key where FOLLY/SAMPLES has one of the same name
+    whole.ch('/').add(ui.browse().dig().folder()).ch('/').add(ui.browse().dig().name(row));
     const SampleLib& lib = ui.samples();
     for (int l = kLanes - 1; l >= 0; --l) {
         const int s = samplerOf(ui.project(), l) ? sampleOf(ui.project(), l) : -1;
-        if (s < 0 || s >= lib.count || !lib.items[s].path || strcasecmp(lib.items[s].path, key)) continue;
+        const char* const path = s < 0 || s >= lib.count ? nullptr : lib.items[s].path;
+        if (!path || (strcasecmp(path, key) && strcasecmp(path, whole.c_str()))) continue;
         Text no;
         no.num(l + 1);
         right -= 24;

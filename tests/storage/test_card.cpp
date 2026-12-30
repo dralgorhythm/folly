@@ -3656,7 +3656,7 @@ static void testFullSampleList() {
         new (lib) SampleLib;
         CHECK(board::card.indexSamples(*lib) == kCardSamples);
         board::card.openPool();
-        CHECK(board::card.loadSlot(6, *pj, *scratch, *lib, missing) && missing == cap::kLanes);
+        CHECK(board::card.loadSlot(6, *pj, *scratch, *lib, missing) && missing == 0);
         for (int l = 0; l < cap::kLanes; ++l) {
             const int i = pj->sounds[l].params[0];
             CHECK(i >= kCardSamples && board::card.ensureLoaded(*lib, i) == board::Card::Load::Ok &&
@@ -4887,6 +4887,10 @@ static void testFiles() {
     wav("MUSIC/top.wav", 500, 700);
     wav("MUSIC/._top.wav", 500, 700);
     wav("Sample/Mine/Own.wav", 700, 700);
+    f_mkdir("FOLLY");
+    f_mkdir("FOLLY/SAMPLES");
+    wav("Sample/Twin.wav", 600, 700);
+    wav("FOLLY/SAMPLES/Twin.wav", 4000, 700);
     putFile("MUSIC/kicks/broken.wav", {1, 2, 3, 4});
     putFile("MUSIC/Notes.txt", {65, 66, 67});
     const std::string tags = "Deep.wav\tKICK\t-\t-\t-\t-\t-6.0\n";
@@ -4944,6 +4948,21 @@ static void testFiles() {
     CHECK(hear(lib->fileAt("MUSIC/kicks/broken.wav", false)) == -1);
     CHECK(hear(lib->fileAt("MUSIC/kicks/deaf.WAV", false)) == 2000);
     CHECK(lib->fileAt("sample/mine/own.wav", false) == lib->find("Mine/Own.wav"));
+
+    // the same name in both folders: each is its own file
+    const int theirs = lib->fileAt("FOLLY/SAMPLES/Twin.wav", false), mine = lib->fileAt("Sample/Twin.wav", false);
+    CHECK(theirs != mine && hear(theirs) == 4000 && hear(mine) == 600);
+    // on the card, and not in the list: no song lacks it, and a sound finds it
+    wav("Sample/Mine/Late.wav", 800, 700);
+    CHECK(!lib->lacks("Mine/Late.wav") && lib->lacks("Mine/None.wav") && lib->lacks("/MUSIC/none.wav"));
+    setSampleLib(lib);
+    const int late = listedSample("Mine/Late.wav"), top = listedSample("/MUSIC/top.wav");
+    CHECK(late == listed && top == listed + 1 && hear(late) == 800 && hear(top) == 500 && lib->count == listed + 2);
+    CHECK(listedSample("/MUSIC/top.wav") == top && listedSample("/MUSIC/none.wav") == -1 &&
+          listedSample("*none.wav") == -1);
+    setSampleLib(nullptr);
+    CHECK(f_unlink("Sample/Mine/Late.wav") == FR_OK);
+    start();
 
     // a folder half read, and the card is written to
     rows.begin(room, sizeof room);

@@ -288,6 +288,13 @@ void SaveMode::commit() {
         p_.dirty();
         return;
     }
+    const Sound& so = p_.sound();
+    // a sound's file has little room for it, and a "/" path cut short is found in no list
+    if (const int s = core::playsSample(so.engine) ? so.params[0] : -1; s >= 0 && s < p_.samples().count)
+        if (const char* const at = p_.samples().items[s].path; at && at[0] == '/' && strlen(at) > kPresetSampleMax) {
+            p_.say(Toast::PathTooLong);
+            return;
+        }
     const bool replace = replaces();
     if (replace) {   // OK again within four seconds
         const bool armed = armUntil_ != 0 && (int32_t)(p_.clock().nowMs() - armUntil_) < 0;
