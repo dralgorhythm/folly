@@ -31,7 +31,8 @@ Lints over every preset:
     E1 role coverage   every role in "bar" has at least that many presets, from at least two engines
     E4 level           loudness at rest within +-3 dB of its role's target ("targets", LUFS, tools/phrase_level.py)
     E6 range           at rest: sound, no NaN, no peak over 0 dBFS. Each knob on the EXCITE and BODY faces, alone at 0
-                       32 64 96 127: peak over -60 dBFS (a level knob is exempt) and at most +3 dBFS, no NaN. Swept at
+                       32 64 96 127: peak over -60 dBFS (a level knob and a struck
+                       engine's ATTACK are exempt) and at most +3 dBFS, no NaN. Swept at
                        "sweep_targets", a fixed louder level, so a trim hides no fault. "waivers" names an engine's own
                        bad spot ("MODAL TUNE 127": why); one that waives nothing fails
 Lints over the factory kits, each sound at the root its Starter's lane plays:
@@ -59,7 +60,7 @@ PACKS = os.path.join(REPO, "content", "packs")
 BUILT_IN = 12   # app/SampleLib.cpp buildFactorySamples: preset_lab numbers a preset's card samples from here
 LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_lab"))
 # the factory engine blocks: 704.. GRAIN's, 880..888 PRISM sounds that move; 800..879 are PRISM's own (content/prism)
-ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (880, 899), (32001, 32048), (32073, 32090), (704, 799))
+ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (880, 899), (32001, 32048), (32073, 32090), (32113, 32120), (704, 799))
 ID_HI = ID_BLOCKS[-1][1]
 # for a build that is not main's: refused in a tree headed for main (docs/PRESETS_AND_WAVETABLES.md)
 ID_KEPT = id_ranges.PRESETS_KEPT
@@ -71,6 +72,7 @@ FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc"
 KEYS = {"id", "name", "role", "pole", "sound", "set", "colour", "voices", "about", "sample", "pitch", "movers"}
 # The lab's hits are at velocity 113, where dsp::velGain is 1.
 POSITIONS = (0, 32, 64, 96, 127)
+STRUCK = ("DRUM", "METAL", "MODAL", "STRING")  # engines whose body falls by itself (engines/Amp.h)
 SILENT_DB, SWEEP_PEAK_DB, LEVEL_TOL = -60.0, 3.0, 3.0
 RENDER_MS, SWEEP_MS = 1500, 600
 PM_LEVEL = 16   # app/PresetFile.h: the file carries its LEVEL
@@ -371,7 +373,9 @@ def lint(data, engs, colour, errs, notes):
         level = knob.startswith("LEVEL") or knob.endswith(" LEVEL") or knob == "GAIN"
         if m[0] != m[0] or m[1] != m[1]:
             errs.append("E6 %s: %s at %s gives NaN" % (pid, knob, pos)); continue
-        bad = ("silent" if m[0] < SILENT_DB and not (level and pos == "0") else
+        # a swell longer than the body it opens over: nothing is left to hear, and AMP's picture shows that
+        swell = knob == "ATTACK" and eng_of[pid] in STRUCK
+        bad = ("silent" if m[0] < SILENT_DB and not (level and pos == "0") and not swell else
                "%.1f dBFS (over %+.0f)" % (m[0], SWEEP_PEAK_DB) if m[0] > SWEEP_PEAK_DB and not level else None)
         key = "%s %s %s" % (eng_of[pid], knob, pos)
         if bad and key in waivers:

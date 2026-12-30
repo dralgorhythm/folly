@@ -15,3 +15,7 @@ metal.12 HI_RES
 metal.13 HI_DECAY
 metal.14 HI_LEVEL
 metal.15 VEL_BRIGHT
+metal.16 ATTACK
+metal.17 DECAY
+metal.18 SUSTAIN
+metal.19 RELEASE

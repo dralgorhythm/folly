@@ -7,6 +7,9 @@
 #include <math.h>
 #include <string.h>
 
+#include <initializer_list>
+
+#include "engines/Amp.h"
 #include "engines/EngineDsp.h"
 #include "engines/Exciter.h"
 #include "engines/Wood.h"
@@ -56,6 +59,7 @@ struct Patch {
     wood::Wood box;   // WOOD and BOX
     uint8_t boxed, taps, points;   // shed: 1 tap (TUBE snaps to its nearer end), 2 points (linear)
     exciter::Patch ex;
+    amp::Patch hand;
 };
 
 // All-zero bytes are idle. With w = hist = 0 no sample is read before this voice wrote it, so the arena never needs
@@ -72,8 +76,13 @@ struct Voice {
     uint32_t w, hist;   // the next sample's index; samples written in this voice's life (at most kLine)
     int32_t pickWait, period, quiet, fade, ctl;
     float blockPeak;
+    struct {
+        uint32_t at, n;
+    } lower[2 * kMaxTaps];   // stretches of the line the envelope has still to bring down, to `lowTo`
+    float lowTo;
     dsp::Level lv;
-    uint8_t nt, ont, lane, active, fresh, exciting, slow, let;
+    amp::State hand;
+    uint8_t nt, ont, lane, active, fresh, exciting, slow, let, lowering;
     uint8_t points;   // this hit's: Hermite weights read as linear ones, after a shed, make the loop grow
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "String patch over the cap");
@@ -230,6 +239,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.line = static_cast<float*>(ctx.arena);
     P.sr = ctx.sampleRate;
     P.invSr = 1.0f / P.sr;
+    amp::compile(v + ATTACK, P.sr, P.hand);
     P.baseHz = dsp::hzOfTune(v[TUNE]);
     P.decayS = (float)(v[DECAY] > 1 ? v[DECAY] : 1) * 0.001f;
     P.loss = lean::fclamp((float)v[DAMP] * 0.00025f, 0.0f, 0.25f);
@@ -257,7 +267,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
 
 void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     Voice& v = *static_cast<Voice*>(voice);
-    (void)patch;
+    const bool sounding = v.active;
     if (!v.active) memset(&v, 0, sizeof v);   // a re-strike adds to the ringing string
     v.vel = dsp::velGain(ev.vel);
     v.hard = dsp::hardOf(ev.vel);
@@ -268,15 +278,20 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.place = exciter::landing(ev.lane, ev.tick);
     v.let = 0;
     v.lv = dsp::Level{};   // reads at least the velocity until measured
+    amp::start(v.hand, static_cast<const Patch*>(patch)->hand, sounding, ev.gate);
     v.active = 1;
     v.fresh = 1;   // only render() has the listens
 }
 
-void release(void* voice) { static_cast<Voice*>(voice)->let = 1; }   // LET GO; without it DECAY ends the hit
+void release(void* voice) {
+    Voice& v = *static_cast<Voice*>(voice);
+    v.let = 1;   // LET GO
+    amp::release(v.hand);
+}   // without either DECAY ends the hit
 
 float level(const void* voice) {
     const Voice& v = *static_cast<const Voice*>(voice);
-    return v.active ? v.lv.value(v.vel) : 0.0f;
+    return v.active ? v.lv.rising(v.hand.stage == amp::kRising, v.vel) : 0.0f;
 }
 
 inline bool sameTaps(const Tap* a, int na, const Tap* b, int nb) {
@@ -284,6 +299,41 @@ inline bool sameTaps(const Tap* a, int na, const Tap* b, int nb) {
     for (int i = 0; i < na; ++i)
         if (a[i].d != b[i].d || memcmp(a[i].c, b[i].c, sizeof a[i].c) != 0) return false;
     return true;
+}
+
+// The next m samples of each stretch.
+void lowerLine(Voice& v, float* line, uint32_t m) {
+    uint32_t left = 0;
+    for (auto& s : v.lower) {
+        const uint32_t k = m < s.n ? m : s.n;
+        for (uint32_t j = 0; j < k; ++j) line[(s.at + j) & kMask] *= v.lowTo;
+        s.at += k;
+        left |= s.n -= k;
+    }
+    v.lowering = left != 0;
+}
+// A period at once is too much for one block, so each read has a stretch, from its oldest point to the next read's,
+// and lowerLine() goes ahead of all of them.
+void lowerFrom(Voice& v, float* line, float to) {
+    uint32_t age[2 * kMaxTaps] = {};
+    int n = 0;
+    const auto add = [&](const Tap* t, int nt) {
+        for (int k = 0; k < nt; ++k) {
+            uint32_t a = (uint32_t)t[k].d + 1u;
+            if (a > v.hist) a = v.hist;
+            int i = n++;
+            for (; i > 0 && age[i - 1] < a; --i) age[i] = age[i - 1];
+            age[i] = a;
+        }
+    };
+    add(v.tap, v.nt);
+    if (v.fade > 0) add(v.old, v.ont);
+    for (int i = 0; i < 2 * kMaxTaps; ++i) {
+        v.lower[i].at = v.w - age[i];
+        v.lower[i].n = age[i] - (i + 1 < 2 * kMaxTaps ? age[i + 1] : 0u);
+    }
+    v.lowTo = to;
+    lowerLine(v, line, kPoints - 1);
 }
 
 // Reads the listens, once a hit.
@@ -310,6 +360,7 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     v.exciting = 1;
     Tap t[kMaxTaps];
     const int nt = tapsFor(P, L, t);
+    if (v.lowering) lowerLine(v, P.line, kLine);   // two hits within a period
     if (v.hist > 0 && !sameTaps(t, nt, v.tap, v.nt)) {   // a new pitch on a ringing string
         memcpy(v.old, v.tap, sizeof v.old);
         v.ont = v.nt;
@@ -317,6 +368,11 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     }
     memcpy(v.tap, t, sizeof t);
     v.nt = (uint8_t)nt;
+    if (v.hand.was < 1.0f) {   // a note its envelope had brought down stays there under the new one
+        lowerFrom(v, P.line, v.hand.was);
+        for (float* const s : {&v.r1, &v.r2, &v.s1, &v.s2, &v.top}) *s *= v.hand.was;
+        v.hand.was = 1.0f;
+    }
     v.points = P.points;
     const Loop lp = loopFor(P, L, decayS, P.loss);
     v.k0 = lp.g * lp.loss;
@@ -496,6 +552,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 in = x;
             }
             float pk = 0.0f;
+            if (v.lowering) lowerLine(v, P.line, (uint32_t)m);
             if (v.slow) loopSlow(v, P.line, in, y, m, pk);
             else {
                 if (v.nt > 1) {
@@ -509,7 +566,12 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             }
             if (pk > v.blockPeak) v.blockPeak = pk;
             if (P.boxed) box(v, P.box, y, m);
+            const bool over = amp::runs(v.hand, P.hand) && !amp::run(v.hand, P.hand, y, m);
             v.lv.add(lean::add(l + i, y, m), m);
+            if (over) {
+                v.active = 0;
+                break;
+            }
             v.ctl -= m;
             i += m;
         }
@@ -524,8 +586,8 @@ DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool two = P.taps > 1 && P.tube > 0.0f && P.tube < 1.0f;
     const float burst = P.ex.noise > 0.0f ? lean::fclamp(P.burstN * P.invSr * 25.0f, 0.0f, 1.0f) : 0.0f;
-    return 0.32f + (two ? 0.15f : 0.0f) + (P.points == 4 ? 0.06f : 0.0f) + (P.ex.rise > 0.0f ? 0.2f : 0.375f * burst) +
-        (P.ex.bounce > 0.0f ? 0.1f : 0.0f) + (P.boxed ? 0.11f : 0.0f);
+    return amp::cost(P.hand) + 0.32f + (two ? 0.15f : 0.0f) + (P.points == 4 ? 0.06f : 0.0f) +
+        (P.ex.rise > 0.0f ? 0.2f : 0.375f * burst) + (P.ex.bounce > 0.0f ? 0.1f : 0.0f) + (P.boxed ? 0.11f : 0.0f);
 }
 
 // Rung 0: one tap. Rung 1: linear reads. Both from the next hit on.
@@ -538,7 +600,9 @@ void shed(void* patch, uint16_t mask) {
 DBOY_COLD float tail(const void* patch) {   // at velocity 127, note 60, no listens
     const Patch& P = *static_cast<const Patch*>(patch);
     const float L = periodOf(P.baseHz * P.invSr), w = exciter::widthOf(P.ex.hardness, P.sr);
-    return exciter::lasts(P.ex, tailFor(P, L, w < 1.0f ? 1.0f : w, pickOf(P.pos, L), loopFor(P, L, P.decayS, P.loss)));
+    return amp::tail(
+        P.hand,
+        exciter::lasts(P.ex, tailFor(P, L, w < 1.0f ? 1.0f : w, pickOf(P.pos, L), loopFor(P, L, P.decayS, P.loss))));
 }
 
 void init(void* arena, const HitCtx&) {
@@ -564,27 +628,35 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"LET GO", 0, 1000, 0, Display::Permille, kLv, nullptr},
     {"WOOD", 0, 1000, 0, Display::Permille, kLv, nullptr},
     {"BOX", 0, 1000, 400, Display::Permille, kLv, nullptr},
+    amp::attackDef(),
+    amp::decayDef("AMP DECAY"),
+    amp::sustainDef(),
+    amp::releaseDef(),
 };
 int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {HARDNESS, NOISE, BURST, NOISE_TONE, BOUNCE, RISE, SCATTER, VEL_HARD}},
     {"BODY", Group::Body, {TUNE, DECAY, DAMP, POSITION, TUBE, LET_GO, WOOD, BOX}},
+    {"ENVELOPE", Group::Body, {kNoParam, kNoParam, kNoParam, kNoParam, ATTACK, AMP_DECAY, SUSTAIN, RELEASE}},
 };
 
 const char* needs(const int16_t* v, int p) {
+    if (p >= ATTACK) return amp::needs(v + ATTACK, p - ATTACK);
     if (p == BOX) return v[WOOD] <= 0 ? "WOOD" : nullptr;
     return (p == BURST || p == NOISE_TONE) && v[NOISE] <= 0 ? "NOISE" : nullptr;
 }
+// Under its page's name it needs no prefix.
+DBOY_COLD const char* nameNow(const int16_t*, int p) { return p == AMP_DECAY ? "DECAY" : nullptr; }
 
 }   // namespace
 
 // The kernel tests use these presets (tests/engines/test_string.cpp).
 //              HARD NOISE BURST VELH | TUNE DECAY DAMP  POS  TUBE
 const Preset kPresets[] = {
-    {"PLUCK", {700, 80, 4, 300, 570, 1800, 450, 650, 0}},
-    {"BASS", {320, 60, 6, 300, 400, 1400, 650, 500, 0}},
-    {"PIPE", {550, 500, 40, 200, 600, 420, 350, 300, 1000}},
-    {"MUTE", {480, 40, 4, 300, 520, 240, 900, 450, 0}},
+    {"PLUCK", {700, 80, 4, 300, 570, 1800, 450, 650, 0, 0, 0, 0, 0, 0, 0, 0, 0, 400, 1000, amp::kRings}},
+    {"BASS", {320, 60, 6, 300, 400, 1400, 650, 500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 400, 1000, amp::kRings}},
+    {"PIPE", {550, 500, 40, 200, 600, 420, 350, 300, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 400, 1000, amp::kRings}},
+    {"MUTE", {480, 40, 4, 300, 520, 240, 900, 450, 0, 0, 0, 0, 0, 0, 0, 0, 0, 400, 1000, amp::kRings}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
@@ -615,6 +687,7 @@ const EngineDesc kDesc = {
     level,
     presetRows(kPresets),
     needs,
+    nameNow,
 };
 
 }   // namespace string

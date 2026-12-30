@@ -29,6 +29,10 @@ enum Param : uint8_t {
     HI_DECAY,
     HI_LEVEL,
     VEL_BRIGHT,
+    ATTACK,   // the envelope over all of it (engines/Amp.h)
+    AMP_DECAY,
+    SUSTAIN,
+    RELEASE,
     kParams
 };
 constexpr int kBandStride = HI_FREQ - LO_FREQ;

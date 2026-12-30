@@ -8,6 +8,7 @@
 #include "../core/IdList.h"
 #include "EngineHost.h"
 #include "Measure.h"
+#include "engines/Amp.h"
 #include "engines/EngineDsp.h"
 #include "engines/Metal.h"
 #include "engines/Registry.h"
@@ -289,8 +290,26 @@ static void testFalseTones() {
 }
 
 // Temple Bowl (content/engines)
-static const int16_t kBowl[] = {metal::kPlate, 880, 420, metal::kTriangle, 100, 0, 960, 1060, 300, 2600, 900, 1160, 0,
-                                1800,          600, 0};
+static const int16_t kBowl[] = {metal::kPlate,
+                                880,
+                                420,
+                                metal::kTriangle,
+                                100,
+                                0,
+                                960,
+                                1060,
+                                300,
+                                2600,
+                                900,
+                                1160,
+                                0,
+                                1800,
+                                600,
+                                0,
+                                0,
+                                400,
+                                1000,
+                                engines::amp::kRings};
 static_assert(sizeof kBowl / sizeof kBowl[0] == metal::kParams, "a value per knob");
 
 // Its lowest tone at C6 is 5.3 kHz, the ring's 2.5: anything under 2 has folded back.
