@@ -28,6 +28,7 @@ class SongHost {
     virtual void songTurnedBack() = 0;   // by UNDO or REDO, playing
     // check at once whether its slot has all of it, not when the hands rest
     virtual void looksUnsaved() = 0;
+    virtual void saveStops(int slot) = 0;   // one that waits to go there is off
     virtual void saveGoes() = 0;   // a save that waits for the card is written at once
     virtual void undoNow(bool again) = 0;
     // with a number added if a slot has that name
@@ -46,7 +47,11 @@ class SongLoads {
     // with changes: `wire` (a Program Change) always brings the changed one, a second press the other.
     void load(bool wire = false);
     void tick();   // call every pass
-    bool keepsTwo() const;   // it came from a slot's saved song, and that slot also keeps another with changes
+    bool keepsTwo() const;
+    // the save before of `slot` waits for its bar: a save there would write over it
+    bool bringsBefore(int slot) const {
+        return next_.on && next_.slot == slot && next_.face == Face::AsBefore;
+    }   // it came from a slot's saved song, and that slot also keeps another with changes
     // call before any key, knob or MIDI event: the board reads the panel ahead of tick(), so a song may be half in
     void whole() {
         if (tp_.song.settled != tp_.song.landed) tick();

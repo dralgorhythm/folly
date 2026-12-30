@@ -2550,7 +2550,6 @@ void readSounds() {
     r.is(r.knob("CHARACTER") && r.ui->browse().keepRow(r.ui->browseIdx()), "it has a name, from any row");
     r.press("OK");
     r.is(r.sv.kitBank.count() == 1, "kept on the card");
-    r.at("makes up another name");
     r.turn("SCROLL", 200);
     const std::string was = r.ui->browseKitName(r.ui->browseIdx());
     r.turn("NAME", 1);

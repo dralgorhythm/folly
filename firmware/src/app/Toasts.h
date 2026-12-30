@@ -246,6 +246,7 @@
     X(LoadedBefore, "@: THE LAST SAVE") \
     X(NoSaveBefore, "NO SAVE BEFORE") \
     X(SavedName, "SAVED: @") \
+    X(LastSaveComing, "LAST SAVE IS COMING") \
     X(LastSaveIs, "LAST SAVE: ON PROJECTS") \
     X(Resumed, "@ IS BACK") \
     X(OlderSaveLoaded, "OLDER SAVE LOADED") \
