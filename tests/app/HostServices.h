@@ -465,7 +465,7 @@ class HostServices : public app::Services {
     }
     int sampleAt(const char* path, bool stay) override { return lib && !pulled ? lib->fileAt(path, stay) : -1; }
     std::vector<app::SongUse> songUses;   // what each place says of any sample
-    bool songUse(int at, const char*, app::SongUse& out) override {
+    bool songUse(int at, const char*, const char*, app::SongUse& out) override {
         if (at >= (int)songUses.size()) return false;
         out = songUses[(size_t)at];
         return true;
@@ -475,6 +475,7 @@ class HostServices : public app::Services {
     app::FilesRead dropFile(const char* path, bool now) override {
         const HeapOpen own;
         if (dropWaits && !now) return app::FilesRead::More;
+        if (!path) return app::FilesRead::Whole;
         if (dropFails || pulled) return app::FilesRead::Failed;
         dropped.push_back(path);
         for (size_t i = moreFiles.size(); i-- > 0;)

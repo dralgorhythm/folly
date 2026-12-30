@@ -58,6 +58,14 @@ class Dig {
     void to(int row);
     void rested();
     void put();
+    struct Names {
+        char key[kSamplePathMax], whole[kSamplePathMax];
+        bool of(const SampleLib& lib, const char* path);   // false: no song can name it
+    };
+    bool songPlays(const char* path);   // the song in hand
+    void hide(const char* path, bool on);
+    static constexpr uint32_t kReadMs = 600;   // a press counts once the answer can have been read
+    uint32_t knownAt_ = 0;
     void look();   // through one more song or sound
     void hidden();   // the file on its way out is no row
     bool goes(bool now);

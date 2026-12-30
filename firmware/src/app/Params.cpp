@@ -552,10 +552,10 @@ bool presetLoad(int id) {
     return true;
 }
 
-bool presetPlays(int id, int sample, bool& unread) {
+int presetPlays(int id, bool& unread) {
     const CacheSlot* const s = presetLoad(id) ? cacheFind(id) : nullptr;
     unread = !s;
-    return s && s->rec.sampleAt == sample;
+    return s ? s->rec.sampleAt : -1;
 }
 
 static bool isPrsName(const char* name) {

@@ -42,10 +42,11 @@ the next start.
 - A file in `Sample` or `FOLLY/SAMPLES` has the key it always had. One from elsewhere is stored with a `/` and its path from the card's root. An older
   release keeps that name and plays nothing for it.
 - A folder is read a few ms a pass, into the workroom behind the card check's part: about 3,400 names. What doesn't fit is left out: ONLY # FILES FIT.
-- The small ring + three bars deletes a WAV. Folly first looks through the songs on the card (both saves, what was left, KEPT and CRASH), then the player's
+- The small ring + three bars deletes a WAV. Folly first looks through the songs on the card (both saves, what was left, KEPT, CRASH and another evening's WORK), then the player's
   sounds and kits, one a pass (`Dig::look`, `CardFiles::songUse`), and says who plays it. The same again takes it off the page; the card's file goes when
-  FILES is left or another one is deleted, and until then UNDO has it back. A power cut before that keeps the file. A sample the open song plays, and
-  what lies in `FOLLY`, stay.
+  FILES is left or another one is deleted, and until then UNDO has it back. A power cut before that keeps the file. A sample the open song plays, under
+  a kit or TEMP too, and what lies in `FOLLY`, stay; the song is asked once more just before the card's file goes, as a REDO may have brought it back.
+- A file in `Sample` beside one of the same name in `FOLLY/SAMPLES` has its `/` path for a key, or a song would play the other (`SampleLib::keyAt`).
 - CARD ROOM is known once the card's check has counted it.
 
 ## Roles

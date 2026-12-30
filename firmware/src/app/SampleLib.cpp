@@ -295,7 +295,12 @@ bool SampleLib::keyAt(const char* path, char (&key)[kSamplePathMax]) const {
 
 void SampleLib::hide(const char* path, bool on) {
     char key[kSamplePathMax];
-    if (const int i = keyAt(path, key) ? find(key) : -1; i >= 0) items[i].gone = on;
+    if (!keyAt(path, key)) return;
+    if (const int i = find(key); i >= 0) items[i].gone = on;
+    if (strlen(path) + 2 > sizeof key) return;
+    key[0] = '/';   // the name it had beside one in FOLLY/SAMPLES
+    strcpy(key + 1, path);
+    if (const int i = find(key); i >= 0) items[i].gone = on;
 }
 
 int SampleLib::fileAt(const char* path, bool stay) {

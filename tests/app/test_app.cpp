@@ -7436,6 +7436,7 @@ static void testFilesDelete() {
     room.reserve(8);
     r.lib->pathRoom = [](int bytes) { return bytes > 0 ? room.emplace_back((size_t)bytes, 0).data() : nullptr; };
     r.sv.lib = r.lib;
+    setSampleLib(r.lib);
     r.sv.withKits();
     r.sv.moreFiles = {"A/one.wav", "A/two.wav", "A/zz.txt", "FOLLY/SAMPLES/x.wav", "top.wav"};
     const Dig& d = r.ui->browse().dig();
@@ -7533,12 +7534,43 @@ static void testFilesDelete() {
     pass(3);
     const auto gone = [&] {
         ring();
-        pass(10);
+        pass(40);
         ring();
     };
     r.sv.songUses.clear();
     gone();
     ok(d.count() == 3, "deleted again");
+    r.key(Key::SongK);   // back again, and a REDO once it is deleted
+    pass(3);
+    r.key(Key::Ok);
+    pass(3);
+    r.key(Key::SongK);
+    pass(3);
+    gone();
+    const bool off = d.count() == 3;
+    r.ui->keyDown(Key::Shift);
+    r.key(Key::SongK);
+    r.ui->keyUp(Key::Shift);
+    pass(3);
+    r.home();
+    pass(3);
+    ok(off && r.pj->sounds[2].engine == core::unit::Sampler && r.sv.dropped.empty() &&
+           has(r.toast(), "THIS SONG PLAYS IT") && !r.lib->items[item].gone,
+       "a REDO that plays it keeps it: " + r.toast());
+    r.key(Key::SongK);
+    pass(3);
+    r.key(Key::PartK);
+    for (int i = 0; i < 40; ++i) r.turn(0, -1);
+    pass(3);
+    r.key(Key::Left);
+    pass(3);
+    ok(at() == "two.wav", "on it again: " + at());
+    ring();
+    pass(10);
+    ring();
+    ok(d.count() == 4, "a press before the answer can have been read deletes nothing");
+    pass(40);
+    ring();
     r.sv.dropWaits = true;
     r.home();
     pass(3);
@@ -7564,6 +7596,7 @@ static void testFilesDelete() {
     pass(3);
     ok(r.sv.dropped.size() == 1 && !r.lib->items[r.sv.sampleAt("A/one.wav", false)].gone,
        "a card that refuses keeps the file, and it plays");
+    setSampleLib(nullptr);
 }
 
 static void testSampleBrowser() {

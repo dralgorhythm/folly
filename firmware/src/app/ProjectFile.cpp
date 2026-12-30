@@ -1502,10 +1502,10 @@ int samplesMissing(ByteSource& src, const SampleLib& lib) {
     return eachSample(src, h, count) ? missing : 0;
 }
 
-bool namesSample(ByteSource& src, const char* key, char (&name)[16], bool& whole) {
+bool namesSample(ByteSource& src, const char* key, const char* orKey, char (&name)[16], bool& whole) {
     FileHeader h;
     bool named = false;
-    whole = eachSample(src, h, [&](const char* k) { return !(named = !strcasecmp(k, key)); });
+    whole = eachSample(src, h, [&](const char* k) { return !(named = !strcasecmp(k, key) || !strcasecmp(k, orKey)); });
     if (named) memcpy(name, h.name, sizeof name);
     return named;
 }

@@ -2997,13 +2997,13 @@ bool Card::keepEarlierWork(int which) {
     return ok;
 }
 
-// Two places a slot: its two saves, then what was left of it. Then the two songs kept beside the slots. The kept work
-// is the song in hand, or about to be.
-bool Card::songUse(int at, const char* key, app::SongUse& out) {
+// Two places a slot: its two saves, then what was left of it. Then the songs kept beside the slots, and the kept work
+// where it is not the song in hand.
+bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out) {
     constexpr const char* kBeside[] = {"KEPT.DBP", "CRASH.DBP"};
-    constexpr int kSlotPlaces = 2 * kCardSlots, kPlaces = kSlotPlaces + (int)(sizeof kBeside / sizeof kBeside[0]);
+    constexpr int kSlotPlaces = 2 * kCardSlots, kWorkPlace = kSlotPlaces + (int)(sizeof kBeside / sizeof kBeside[0]);
     out = {};
-    if (at >= kPlaces || !mounted()) return false;
+    if (at > kWorkPlace || !mounted()) return false;
     char path[40];
     const auto ask = [&] {
         const FRESULT r = f_open(&gFile, path, FA_READ);
@@ -3011,11 +3011,21 @@ bool Card::songUse(int at, const char* key, app::SongUse& out) {
         bool whole = false;
         if (r == FR_OK) {
             FileSource src(gFile);
-            out.uses |= app::namesSample(src, key, out.name, whole);
+            out.uses |= app::namesSample(src, key, orKey, out.name, whole);
             f_close(&gFile);
         }
         out.unread |= !whole;
     };
+    if (at == kWorkPlace) {   // another evening's, when the card came in after the start
+        SlotFile w[2];
+        out.song = (uint8_t)at;
+        out.unread = !lookBoth(kWorkSlot, w);
+        const int now = newest(w);
+        if (now < 0 || (w[now].marked && workSeen_.is(w[now].generation, w[now].crc))) return true;
+        slotPath(path, kWorkSlot, kSlotExt[now]);
+        ask();
+        return true;
+    }
     if (at >= kSlotPlaces) {
         out.song = (uint8_t)at;
         strcpy(path, ownPath(kBeside[at - kSlotPlaces]));
@@ -3033,7 +3043,7 @@ bool Card::songUse(int at, const char* key, app::SongUse& out) {
     for (int i = 0; i < 2; ++i) {
         slotPath(path, slot, kSlotExt[i]);
         if (f[i].whole) ask();
-        out.unread |= f[i].unread;
+        out.unread |= f[i].unread || f[i].other;
     }
     out.unread |= !read;
     return true;
@@ -3041,6 +3051,7 @@ bool Card::songUse(int at, const char* key, app::SongUse& out) {
 
 app::FilesRead Card::dropFile(const char* path, bool now) {
     if (!now && mounted() && !checked_ && !looked_) return app::FilesRead::More;
+    if (!path) return app::FilesRead::Whole;
     if (!beginWrite()) return app::FilesRead::Failed;
     const FRESULT r = f_unlink(path);
     if (r == FR_LOCKED && !now) return app::FilesRead::More;

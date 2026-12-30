@@ -5000,7 +5000,7 @@ static void testFiles() {
     app::SongUse use;
     const auto users = [&](const char* of) {
         std::string all;
-        for (int at = 0; board::card.songUse(at, of, use); ++at) {
+        for (int at = 0; board::card.songUse(at, of, "/none", use); ++at) {
             if (use.uses) all += std::to_string(use.song) + ":" + use.name + " ";
             if (use.unread) all += std::to_string(use.song) + "? ";
         }
@@ -5018,6 +5018,14 @@ static void testFiles() {
     putFile("MY FOLLY/KEPT.DBP", {1, 2, 3});
     CHECK(users("/MUSIC/kicks/Deep.wav").find(one) == 0 && users("/MUSIC/top.wav").find("? ") != std::string::npos);
     CHECK(f_unlink("MY FOLLY/KEPT.DBP") == FR_OK);
+    putFile("MY FOLLY/PROJ9.DBP", {'N', 'M', 'P', 'J', 99});   // a newer Folly's
+    CHECK(users("/MUSIC/top.wav") == "8? ");
+    CHECK(f_unlink("MY FOLLY/PROJ9.DBP") == FR_OK);
+    // the kept work, until this device has seen it
+    CHECK(board::card.keepWork(*pj, WorkPlace{}, *lib));
+    CHECK(users("/MUSIC/kicks/Deep.wav") == one);
+    start();
+    CHECK(users("/MUSIC/kicks/Deep.wav").size() > one.size());
     // deleted, but never before the card has been checked
     start();
     CHECK(board::card.dropFile("MUSIC/top.wav", false) == app::FilesRead::More);

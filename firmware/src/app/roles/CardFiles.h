@@ -33,9 +33,10 @@ class CardFiles {
     virtual FilesRead readFolder(FileRows& rows) { return FilesRead::Failed; }
     virtual bool lookAt(const char* path, FileLook& out) { return false; }
     virtual int sampleAt(const char* path, bool stay) { return -1; }   // SampleLib::fileAt
-    // By the sample's key in a song's file. False: no song has the place `at`, nor any after it
-    virtual bool songUse(int at, const char* key, SongUse& out) { return false; }
-    // Deletes a file. More: not yet, as the card is still being checked or the file is read; `now` waits for the check
+    // By either of the names a song's file may have for a sample. False: no song has the place `at`, nor any after it
+    virtual bool songUse(int at, const char* key, const char* orKey, SongUse& out) { return false; }
+    // Deletes a file. More: not yet, as the card is still being checked or the file is read; `now` waits for the check.
+    // No path: only whether it could go now
     virtual FilesRead dropFile(const char* path, bool now) { return FilesRead::Failed; }
     virtual void hideFile(const char* path, bool on) {}   // SampleLib::hide
     virtual int64_t bytesLeft() { return -1; }   // on the card; -1: not known yet
