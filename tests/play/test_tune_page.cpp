@@ -26,7 +26,7 @@ void ok(bool good, const char* what) {
 struct Singer {
     std::vector<float> own;   // TUNE_VOICE
     size_t at = 0;
-    float note = 0, phase = 0, age = 0, soft = 0;
+    float note = 0, phase = 0, age = 0, soft = 0, loud = 0.6f;
     float next() {
         if (!own.empty()) return at < own.size() ? own[at++] : 0.0f;
         if (note <= 0) return soft *= 0.99f;
@@ -35,7 +35,7 @@ struct Singer {
         phase += hz / kRate;
         phase -= floorf(phase);
         soft += 0.2f * ((phase - 0.5f) - soft);
-        return 0.6f * soft;
+        return loud * soft;
     }
 };
 
@@ -199,6 +199,29 @@ int main() {
     p.pass(120);
     p.pass(1);
     ok(p.changed == 0, "after STOP it comes to rest");
+
+    // a voice that hardly comes in, far under it and then well over it
+    const auto asks = [&] {   // the word in the lane's colour, top right
+        int n = 0;
+        for (size_t y = 95; y < 115; ++y)
+            for (size_t x = 780; x < 936; ++x) n += p.px[y * gfx::kWidth + x] == gfx::rgb565(kPartHex[kLane]);
+        return n > 100;
+    };
+    ok(!asks(), "a voice that is loud enough is asked for nothing");
+    p.singer.loud = 0.012f;
+    p.sing(60.2f, 300);
+    ok(asks(), "one that hardly comes in: NEEDS GAIN");
+    p.sing(0, 60);
+    ok(asks(), "and it stays while the singer reaches for the knob");
+    p.r.pj->hears = 1;
+    p.sing(60.2f, 5);
+    ok(!asks(), "GAIN is the line input's: a lane that is heard has none");
+    p.r.pj->hears = 0;
+    p.singer.loud = 0.6f;
+    p.sing(60.2f, 5);
+    ok(!asks(), "loud enough again, the word goes");
+    p.sing(0, 200);
+    ok(!asks(), "and a rest does not bring it back");
 
     // a bar on another part of the hill, and STOP just after its bar line
     p.play();
