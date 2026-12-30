@@ -4956,6 +4956,9 @@ static void testFiles() {
     CHECK(theirs != mine && hear(theirs) == 4000 && hear(mine) == 600);
     // on the card, and not in the list: no song lacks it, and a sound finds it
     wav("Sample/Mine/Late.wav", 800, 700);
+    CHECK(lib->lacks("Mine/Late.wav") &&
+          !lib->leftOut);   // a whole list is not asked about: each question reads a folder
+    lib->leftOut = true;
     CHECK(!lib->lacks("Mine/Late.wav") && lib->lacks("Mine/None.wav") && lib->lacks("/MUSIC/none.wav"));
     setSampleLib(lib);
     const int late = listedSample("Mine/Late.wav"), top = listedSample("/MUSIC/top.wav");

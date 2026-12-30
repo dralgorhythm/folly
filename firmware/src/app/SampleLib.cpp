@@ -259,6 +259,7 @@ int SampleLib::addMissing(const char* path) {
 bool SampleLib::elsewhere(const char* key) const {
     if (!onCard || strlen(key) >= kSamplePathMax || key[0] == '@' || key[0] == '*') return false;
     if (key[0] == '/') return onCard(key);
+    if (!leftOut) return false;   // each question reads a whole folder
     char at[kSamplePathMax + 16];
     for (const char* root : {"Sample/", "FOLLY/SAMPLES/"}) {
         strcpy(at, root);
