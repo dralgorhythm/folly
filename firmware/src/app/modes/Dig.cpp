@@ -51,8 +51,16 @@ void Dig::tick() {
         hide(gone_, false);
         gone_[0] = 0;
     }
-    if (ask_ == Ask::Looks) look();
-    if (step_ != Step::No) carry();
+    if (step_ != Step::No && other) {   // what the other card said, and has, is nothing here
+        p_.files().copySome(nullptr, to_, done_);
+        to_[0] = 0;
+        ends();
+    }
+    // a show and an export have the draft, where clean() writes
+    if (step_ == Step::No || !(p_.showing() || p_.exportSession().running())) {
+        if (ask_ == Ask::Looks) look();
+        if (step_ != Step::No) carry();
+    }
     if (state_ == State::Shut) {
         if (gone_[0] && !p_.showing()) goes(false);
         return;
@@ -352,9 +360,17 @@ void Dig::look() {
             return;
         }
         const KitBank* const kits = p_.card().kits();
+        // in memory a kit has the new name by now, its file the old one
+        const bool moved = step_ != Step::No && names(to_, n);
+        const auto movedIn = [&](const Sound& s) {
+            const int i = s.params[0];
+            return moved && i >= 0 && i < p_.samples().count && playsIt(s, i) && p_.samples().items[i].path &&
+                !strcmp(p_.samples().items[i].path, n.key);
+        };
         for (int k = 0; kits && k < kits->count(); ++k) {
             bool plays = false;
-            for (const Sound& s : kits->at(k).sounds) plays |= playsIt(s, sample) || (whole >= 0 && playsIt(s, whole));
+            for (const Sound& s : kits->at(k).sounds)
+                plays |= playsIt(s, sample) || (whole >= 0 && playsIt(s, whole)) || movedIn(s);
             if (plays) use(kits->at(k).name);
         }
     }
@@ -481,7 +497,7 @@ void Dig::paste() {
 void Dig::go() {
     char* const s = stem();
     for (size_t n = strlen(s); n && s[n - 1] == ' ';) s[--n] = 0;
-    if (!s[strspn(s, " .")]) {
+    if (*s == '.' || !s[strspn(s, " .")]) {   // Sample's list passes over a dot's
         p_.say(Toast::NameNeedsALetter);
         return;
     }
@@ -490,9 +506,17 @@ void Dig::go() {
     naming_ = false;
     done_ = 0;
     step_ = Step::Copies;
-    asks();
     p_.say(Toast::FileMoving);
     p_.dirty();
+}
+
+// Before the songs are asked: nothing saved from here on names the old one.
+void Dig::renames() {
+    here_ = plays(from_);
+    p_.files().movedFile(from_, to_);
+    Names n;
+    here_ |= names(from_, n) && p_.samples().find(n.key) >= 0;   // no room for the new name
+    asks();
 }
 
 void Dig::carry() {
@@ -509,6 +533,7 @@ void Dig::carry() {
         }
         done_ = 100;
         step_ = Step::Looks;
+        renames();
     }
     if (step_ == Step::Looks && ask_ == Ask::Known) arrives();
     if (step_ != Step::Drops) return;
@@ -525,15 +550,14 @@ void Dig::carry() {
 
 // The song in hand keeps the old one too: its saves, and the work kept in case of a power cut, still name it.
 void Dig::arrives() {
-    const bool here = plays(from_);
-    p_.files().movedFile(from_, to_);
-    if (!here && !uses_ && !unread_) {
+    here_ |= plays(from_);   // put on a lane while the songs were asked
+    if (!here_ && !uses_ && !unread_) {
         step_ = Step::Drops;
         return;
     }
     p_.files().sampleAt(from_, true);
     Str<32> who;
-    if (here && !uses_) who.add("THIS SONG");
+    if (here_ && !uses_) who.add("THIS SONG");
     else usersOf(who);
     strcpy(stays_, who.c_str());
     p_.say(Toast::OldStays);

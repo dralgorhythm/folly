@@ -86,6 +86,7 @@ class Dig {
     void usersOf(Str<32>& out) const;
     void go();   // the name is right
     void carry();   // a file on its way: a piece a pass
+    __attribute__((noinline)) void renames();   // its names lie on the stack only while it runs
     void arrives();   // it is there and reads back
     void ends();
     char* stem() { return to_ + stem_; }
@@ -117,6 +118,7 @@ class Dig {
     char from_[kSamplePathMax - 1] = "", to_[kSamplePathMax - 1] = "";
     enum class Step : uint8_t { No, Copies, Looks, Drops } step_ = Step::No;
     bool naming_ = false;
+    bool here_ = false;   // the song in hand played it when it had arrived
     uint8_t stem_ = 0, cur_ = 0;   // where to_'s file name begins
     int done_ = 0;
     char stays_[32] = "";   // who keeps the old one, of the file moved last

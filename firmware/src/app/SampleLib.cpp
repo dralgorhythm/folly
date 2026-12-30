@@ -309,7 +309,7 @@ void SampleLib::moved(const char* from, const char* to) {
     if (!keyAt(to, key)) return;
     if (const int there = find(key); there >= 0) {   // a song had missed it there
         items[there].gone = items[there].bad = 0;
-        return;
+        if (there == i) return;
     }
     char* const p = i >= 0 && pathRoom ? pathRoom((int)strlen(key) + 1) : nullptr;
     if (p) {
@@ -317,7 +317,7 @@ void SampleLib::moved(const char* from, const char* to) {
         items[i].moved = 1;
         items[i].untagged = 0;
         foundOf_ = -1;
-    } else if (sameWord(to, 7, "Sample/")) fileAt(to, true);
+    } else if (i < 0 && sameWord(to, 7, "Sample/")) fileAt(to, true);
 }
 
 void SampleLib::hide(const char* path, bool on) {
