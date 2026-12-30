@@ -1358,6 +1358,40 @@ static void testSongKit() {
             }
         ok(landed > 20, "(so many holds: " + std::to_string(landed) + ")");
     }
+    // A run of turns goes on before the panel has seen the kit go, or after the cards moved: the turn is a step.
+    for (const bool goes : {true, false}) {
+        KitRig r;
+        const std::string who = goes ? "a run goes on as the kit goes: " : "a run goes on after the cards moved: ";
+        r.go(200);
+        *was = *r.pj;
+        const uint32_t run = Undo::kRunKnob | 1;
+        if (goes) {
+            r.play(1);
+            r.to(4);
+            ok(r.tp.songKit.on == 2, who + "(the kit is on)");
+            r.ui->undoing().begin(r.sv.now, run, Undo::kNoEnd);
+            r.go(200);
+            r.tp.playing = 0;   // no key: that would end the run
+            for (int b = 0; b < 400 && r.tp.songKit.on; ++b) {
+                r.seq->process(32, r.sv.now);
+                r.seq->rings(false);
+            }
+            ok(!r.tp.songKit.on, who + "(and gone)");
+        } else {
+            r.ui->undoing().begin(r.sv.now, run, Undo::kNoEnd);
+            r.go(200);
+            r.tp.cards.changed();
+            r.go(200);
+        }
+        const int undos = r.ui->undoing().undos();
+        r.ui->undoing().begin(r.sv.now, run, Undo::kNoEnd);
+        r.pj->sounds[0].colour[col::LEVEL] = -50;
+        r.ui->undoing().name("LEVEL");
+        r.go(200);
+        ok(r.ui->undoing().undos() == undos + 1, who + "one step");
+        r.undo();
+        ok(same(*r.pj, *was), who + "UNDO takes it back");
+    }
     // A card that moves COLOUR lifts by itself while the song's kit is on, after a gesture on the player's own sounds.
     int lives = 0;
     for (const CardDef& d : kDeck) {

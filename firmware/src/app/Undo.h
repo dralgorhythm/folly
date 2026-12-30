@@ -88,12 +88,14 @@ class Undo {
     // callers may use the bits above 8
     enum Run : uint32_t { kRunNone, kRunClear, kRunTake, kRunMidi, kRunPick, kRunHold, kRunKnob = 1u << 31 };
     void begin(uint32_t now, uint32_t run = 0, uint32_t window = kRunMs) {
-        const bool goesOn = run && run == run_ && (window == kNoEnd || now - lastAt_ < window);
+        const bool soon = window == kNoEnd || now - lastAt_ < window, off = away();
         lastAt_ = now;
         restDue_ = true;
         tag_.at = now;
-        if (goesOn && own_ && j_.open()) j_.undoTag().at = now;
-        if (away()) return;
+        if (!off) kitSeen();   // before the change: it is no part of the kit's coming or going
+        const bool goesOn = soon && run && run == run_ && own_ && tag_.kit != kNoKit;
+        if (goesOn && j_.open()) j_.undoTag().at = now;
+        if (off) return;
         if (!goesOn) {
             follow();
             finish();
@@ -400,6 +402,7 @@ class Undo {
     void lookAt(size_t budget);
     // The song's kit came or went: absorbs the sounds and effects, in no gesture.
     DBOY_COLD void songKit();
+    void kitSeen();
     // The song that came plays on its first slot's kit: its own sounds, waiting at home, go in the gesture.
     DBOY_COLD void songOnOwn();
     DBOY_COLD void restOnOwn();

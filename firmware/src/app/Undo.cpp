@@ -5,7 +5,7 @@ namespace app {
 
 void Undo::tick(uint32_t now) {
     if (away()) return;
-    if (seenKit_ != tp_.songKit.moved) atHome([this] { songKit(); });
+    kitSeen();
     if (tp_.landed != seenLanded_ && at_ == kDone) land();
     if (tp_.cards.moved != seenMoved_ && at_ == kDone) follow();
     if (at_ == kDone && restDue_ && now - lastAt_ >= kRestMs) {
@@ -15,6 +15,10 @@ void Undo::tick(uint32_t now) {
         at_ = 0;
     }
     if (at_ != kDone) look(kSlice);
+}
+
+void Undo::kitSeen() {
+    if (seenKit_ != tp_.songKit.moved) atHome([this] { songKit(); });
 }
 
 void Undo::finish() {
@@ -377,7 +381,6 @@ DBOY_COLD void Undo::restOnOwn() {
     takeOwn(aside_.get());
     if (!j_.open()) return;
     own_ = false;   // the rest of the look joins it, and the next turn is another gesture
-    run_ = 0;
 }
 
 void Undo::takeOwn(const Kit* own) {
