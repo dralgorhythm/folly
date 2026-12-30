@@ -28,6 +28,7 @@ class SongHost {
     virtual void songTurnedBack() = 0;   // by UNDO or REDO, playing
     // check at once whether its slot has all of it, not when the hands rest
     virtual void looksUnsaved() = 0;
+    virtual void saveGoes() = 0;   // a save that waits for the card is written at once
     virtual void undoNow(bool again) = 0;
     // with a number added if a slot has that name
     virtual void copyName(const char* of, Str<16>& out) const = 0;

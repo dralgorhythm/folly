@@ -78,6 +78,9 @@ class CardStore {
     // How many samples that song names and this card lacks; no sample is read, nor the song checked. 0: can't say too.
     virtual int samplesMissing(int slot, bool left) { return 0; }
     virtual bool slotHas(int slot, const Project& pj) { return false; }
+    // The card is looked through before its first write, a piece a pass. True: not done yet, and a write now would hold
+    // the panel until it is.
+    virtual bool checking() { return false; }
     // why the card is not being written to (kNoToast: it is)
     virtual Toast cardProblem() { return kNoToast; }
     // the last load's newest save was damaged: this is the one before it

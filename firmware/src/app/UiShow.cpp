@@ -40,6 +40,7 @@ bool Ui::startShow() {
     show_.ps = ps;
     show_.throws = throws_;
     show_.cards = tp_.cards;
+    saveGoes();
     card_.draft() = pj_;
     songs_.aside(true);
     throwsOver();

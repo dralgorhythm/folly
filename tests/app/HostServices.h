@@ -262,6 +262,8 @@ class HostServices : public app::Services {
         out.save = saveOf(slot);
         return true;
     }
+    bool cardChecks = false;   // the card is still looked through
+    bool checking() override { return cardChecks && !pulled; }
     int notOurs = -1;   // a slot with another firmware's file in it
     bool saveSlot(int slot, const app::Project& pj) override {
         if (slot == notOurs) cardFault = app::Toast::SlotNotOurs;

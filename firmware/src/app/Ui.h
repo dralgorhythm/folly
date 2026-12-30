@@ -357,6 +357,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     }
     void takeFailed();   // the last one kept did not reach the card
     void cardNews(Toast why);
+    bool saveWaits() const { return saveWaits_ >= 0; }
     int slot() const { return slot_; }
     int nameCursor() const { return projectMode_.names() ? projectMode_.nameCursor() : -1; }
     int loadedSlot() const { return (int)undo_.beside.slot; }
@@ -648,6 +649,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void otherSong();
     SongLoads songs_{*this, *this};
     void saveSlot() override;
+    void saveGoes() override;
     void copyName(const char* of, Str<16>& out) const override;
     int tape_ = -1;   // the slot C held; -1: none
     void deleteSlot() override;
@@ -997,6 +999,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool unsaved_ = false, unsavedDue_ = false;
     void keepWork(uint32_t now);
     bool keepDue_ = false, keepFailed_ = false;
+    int8_t saveWaits_ = -1;   // the slot a save goes to once the card has been checked; -1: none
+    bool savePicks_ = false;   // it was the first free one, not picked: another will do
     Toast cardSaid_ = kNoToast;
     uint32_t keepAt_ = 0, keptMark_ = 0;   // keptMark_: projectMark as last kept
     WorkPlace kept_{kNoSlot};

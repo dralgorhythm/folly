@@ -260,6 +260,7 @@
     X(SavingPreset, "SAVING PRESET" GLYPH_ELLIPSIS) \
     X(Checking, "CHECKING" GLYPH_ELLIPSIS) \
     X(Saving, "SAVING" GLYPH_ELLIPSIS) \
+    X(ChecksThenSaves, "CHECKS CARD, THEN SAVES") \
     X(LoadingSamples, "LOADING SAMPLES" GLYPH_ELLIPSIS) \
     /* the board's test sessions (K cards) */ \
     X(RunDone, "@ DONE: POWER OFF") \

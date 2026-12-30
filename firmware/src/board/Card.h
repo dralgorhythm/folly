@@ -33,6 +33,8 @@ class Card {
     bool poll();
     bool mounted();   // also notices a card that was pulled, or that a write failed
     bool beginWrite();   // false: do not write; see writeProblem()
+    // beginWrite() would do the rest of the check at once
+    bool toCheck() { return mounted() && !readOnly_ && !locked_ && !checked_ && !looked_; }
     // beginWrite() passes now, without a check
     bool writesCleared() const { return mounted_ && checked_ && !readOnly_; }
     const char* writeProblem();   // for NEMDIAG; nullptr: no known problem
