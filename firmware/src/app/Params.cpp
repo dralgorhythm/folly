@@ -768,16 +768,20 @@ void presetsWriteIndex() {
     if (gIndexWanted && gStorage && writeIndexFile(*gStorage, gIndexPrint)) gIndexWanted = false;
 }
 
-// One past the player's largest, so a deleted id is not reused; at the top, the first free one.
-int presetNextId() {
+// One past the largest of its kind, so a deleted id is not reused; at the top, the first free one.
+int presetNextId(bool sampler) {
     if (!gStorage || !gList || gListN >= gListCap) return -1;
-    int id = gListN && presetOwner(gList[gListN - 1].id) == PresetOwner::Player ? gList[gListN - 1].id + 1
-                                                                                : kPresetFirstUser;
-    if (id <= gGone) id = gGone + 1;
-    if (presetOwner(id) == PresetOwner::Player) return id;
-    id = kPresetFirstUser;
-    for (int k = listSplit(); k < gListN && gList[k].id == id; ++k) ++id;
-    return presetOwner(id) == PresetOwner::Player ? id : -1;
+    const int first = sampler ? kPresetFirstSample : kPresetFirstUser,
+              last = sampler ? kPresetUserMax : kPresetFirstSample - 1;
+    const auto in = [&](int id) { return id >= first && id <= last; };
+    int id = in(gGone) ? gGone + 1 : first, free = first;
+    for (int k = listSplit(); k < gListN; ++k) {
+        const int has = gList[k].id;
+        if (!in(has)) continue;
+        if (has >= id) id = has + 1;
+        if (has == free) ++free;
+    }
+    return in(id) ? id : in(free) ? free : -1;
 }
 static void indexFollows() {
     bool listed = false;
@@ -825,7 +829,7 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
         id = overwriteId;
         strcpy(oldFile, gList[k].file);
     } else {
-        id = presetNextId();
+        id = presetNextId(rec.engine == core::unit::Sampler);
         if (id < 0) return PresetSave::Full;
     }
     rec.id = (uint16_t)id;

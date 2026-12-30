@@ -210,7 +210,7 @@ void SaveMode::open() {
     cur_ = 0;
     armUntil_ = 0;
     // The lane's role, else the loaded preset's, else the one SOUNDS was filtered on, else BASS
-    const int browseCat = p_.browseCat();
+    const int browseCat = p_.isSamplerPart(p_.curSound()) ? 0 : p_.browseCat();   // its folders are no roles
     const int lane = soundRoleIndex(sample_ >= 0 ? p_.samples().items[sample_].role : p_.sound().role),
               own = lane >= 0 ? lane
         : presetExists(src)   ? soundRoleIndex(presetRole(src))

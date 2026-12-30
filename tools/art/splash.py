@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The start-up picture: the word folly in stone by a pond, under an arch of the ten world emblems.
+"""The start-up picture: the word folly in stone by a pond, under an arch of the world emblems.
 
     tools/art/splash.py            writes content/art/splash.png and splash.nbd (the scenery) and
                                    firmware/src/gfx/SplashArt.cpp (its tables)
@@ -49,15 +49,18 @@ WORD = {
 }
 LETTERS, GAP = "folLy", 2
 
-# The world emblems, 11 x 11: '#' the colour, '+' its lit edge, 'o' a dark lamp. Arch order, left foot first.
+# The world emblems, 11 x 11: '#' the colour, '+' its lit edge, 'o' a dark lamp. Arch order, left foot first: the colours are a
+# rainbow's, so a new one goes where its own colour is. Every World has one (tools/feature_sets.py).
 ICONS = [
     ("Sandpile", 0xE0573A, [".....#.....", "...........", ".....#.....", "...........", ".....+.....", "....#++....", "...####+...",
                             "..######+..", ".########+.", "###########", "..........."]),
     ("Traffic", 0xF0A030, ["..#######..", "..#.+++.#..", "..#.+++.#..", "..#######..", "..#.ooo.#..", "..#.ooo.#..", "..#######..",
                            "..#.ooo.#..", "..#.ooo.#..", "..#######..", ".....#....."]),
-    ("Fireflies", 0xE8D050, ["...#####...", "...##+##...", "....###....", "..#######..", ".#.......#.", ".#..+....#.", ".#.....+.#.",
+    ("Pawnshop", 0xE8D050, ["###########", ".#...#...#.", ".##..#..##.", "##+#.#.##+#", "####.#.####", ".##..#..##.", "....###....",
+                            "...###+#...", "...#####...", "...#####...", "....###...."]),
+    ("Fireflies", 0xA0C050, ["...#####...", "...##+##...", "....###....", "..#######..", ".#.......#.", ".#..+....#.", ".#.....+.#.",
                              ".#.+.....#.", ".#....+..#.", "..#######..", "..........."]),
-    ("Loom", 0xA0C050, [".##.##.##..", "+##++++##+.", "+##++++##+.", ".##.##.##..", "++++##++++.", "++++##++++.", ".##.##.##..",
+    ("Loom", 0x78BC58, [".##.##.##..", "+##++++##+.", "+##++++##+.", ".##.##.##..", "++++##++++.", "++++##++++.", ".##.##.##..",
                         "+##++++##+.", "+##++++##+.", ".##.##.##..", "..........."]),
     ("Switchyard", 0x58B878, [".....#.....", "..#######..", ".#########.", ".#+++#+++#.", ".#+++#+++#.", ".#+++#+++#.", ".#########.",
                               ".####+####.", ".#########.", "..##...##..", "###########"]),
@@ -211,6 +214,7 @@ def cpp(spans):
         l, r = spans.get(y, (AW // 2, AW // 2))
         L.append(f"    {{{l}, {AW - r}}},")
     L += ["};", ""]
+    L.append(f'static_assert(kStoneCount == {len(ICONS)}, "one for each of tools/art/splash.py ICONS");')
     L.append("const Stone kStones[kStoneCount] = {")
     for (name, col, rows), (x, y) in zip(ICONS, stones()):
         L.append(f"    {{{x}, {y}, {hx(col)}, {{" + ", ".join(f"0x{m:06x}" for m in masks(rows)) + f"}}}},   // {name}")

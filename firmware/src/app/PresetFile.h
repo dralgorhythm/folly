@@ -36,6 +36,7 @@ constexpr int kPresetIdMin = 10;   // 0..9 stay unused
 constexpr int kPresetBuiltinFirst = 900;   // the engines' own (app/Params.cpp kEnginePresets); never a card file's
 constexpr int kPresetBuiltins = 100;
 constexpr int kPresetFirstUser = kPresetBuiltinFirst + kPresetBuiltins;   // a saved preset gets the next id from here
+constexpr int kPresetFirstSample = 20000;   // a sampler lane's: a Folly that skips their files never gives a number twice
 constexpr int kPresetUserMax = 32000;
 constexpr int kPresetFactoryMore = 32001;   // an older build refuses these files
 // past it a project's int16 is negative, which means none; 32768..65534 is kept for a third range
