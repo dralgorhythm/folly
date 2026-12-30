@@ -640,9 +640,10 @@ With {{knob:MOD/START}} at `WITH SONG` all lanes stay together. At `EACH NOTE` t
 
 {{knob:MOD/SOURCE}} goes on past the waves:
 
-- **A world, the bar or `ENERGY`**: `GLIDE` stands where a wave has `FADE`, and is how long `SMOOTH` takes to get there.
-- **`WHEEL` and `TOUCH`**: a MIDI keyboard's mod wheel, and how hard you press its keys down.
-- **`LANE 1` to `LANE 10`**: that lane's hits. Each opens the sound as far as it was hit hard, and lets it fall back over `FALL`. Let the kick open a pad's `FILTER`, as in the kit `SLOW LUNGS`, or the snare throw a lead into the reverb. A muted lane moves nothing.
+- **A world, the bar or `ENERGY`**: `GLIDE`, in place of `FADE`, is how long `SMOOTH` takes to get there.
+- **`WHEEL` and `TOUCH`**: a MIDI keyboard's mod wheel, and how hard you press its keys.
+- **`LANE 1` to `LANE 10`**: that lane's hits. A harder hit opens the sound further, and it falls back over `FALL`. In the kit `SLOW LUNGS` the kick opens a pad's `FILTER`. A muted lane moves nothing.
+- **`LOUD 1` to `LOUD 10`**: how loud that lane sounds, whatever its `LEVEL`. In the kit `LONG SHADOW` a hum opens the vibes.
 
 {{knob:MOD/TO}} reaches FILTER, PAN, LEVEL, both sends, LOW, MID, HIGH, COMP and PUMP on any sound, and PITCH on all but STRING. The lane's effects ({{ref:fx}}) are at its far end, and each engine adds knobs of its own:
 
@@ -651,7 +652,7 @@ With {{knob:MOD/START}} at `WITH SONG` all lanes stay together. At `EACH NOTE` t
 ### The whole mix
 {{shot:movers_mix|The four gold ones: they move the whole mix.}}
 
-{{key:SHIFT}} + {{key:MOD}} has four movers for the whole mix, in gold. They sweep its `FILTER`, widen it, lift its highs or send the echoes into the reverb, and a lane's hits can work them too. Hold {{key:MOD}} and turn a gold knob to start one.
+{{key:SHIFT}} + {{key:MOD}} has four movers for the whole mix, in gold. They sweep its `FILTER`, widen it, lift its highs or send the echoes into the reverb, and a lane can work them too. Hold {{key:MOD}} and turn a gold knob to start one.
 
 A kit brings its own: try `CONCRETE ROOM`, `VELVET ROPE` and `TIDE TABLE`. `FILTER` and `RESO` move only while the mix's `MODEL` is `FILTER`.
 

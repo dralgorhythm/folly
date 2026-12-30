@@ -750,6 +750,53 @@ static void testLaneHits(SampleLib* lib) {
     ok(most(0, 7, false, true) > 0.5f, "the moved lane's stem still hears the hits it leaves out");
 }
 
+// LOUD: how loud one lane sounds moves another
+static void testLaneLoudness(SampleLib* lib) {
+    enum { Plain, Muted, FaderDown, Stem, Chased };
+    struct Went {
+        float top = 0.0f, end = 0.0f;
+        std::vector<float> at;
+    };
+    const auto goes = [&](int how, int frames = 32, int from = 0, int to = 7, int by = 1000) {
+        InstRig r(lib);
+        Sound& guide = r.pj->sounds[from];
+        guide.mute = how == Muted;
+        if (how == FaderDown) guide.colour[engines::colour::LEVEL] = -600;
+        Mover& m = r.pj->sounds[to].movers[0];
+        m = moverOn((uint8_t)(MSRC_LOUD + from), MTGT_LEVEL, by);
+        m.rate = core::kTicksPerBeat;
+        laneEd(*r.pj, 0, from).st[1].ov = 1;
+        if (how == Stem) r.inst->setOnlyLane(to);
+        r.tp.playing = 1;
+        r.tp.playGen = 1;
+        Went w;
+        float l[64], rr[64];
+        for (int done = 0; done < 44100 * 2; done += frames) {
+            r.inst->beginBlock();
+            r.inst->render(l, rr, frames);
+            const float v = r.inst->moverNow(to, 0).out;
+            w.top = fmaxf(w.top, v);
+            w.end = v;
+            if (done % 64 == 64 - frames) w.at.push_back(v);
+        }
+        return w;
+    };
+    const Went plain = goes(Plain);
+    ok(plain.top > 0.2f && goes(Plain, 32, 7, 0).top > 0.05f,
+       "how loud one lane sounds moves another, either way round");
+    ok(plain.end < 0.02f, "and it is gone when the lane has died away");
+    ok(goes(Muted).top == 0.0f, "a muted lane is not loud");
+    ok(fabsf(goes(FaderDown).top - plain.top) < 0.02f, "LEVEL down: it still counts");
+    ok(fabsf(goes(Stem).top - plain.top) < 0.02f, "the moved lane's stem hears the lane it leaves out");
+    const Went wide = goes(Plain, 64);
+    float apart = 0.0f;
+    for (size_t i = 0; i < wide.at.size() && i < plain.at.size(); ++i)
+        apart = fmaxf(apart, fabsf(wide.at[i] - plain.at[i]));
+    ok(apart < 0.1f && fabsf(wide.top - plain.top) < 0.02f, "a block of 64 goes as one of 32");
+    ok(fabsf(goes(Plain, 32, 0, 0, -1000).top) == 0.0f && fabsf(goes(Plain, 32, 0, 0, 1000).top - plain.top) < 0.02f,
+       "a lane's own LEVEL is not in what it hears");
+}
+
 static void testMixMovers(SampleLib* lib) {
     struct Heard {
         float all, apart, moved;
@@ -6279,6 +6326,7 @@ int main() {
     testKitLevelDownbeat(&lib, core::unit::Prism);
     testKitLevelDownbeat(&lib, core::unit::Sampler);
     testLaneHits(&lib);
+    testLaneLoudness(&lib);
     testScatterByHand(&lib);
     testMixMovers(&lib);
     testLoudWithAllLanes(&lib);

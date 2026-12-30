@@ -295,7 +295,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 cv.fill(o.home + jr(a * (30 + 5 * k)), kGround + 3 + jr(b * 10.0f), 6, 3,
                         scenes::swaying(f.nowMs, 2420, k * 1.9f) > -0.1f ? kLit : 0x96b0ce);
             }
-        if (const int from = hitLane(o.m.source);
+        if (const int from = fromLane(o.m.source);
             on && (from >= 0 || (o.m.source >= MSRC_VEL && o.m.source <= MSRC_TOUCH))) {
             constexpr int kLamps = 6;
             const float of = o.m.depth ? fabsf(o.v) * kMoverDepth / fabsf((float)o.m.depth) : 0.0f;
@@ -481,7 +481,7 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         for (int s = -1; s <= 1; s += 2) dashes(cv, kX0 - 10, kX1 + 8, kMid - s * far, acc, a);
 
     const int bar = f.tp.playing && f.tp.gstep >= 0 ? f.tp.gstep / kSteps : 0;
-    const int from = hitLane(m.source);
+    const int from = fromLane(m.source);
     const uint32_t hits = hitSteps(ui, f, from >= 0 ? from : ui.sel(), bar),
                    lamp = from >= 0 ? kPartHex[from] : 0xffbf5c;
     int16_t at[kSteps * kFine + 1];

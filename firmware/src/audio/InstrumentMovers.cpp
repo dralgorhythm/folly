@@ -103,6 +103,7 @@ void Instrument::updateMovers(int frames) {
         have = true;
         updateMixMovers(b);
     }
+    findGuides(have);
     movers_.heard();
     barPosValid_ = have;
     if (have) lastBarPos_ = b.zero[0];

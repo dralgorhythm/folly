@@ -481,6 +481,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     volatile int8_t heardLane_ = -1;
     LaneTake* take_ = nullptr;
     bool tapped_ = false, goesOut_ = true;
+    uint16_t loudFrom_ = 0;   // lanes whose loudness a mover follows: here it fills a gap
     float outShare_ = 1.0f;   // of the heard lane
     const Strip* strip_ = nullptr;
     uint32_t stripEnd_ = 0, stripAt_ = 0, toldAt_ = 0;
@@ -500,6 +501,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint16_t lastBarPos_ = 0;   // a fall is a bar line
     bool barPosValid_ = false;
     void updateMovers(int frames);
+    void hearLanes(int frames);
+    void findGuides(bool any);   // lanes whose loudness a mover wants
+    bool guides(int p) const;   // a stem's lane or the mix follows how loud it is
     void readForMovers(MoverHost::Block& b, int frames);
     void updateMixMovers(MoverHost::Block& b);
     void layBend(int p);

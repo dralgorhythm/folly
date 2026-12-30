@@ -9,3 +9,5 @@
     */src/app/Model.cpp.*(.text._ZN3app7setLock* .text._ZN3app11lanePlaysOn* .text._ZN3app13rowGroundBars* .text._ZN3app10makeGround*)
     /* From a header, so in several files: the linker may keep the one of a file in RAM_D1. */
     *(.text._ZN3app4lens6source* .text._ZN3app4lens7notchOf* .text._ZN3app4lens8degreeOf*)
+    /* Only a song whose movers follow another lane runs it. The rest of its file is in RAM_D1. */
+    */src/audio/InstrumentMovers.cpp.*(.text._ZN5audio9MoverHost6fallen*)

@@ -1550,6 +1550,21 @@ inline const ScreenStateList& screenStates() {
                            r.ui->turn(3, 1);
                            r.key(Key::Ok);
                        }});
+        all.push_back({"movers_lane_loud", [](Rig& r) {
+                           fourMovers(r);
+                           Mover& m = r.sound(0).movers[0];
+                           m.source = MSRC_LOUD + 1;
+                           m.target = MTGT_FILTER;
+                           m.rate = 96;
+                           m.fade = 0;
+                           setSource(r.lane(1), SRC_STEPS);
+                           r.lane(1).len = 16;
+                           for (const int at : {0, 4, 7, 12}) setStepOn(stepAt(r.pj->grounds[r.tp.pat], 1, at), true);
+                           r.key(Key::Amp);
+                           r.ui->turn(0, 1);
+                           r.key(Key::Right);
+                           playMovers(r, 5 * 375);
+                       }});
         return all;
     }();
     return states;

@@ -34,7 +34,7 @@ void ok(bool c, const char* what) {
 void fromList() {
     for (int f = 0; f < kListenFroms; ++f) ok(listenFrom(listenSource(f)) == f, "a FROM entry round trips");
     ok(listenSource(kListenWorldFrom + cap::kReadings + 1) == moverWorld(1, 1), "slot B's second reading");
-    ok(listenSource(999) == MSRC_LANE + cap::kLanes - 1 && listenFrom(moverWave(audio::Wave::Sine)) == 0,
+    ok(listenSource(999) == MSRC_LOUD + cap::kLanes - 1 && listenFrom(moverWave(audio::Wave::Sine)) == 0,
        "past the end is the last entry; a wave is not on the list");
 }
 

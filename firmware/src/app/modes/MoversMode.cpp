@@ -249,7 +249,7 @@ Mover MoversMode::mover(int i) const {
 float MoversMode::cycleMs(int bpm) const {
     const Mover m = mover(pick_);
     if (isWave(m.source) && m.rate < 0) return 100000.0f / (float)-m.rate;   // hundredths of a Hz
-    const int ticks = (isWave(m.source) || hitLane(m.source) >= 0) && m.rate > 0
+    const int ticks = (isWave(m.source) || fromLane(m.source) >= 0) && m.rate > 0
         ? m.rate
         : (int)(m.follow == MFOL_PER_HIT       ? core::kTicksPerBeat
                     : m.follow == MFOL_PER_BAR ? core::kTicksPerBar
@@ -289,7 +289,7 @@ bool MoversMode::span(const Bind& b, const Mover& m, int& v, int& lo, int& hi) c
             if (wave) {
                 v = ratePlace(m.rate);
                 hi = kRates - 1;
-            } else if (hitLane(m.source) >= 0) {
+            } else if (fromLane(m.source) >= 0) {
                 hi = kBeatCount - 1;
                 v = clampi(ratePlace(m.rate), 0, hi);
             } else {
@@ -384,9 +384,13 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
             else depthText(m, c.value);
             break;
         case Rate:
-            if (hitLane(m.source) >= 0) {
+            if (fromLane(m.source) >= 0) {
                 c.label.add("FALL");
-                if (face_ == ALL) c.tag.add("LANE ").num(hitLane(m.source) + 1);
+                if (face_ == ALL) {
+                    Text from;
+                    sourceName(m.source, from);
+                    c.tag.add(from.c_str());
+                }
                 c.value.add(kBeats[clampi(ratePlace(m.rate), 0, kBeatCount - 1)].name);
                 break;
             }
@@ -467,8 +471,8 @@ void MoversMode::sourceName(uint8_t source, Text& out) const {
         out.add(kWaveNames[source - MSRC_WAVE]);
         return;
     }
-    if (const int lane = hitLane(source); lane >= 0) {
-        out.add("LANE ").num(lane + 1);
+    if (const int lane = fromLane(source); lane >= 0) {
+        out.add(source < MSRC_LOUD ? "LANE " : "LOUD ").num(lane + 1);
         return;
     }
     static constexpr const char* kHand[] = {"VEL", "VALUE", "WHEEL", "TOUCH"};
@@ -525,7 +529,7 @@ void MoversMode::setFace(int f) {
 }
 
 bool MoversMode::glides(const Mover& m) const {
-    return moverFollow(hitLane(m.source) >= 0 ? (int)MFOL_SMOOTH : m.follow, follows(m.target)) == MFOL_SMOOTH;
+    return moverFollow(fromLane(m.source) >= 0 ? (int)MFOL_SMOOTH : m.follow, follows(m.target)) == MFOL_SMOOTH;
 }
 
 const void* MoversMode::value(const Bind& b) const { return b.id == Depth ? &all(lane())[b.arg].depth : nullptr; }
@@ -559,7 +563,7 @@ bool MoversMode::apply(const Bind& b, int d) {
     switch (b.id) {
         case Depth: m.depth = (int16_t)v; break;
         case Rate:
-            if (isWave(m.source) || hitLane(m.source) >= 0) m.rate = rateAt(v);
+            if (isWave(m.source) || fromLane(m.source) >= 0) m.rate = rateAt(v);
             else {
                 const uint8_t modes = follows(m.target);
                 while (v != was && !(modes >> v & 1)) {
@@ -583,7 +587,7 @@ bool MoversMode::apply(const Bind& b, int d) {
             // skip what only a lane's hit or a keyboard gives
             while (mix_ && !ofMix(sourceAt(v))) v += d > 0 ? 1 : -1;
             m.source = sourceAt(v);
-            if (!m.rate || (m.rate < 0 && hitLane(m.source) >= 0)) m.rate = core::kTicksPerBar;
+            if (!m.rate || (m.rate < 0 && fromLane(m.source) >= 0)) m.rate = core::kTicksPerBar;
             if (waved && !isWave(m.source)) m.fade = 0;   // a vibrato's slow start is not a reading's GLIDE
             break;
         }

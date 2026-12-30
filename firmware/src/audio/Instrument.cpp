@@ -1801,6 +1801,30 @@ DBOY_COLD void Instrument::choke(int p, int group) {
     }
 }
 
+DBOY_COLD void Instrument::findGuides(bool any) {
+    uint32_t bits = any ? loudLanes(pj_->mixMovers) : 0;
+    for (uint32_t t = any ? movable_ : 0; t; t &= t - 1) bits |= loudLanes(sound(__builtin_ctz(t)).movers);
+    loudFrom_ = (uint16_t)bits;
+}
+
+// Before the fader, PUMP and the lane's own effects.
+DBOY_COLD void Instrument::hearLanes(int frames) {
+    if (!useFx_) return;   // a lane has its own buffer only there
+    for (uint32_t t = loudFrom_; t; t &= t - 1) {
+        const int p = __builtin_ctz(t);
+        movers_.loud(p, sounding_ & t & -t ? loudnessOf(outL_[p], outR_[p], frames) : 0.0f);
+        // a stem: it played only to be heard here
+        if (onlyLane_ < 0 || p == onlyLane_ || (p == duckSource_ && fx_.unheard())) continue;
+        memset(outL_[p], 0, (size_t)frames * sizeof(float));
+        memset(outR_[p], 0, (size_t)frames * sizeof(float));
+        sounding_ &= ~(t & -t);
+    }
+}
+
+DBOY_COLD bool Instrument::guides(int p) const {
+    return onlyLane_ >= 0 && (loudLanes(sound(onlyLane_).movers) | loudLanes(pj_->mixMovers)) >> p & 1;
+}
+
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     app::Lock locks[app::kLocksPerStep];   // let go of the handle first, whatever happens to the note
     const int nLocks = reserved_.take(ns.ahead, locks);
@@ -1808,8 +1832,8 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     if (p >= kSounds) return -1;
     toOthers(ns, locks, nLocks, offset);
     const bool kept = onlyLane_ >= 0 && ns.lane != onlyLane_;
-    // a stem: the source plays on for the pump, and the section keeps it out
-    if (kept && !(p == duckSource_ && fx_.unheard())) return -1;
+    // a stem: the source plays on for the pump, and the section keeps it out; so does a lane a mover listens to
+    if (kept && !(p == duckSource_ && fx_.unheard()) && !guides(p)) return -1;
     if (!kept) fx_.noteHit(offset);
     // the sent note's slot rides in the handle, so the end goes where the start did
     const int sent = rendering_ ? 0 : sendOn(ns);
@@ -2394,15 +2418,15 @@ void Instrument::render(float* left, float* right, int frames) {
     if (trialStep_ == kTrialAsked) keepTrial();
     // only there has a lane its own buffer
     const int heard = heardLane_;
-    if ((meters || looked || leaving_ || heard >= 0) && !fxHoldReq_) useFx = true;
+    if ((meters || looked || leaving_ || heard >= 0 || loudFrom_) && !fxHoldReq_) useFx = true;
     if (useFx != useFx_)   // the fader moves into the section or out of it: its glide goes on from the same level
         for (int p = 0; p < kSounds; ++p) {
             const float g = samplerFader(p);
             for (float& was : samplerGain_[p]) was = useFx ? (g > 0.0f ? was / g : 0.0f) : was * g;
         }
     useFx_ = useFx;
-    // its own effects hear a lane before it is panned
-    if (const uint32_t after = useFx ? fx_.lanes().busy() : 0; after != panAfter_) {
+    // its own effects, and a mover on its loudness, hear a lane before it is panned
+    if (const uint32_t after = useFx ? fx_.lanes().busy() | loudFrom_ : 0; after != panAfter_) {
         for (int p = 0; p < kSounds; ++p) lanes_->panAfter(p, (after >> p) & 1u);
         panAfter_ = after;
     }
@@ -2481,6 +2505,7 @@ void Instrument::render(float* left, float* right, int frames) {
     const uint32_t cSmp = cyclesFn_ ? cyclesFn_() : 0;
     if (leaving_) keepLast(frames);
     renderSamplers(frames);
+    if (loudFrom_) hearLanes(frames);
     tapped_ = false;
     if (heard >= 0 && useFx) tapLane(heard, left, right, frames);
     if (cyclesFn_) sec_.sampler += (uint32_t)(cyclesFn_() - cSmp);
