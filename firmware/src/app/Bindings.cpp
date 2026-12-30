@@ -205,7 +205,7 @@ static void dimOneSided(const BindCtx& x, int, Cell& c) {
 }
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
 static void dimLineIn(const BindCtx& x, int, Cell& c) {
-    c.dis = x.rec.source == REC_FOLLY || x.pj.hears;   // REC_LANE is late: only REC's own page renews it
+    c.dis = x.rec.folly || x.pj.hears;
     if (c.dis) c.why = Toast::LineInOnly;
 }
 static void dimMonitor(const BindCtx& x, int v, Cell& c) {

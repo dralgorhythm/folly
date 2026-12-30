@@ -46,7 +46,7 @@ class Panel {
           lights_(sv),
           browser_(lib, sv, sv),
           cardSlots_(sv),
-          recSess_(sv, sv),
+          recSess_(sv, sv, pj.hears),
           exportSess_(sv),
           undo_(pj, tp, sv) {}
     virtual ~Panel() {}
