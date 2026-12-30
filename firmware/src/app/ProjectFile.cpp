@@ -1532,7 +1532,7 @@ static void groundTells(Cur& c, uint16_t sounds, SongTold& t, UnitId (&worlds)[c
         if (k == t.worlds && k < cap::kWorldSlots) worlds[t.worlds++] = type;
     }
     const int n = c.u16(0), bytes = c.u8(0);
-    for (int i = 0; i < n && c.in->ok && (steps & ~t.lanes); ++i) {
+    for (int i = 0; i < n && bytes && c.in->ok && (steps & ~t.lanes); ++i) {
         Cur r = c.sub((uint32_t)bytes);
         const int lane = r.u8(0), step = r.u8(0);
         if (lane < cap::kLanes && step < len[lane] && steps >> lane & 1 && r.u8(0) & kStepOn)
