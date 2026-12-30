@@ -663,7 +663,7 @@ target_include_directories(spread_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_link_libraries(spread_test PRIVATE fw_dsp)
 target_compile_options(spread_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME spread COMMAND spread_test)
-add_executable(released_test app/test_released.cpp ${_render_srcs})
+add_executable(released_test app/test_released.cpp ${FW}/audio/Hearing.cpp ${FW}/audio/Marks.cpp ${FW}/audio/Strip.cpp ${_render_srcs})
 target_include_directories(released_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_definitions(released_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
 target_link_libraries(released_test PRIVATE fw_dsp)
