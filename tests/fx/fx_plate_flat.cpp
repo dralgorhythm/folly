@@ -3,6 +3,7 @@
 // over block sizes that make many blocks straddle the ring's end.
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 #include "fx/FxPlate.h"
 
@@ -21,8 +22,12 @@ int main() {
     for (int layout = 0; layout < 3; ++layout)
         for (float size : {0.8f, 0.0f}) {
             static fx::FxPlate a, b;
+            static std::vector<float> lines[2];
             for (fx::FxPlate* p : {&a, &b}) {
-                p->prepare(kSr);
+                std::vector<float>& own = lines[p == &b];
+                own.assign(p->prepare(kSr), 0.0f);
+                p->useLines(own.data());
+                p->reset();
                 p->setLayout(layouts[layout]);
                 p->set(size, size > 0.0f ? 3.0f : 1.0f, 6000.0f, 40.0f, 1.0f, 120.0f, 0.7f);
                 p->applySize();

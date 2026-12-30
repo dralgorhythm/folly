@@ -13,7 +13,7 @@ For each region (`tools/mem_ratchet.py`), `delta` is the used bytes minus the ba
 4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` fails when a function in that list is
    not at an ITCM address: a renamed one would leave with every count unchanged.
 
-Samples' room, at least: 4930 KB
+Samples' room, at least: 5210 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -37,6 +37,7 @@ What takes SDRAM, each once at start-up (the heap never frees and is sealed afte
 - The song that waits for its bar line, then the one that left (`app/SongSwap.h`): one `Project`, 167 KB.
 - The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB, whether or not a song uses them.
 - What the sound pages read (`fx/lane/LaneScope.h`): 45 KB.
+- The lines of the mix's REVERB (`fx/FxReverb.h`): 256 KB, as PLATE needs. HALL (200 KB) and SPRING (97 KB) have theirs in the same room, since one engine runs at a time and a change silences the room first.
 - The sequencer's events past the first 50 (`cap::kEventsNear`, `app/EventQueue.h`): 19 KB, which only a burst reaches.
 - What the card's check, the MIDI export and FILES' rows work in (`app/Workroom.h`): 384 KB. A search for slices and the export too: 32 KB.
 - What FX and SOUNDS keep of the steps' locks they pass (`app/HeldLocks.h`): 64 KB, as many as sixteen full Grounds hold.

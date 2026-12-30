@@ -11,17 +11,19 @@ static const float kPreMaxMs = 200.0f;
 static const float kDampMaxHz = 4000.0f;   // under the chain's first mirror image: DAMP above it changes nothing
 static const float kInGain = 0.5f, kOutGain = 1.76f;   // level-matched to the HALL
 
-DBOY_COLD void FxSpring::prepare(float sr) {
+DBOY_COLD size_t FxSpring::prepare(float sr) {
     sr_ = sr;
-    lines_.assign((size_t)(kPreLine + kSprings * (kSpringLine + kStretch * kStages + kFarLine)), 0.0f);
-    pre_ = lines_.data();
-    for (int s = 0; s < kSprings; ++s) {
-        spring_[s] = lines_.data() + kPreLine + s * kSpringLine;
-        far_[s] = lines_.data() + kPreLine + kSprings * (kSpringLine + kStretch * kStages) + s * kFarLine;
-    }
-    ap_ = lines_.data() + kPreLine + kSprings * kSpringLine;
     applySize();
-    reset();
+    return kTotal;
+}
+
+DBOY_COLD void FxSpring::useLines(float* room) {
+    pre_ = room;
+    for (int s = 0; s < kSprings; ++s) {
+        spring_[s] = room + kPreLine + s * kSpringLine;
+        far_[s] = room + kPreLine + kSprings * (kSpringLine + kStretch * kStages) + s * kFarLine;
+    }
+    ap_ = room + kPreLine + kSprings * kSpringLine;
 }
 
 DBOY_COLD void FxSpring::set(float size01, float decaySec, float dampHz, float preMs, float, float lowCutHz,
@@ -148,25 +150,19 @@ void FxSpring::run(const float* in, float* outL, float* outR, int n, float inGai
     lp2_[1] = lq1;
 }
 
-bool FxSpring::clearSome(int samples) {
-    const int total = (int)lines_.size();
-    const int end = clearPos_ + samples > total ? total : clearPos_ + samples;
-    for (int k = clearPos_; k < end; ++k) lines_[(size_t)k] = 0.0f;
-    writePeak_ = end - clearPos_ > writePeak_ ? end - clearPos_ : writePeak_;
-    clearPos_ = end;
-    if (end < total) return false;
-    clearPos_ = 0;
+int FxSpring::clearSome(int samples, int at) {
+    const int end = at + samples > kTotal ? kTotal : at + samples;
+    for (int k = at; k < end; ++k) pre_[k] = 0.0f;
+    writePeak_ = end - at > writePeak_ ? end - at : writePeak_;
+    if (end < kTotal) return end;
     wPre_ = wSpring_ = wAp_ = 0;
     hp_ = 0.0f;
     for (int k = 0; k < kSprings; ++k) lp_[k] = lp2_[k] = 0.0f;
     for (int k = 0; k < kSprings; ++k) len_[k] = tgt_[k];
     gliding_ = fading_ = false;
-    return true;
+    return -1;
 }
 
-void FxSpring::reset() {
-    clearPos_ = 0;
-    clearSome((int)lines_.size());
-}
+void FxSpring::reset() { clearSome(kTotal, 0); }
 
 }   // namespace fx

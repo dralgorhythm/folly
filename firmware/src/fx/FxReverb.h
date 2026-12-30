@@ -2,6 +2,7 @@
 #define __FX_REVERB_H
 
 #include <nemesis/dsp/ReverbCore.h>
+#include <vector>
 
 #include "fx/FxPlate.h"
 #include "fx/FxSpring.h"
@@ -10,11 +11,13 @@
 
 // The reverb: mono in, stereo out, 100% wet. HALL is nemesis' ReverbCore run directly, for DECAY to 30 s and PRE-DLY to
 // 200 ms. DECAY's top stop is FREEZE: the input fades out and the loop goes lossless.
+// One engine runs at a time, so the three share one room for their lines, as large as the largest needs. The room is
+// model_'s: only process(), for that engine, and reset() write there, and a change silences it before it is heard.
 namespace fx {
 
 class FxReverb {
    public:
-    void prepare(float sampleRate);
+    void prepare(float sampleRate);   // takes the room: boot only
     void set(float size01, float decaySec, float dampHz, float preMs, float width01, float mod01, float lowCutHz,
              float returnLin);
     // in: L + R. Returns the tail's peak
@@ -32,6 +35,9 @@ class FxReverb {
     void setCharacter(float c01);
     int model() const { return model_; }
     static constexpr int kClearSlice = 4096;   // samples a block: about 23 ms for the Hall
+    // for tests: the room, and what an engine has of it (from its start)
+    std::vector<float>& room() { return room_; }
+    size_t wants(int model) const { return wants_[(int)engineOf(model)]; }
     // for tests: the most line samples one clear call wrote
     int clearWritePeak() const {
         return plate_.writePeak() > spring_.writePeak() ? plate_.writePeak() : spring_.writePeak();
@@ -56,12 +62,18 @@ class FxReverb {
     void voice(int m);
     float inputGain(int n);
     float lean(const float* in, float* outL, float* outR, int n, bool steady);
-    nemesis::dsp::ReverbCore core_;
+    std::vector<float> room_;
+    size_t wants_[3] = {};   // samples, by Engine
+    // How far a change has silenced the room, -1: none is at it. From 0 at each, as one that wake() cuts short says
+    // nothing of who had the room since.
+    int clearedTo_ = -1;
+    bool clearing() const { return clearedTo_ >= 0; }
+    // A line of its own: a shorter reverb moves FxSection::block()'s offsets, and ITCM is full.
+    alignas(32) nemesis::dsp::ReverbCore core_;
     FxPlate plate_;
     FxSpring spring_;
     static constexpr int kBootModel = kReverbDefaultModel;
     int model_ = kBootModel, pending_ = kBootModel;
-    bool clearing_ = false;
     bool changing() const { return pending_ != model_; }
     bool pristine_ = true;   // nothing has run since every memory was cleared: a model change lands at once
     void land();

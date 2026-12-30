@@ -46,7 +46,7 @@ static int pow2Above(int n) {
     return p;
 }
 
-DBOY_ONCE void FxPlate::prepare(float sr) {
+DBOY_ONCE size_t FxPlate::prepare(float sr) {
     sr_ = sr;
     const float k = sr / 44100.0f;
     int at[kRings] = {};
@@ -67,13 +67,12 @@ DBOY_ONCE void FxPlate::prepare(float sr) {
             at[ring] += k == TAIL && ring == 0 ? kSwing + 4 : 4;
         }
     assert(at[1] <= kShort);   // holds at 44.1 kHz, the only rate there is
-    ring_.assign((size_t)pow2Above(at[0] > kShort ? at[0] : kShort), 0.0f);
-    mask_ = (int)ring_.size() - 1;
+    mask_ = pow2Above(at[0] > kShort ? at[0] : kShort) - 1;
     const float w = 6.2831853f * 0.5f * 32.0f / sr;   // 0.5 Hz, stepped every 32 samples
     lfoC_ = cosf(w);
     lfoS_ = sinf(w);
     applySize();
-    reset();
+    return (size_t)mask_ + 1;
 }
 
 DBOY_COLD void FxPlate::set(float size01, float decaySec, float dampHz, float preMs, float mod01, float lowCutHz,
@@ -138,8 +137,7 @@ void FxPlate::startLine() {
         // arm A's swing reaches back past what the stand-in would have held: copy the line as it was
         if (i == kArmALine)
             for (int d = 0; d < kSwing + 4; ++d)
-                ring_[(size_t)((wp_ + standIn_[0][TAIL] + d) & mask_)] =
-                    ring_[(size_t)((wp_ + from_[TAIL] + d) & mask_)];
+                ring_[(wp_ + standIn_[0][TAIL] + d) & mask_] = ring_[(wp_ + from_[TAIL] + d) & mask_];
         break;
     }
     gliding_ = moving_ >= 0;
@@ -150,7 +148,7 @@ void FxPlate::startLine() {
 // n is under the shortest read, so all it reads is written
 void FxPlate::glide(int n) {
     const bool sh = isShort(moving_);
-    float* const r = sh ? short_ : ring_.data();
+    float* const r = sh ? short_ : ring_;
     const int mask = sh ? kShortMask : mask_, w1 = wp_ - 1;
     for (int k = 0; k < kStandIns; ++k) {
         if (from_[k] < 0) continue;
@@ -325,7 +323,7 @@ __attribute__((noinline, optimize("O2"))) static void taps(float* __restrict out
 }
 
 __attribute__((noinline)) void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inGain) {
-    float* const r = ring_.data();
+    float* const r = ring_;
     const int mask = mask_, w1 = wp_ - 1;
     // sample s is s below, and nothing wraps (flat())
     auto P = [&](int off) { return r + ((w1 + off) & mask); };
@@ -456,7 +454,7 @@ __attribute__((noinline)) void FxPlate::staged(const float* in, float* outL, flo
 }
 
 __attribute__((noinline)) void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain) {
-    float* const r = ring_.data();
+    float* const r = ring_;
     const int mask = mask_;
     int wp = wp_;
     // locals: every ring write could alias the members
@@ -588,14 +586,12 @@ __attribute__((noinline)) void FxPlate::run(const float* in, float* outL, float*
     shiftPh_ = ph;
 }
 
-bool FxPlate::clearSome(int samples) {
-    const int total = kShort + (int)ring_.size();
-    const int end = clearPos_ + samples > total ? total : clearPos_ + samples;
-    for (int k = clearPos_; k < end; ++k) (k < kShort ? short_[k] : ring_[(size_t)(k - kShort)]) = 0.0f;
-    writePeak_ = end - clearPos_ > writePeak_ ? end - clearPos_ : writePeak_;
-    clearPos_ = end;
-    if (end < total) return false;
-    clearPos_ = 0;
+int FxPlate::clearSome(int samples, int at) {
+    const int total = kShort + mask_ + 1;
+    const int end = at + samples > total ? total : at + samples;
+    for (int k = at; k < end; ++k) (k < kShort ? short_[k] : ring_[k - kShort]) = 0.0f;
+    writePeak_ = end - at > writePeak_ ? end - at : writePeak_;
+    if (end < total) return end;
     wp_ = 0;
     flatLeft_ = 0;
     lp1_ = lp2_ = hp_ = 0.0f;
@@ -610,12 +606,9 @@ bool FxPlate::clearSome(int samples) {
         kRt_ = kRtTo_;
         offsets();
     }
-    return true;
+    return -1;
 }
 
-void FxPlate::reset() {
-    clearPos_ = 0;
-    clearSome(kShort + (int)ring_.size());
-}
+void FxPlate::reset() { clearSome(kShort + mask_ + 1, 0); }
 
 }   // namespace fx

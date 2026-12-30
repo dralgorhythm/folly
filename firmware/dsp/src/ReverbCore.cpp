@@ -54,19 +54,19 @@ int pickDistinctPrime(Real want, const Real* taken, int takenCount, int lo, int 
 }
 }
 
-void ReverbCore::Allpass::prepare(int maxDelaySamples) {
+int ReverbCore::Allpass::prepare(int maxDelaySamples) {
     int pow2 = 8;
     while (pow2 < maxDelaySamples + 2) pow2 <<= 1;
 
     size_ = pow2;
     mask_ = pow2 - 1;
-    buf_.assign(static_cast<std::size_t>(size_), 0.0);
     pos_ = 0;
     if (delay_ > size_ - 1) delay_ = size_ - 1;
+    return size_;
 }
 
 void ReverbCore::Allpass::reset() noexcept {
-    for (Real& s : buf_) s = 0.0;
+    for (int i = 0; i < size_; ++i) buf_[i] = 0.0;
     pos_ = 0;
 }
 
@@ -76,7 +76,7 @@ Real ReverbCore::decayGainFor(Real delaySamples, Real rt60Seconds, Real fs) noex
     return std::pow(10.0, -3.0 * (delaySamples / fs) / rt60Seconds);
 }
 
-DBOY_COLD void ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, Real maxPreDelayMs) {
+DBOY_COLD std::size_t ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, Real maxPreDelayMs) {
     sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
 
     // A power of two for masking, over the longest delay, the modulation's depth and the read's neighbour.
@@ -98,7 +98,6 @@ DBOY_COLD void ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, Real ma
     moving_ = -1;
 
     lineStride_ = lineSize_ + 261;   // so each line's write is in a D-cache set of its own
-    lineBuf_.assign(static_cast<std::size_t>(kLines) * static_cast<std::size_t>(lineStride_), 0.0);
 
     const Real wantPre = clampD(maxPreDelayMs, 0.0, 1.0e6) * sampleRate_ * 0.001;
     int prePow2 = 8;
@@ -107,10 +106,10 @@ DBOY_COLD void ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, Real ma
     preSize_ = prePow2;
     preMask_ = prePow2 - 1;
     maxPreDelaySamples_ = clampD(wantPre, 0.0, static_cast<Real>(preSize_) - 2.0);
-    preBuf_.assign(static_cast<std::size_t>(preSize_), 0.0);
 
     const int maxDiffSamples = static_cast<int>(kMaxDiffuserMs * sampleRate_ * 0.001) + 1;
-    for (auto& ap : diffusers_) ap.prepare(maxDiffSamples);
+    std::size_t wanted = lines() + static_cast<std::size_t>(preSize_);
+    for (auto& ap : diffusers_) wanted += static_cast<std::size_t>(ap.prepare(maxDiffSamples));
 
     // Defaults a caller may set over: lines from 20 to 80 ms.
     for (int i = 0; i < kLines; ++i) {
@@ -128,26 +127,27 @@ DBOY_COLD void ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, Real ma
     tapGain_ = std::sqrt(2.0 / m) * kTapLift;
 
     dirty_ = true;
-    reset();
+    return wanted;
 }
 
-void ReverbCore::reset() noexcept {
-    for (Real& s : lineBuf_) s = 0.0;
-    for (Real& s : preBuf_) s = 0.0;
-    clearPos_ = 0;   // ends any resetSome() under way
-    resetState();
+DBOY_COLD void ReverbCore::useLines(Real* room) noexcept {
+    lineBuf_ = room;
+    preBuf_ = room + lines();
+    Real* next = preBuf_ + preSize_;
+    for (auto& ap : diffusers_) {
+        ap.useLine(next);
+        next += ap.size();
+    }
 }
 
-bool ReverbCore::resetSome(int maxSamples) noexcept {
-    const std::size_t nl = lineBuf_.size(), total = nl + preBuf_.size();
-    std::size_t end = clearPos_ + static_cast<std::size_t>(maxSamples > 0 ? maxSamples : 0);
-    if (end > total) end = total;
-    for (std::size_t k = clearPos_; k < end; ++k) (k < nl ? lineBuf_[k] : preBuf_[k - nl]) = 0.0;
-    clearPos_ = end;
-    if (end < total) return false;
-    clearPos_ = 0;
+void ReverbCore::reset() noexcept { resetSome(static_cast<int>(lines()) + preSize_, 0); }
+
+int ReverbCore::resetSome(int maxSamples, int at) noexcept {
+    const int total = static_cast<int>(lines()) + preSize_, end = maxSamples < total - at ? at + maxSamples : total;
+    for (int k = at; k < end; ++k) lineBuf_[k] = 0.0;
+    if (end < total) return end;
     resetState();
-    return true;
+    return -1;
 }
 
 void ReverbCore::resetState() noexcept {
@@ -278,7 +278,7 @@ void ReverbCore::glideChunk() noexcept {
         from_ = static_cast<int>(lineDelay_[u]) - kSwing / 2;   // the near end of the read's swing
         to_ = static_cast<int>(target_[u]) - kSwing / 2;
         lineDelay_[u] = static_cast<Real>(standIn + kSwing / 2);
-        Real* const line = lineBuf_.data() + u * static_cast<std::size_t>(lineStride_);
+        Real* const line = lineBuf_ + u * static_cast<std::size_t>(lineStride_);
         for (int d = 1; d < kSwing + 2; ++d)   // what the stand-in would have held: the line as it was
             line[(writePos_ - standIn - d) & lineMask_] = line[(writePos_ - from_ - d) & lineMask_];
     }
@@ -292,7 +292,7 @@ void ReverbCore::glideChunk() noexcept {
         const auto u = static_cast<std::size_t>(i);
         decayGain_[u] += 0.1 * (gainTo_[u] - decayGain_[u]);
     }
-    Real* const line = lineBuf_.data() + static_cast<std::size_t>(moving_) * static_cast<std::size_t>(lineStride_);
+    Real* const line = lineBuf_ + static_cast<std::size_t>(moving_) * static_cast<std::size_t>(lineStride_);
     // one more than the chunk: a linear read takes its nearer neighbour too
     for (int s = 0; s <= kAhead; ++s) {
         const int pos = fadePos_ + s;
