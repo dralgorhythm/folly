@@ -156,7 +156,11 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
                                 : GLYPH_OK " starts. No sound while it works, and " GLYPH_STOP " gives up.",
             kInk);
     const char* const note = ui.exportNote();
-    cv.text(F::kMono400_16, kExX, 408, note[0] ? note : kind == EXPORT_PACK ? "It goes to Sample, in a folder with the song's name. FILES opens it." : ui.exportPlace(), note[0] ? acc : kDim);
+    cv.text(F::kMono400_16, kExX, 408,
+            note[0]                   ? note
+                : kind == EXPORT_PACK ? "It goes to Sample, in a folder with the song's name. FILES opens it."
+                                      : ui.exportPlace(),
+            note[0] ? acc : kDim);
 }
 
 // MEMORY (PROJECT): a shelf of tapes: DEMO, a new song from each Starter, an empty one, the card's slots.

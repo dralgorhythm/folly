@@ -6,9 +6,10 @@
 #include "app/roles/CardFiles.h"
 #include "app/roles/Exporter.h"
 
-// EXPORT's PACK: a folder in Sample with the song and the player's own samples it plays, which the song there already
-// names. Copied to another card, FILES opens it. FOLLY's own samples are on every card and are only named. The song is
-// written last: a folder without one was cut short. Every other kind goes to the exporter it was given. Main loop only.
+// EXPORT's TO SHARE: a folder in Sample with the song and the player's own samples it plays, which the song there
+// already names. Copied to another card, FILES opens it. FOLLY's own samples are on every card and are only named. The
+// song is written last: a folder without one was cut short. Every other kind goes to the exporter it was given. Main
+// loop only.
 namespace app {
 
 class Panel;

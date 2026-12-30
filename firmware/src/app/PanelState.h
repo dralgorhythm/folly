@@ -91,7 +91,6 @@ inline constexpr Key kRightKeys[kKeysABlock] = {Key::File, Key::PartK, Key::Glob
 inline int gLastControl = -1;
 #endif
 
-constexpr int kFileRow = -127;   // Beside::slot: a song file outside the slots (CardFiles::hasSong)
 constexpr int kNoSlot = -128;   // Beside::slot (app/Undo.h): not loaded from anywhere
 
 struct PanelState {

@@ -34,6 +34,7 @@ bool SongPack::exportStart(int kind, int song) {
 bool SongPack::begins() {
     if (!p_.files().newFolder(folder_)) return false;
     at_ = 0;
+    p_.files().list()->leftOut = true;
     p_.nameSong(name_.c_str(), p_.transport().soundsLanded());
     marks(*p_.files().list());
     return true;

@@ -1095,9 +1095,7 @@ void getLoops(Cur& c, Project& pj) {
 }
 
 // Marks every sample in use: its lasting name (SampleLib::keyOf) is saved, as another card numbers samples differently.
-void markSamples(const Project& pj, int count) {
-    samplesNamed(pj, sampleTable().used, count);
-}
+void markSamples(const Project& pj, int count) { samplesNamed(pj, sampleTable().used, count); }
 // The caller must have set SampleTable::used.
 void putMarked(Out& o, const SampleLib* lib, int count) {
     char key[256];

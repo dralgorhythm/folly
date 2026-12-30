@@ -69,7 +69,8 @@ struct SampleLib {
         for (int k = 0; k < i; ++k) same += items[k].packed && !strcasecmp(fileOf(k), file);
         // a name that ends like a number of ours always gets one, or it could be another's
         const char* const mark = strrchr(file, '#');
-        const bool marked = mark && mark[1] >= '0' && mark[1] <= '9' && (int)strspn(mark + 1, "0123456789") == file + stem - mark - 1;
+        const bool marked =
+            mark && mark[1] >= '0' && mark[1] <= '9' && (int)strspn(mark + 1, "0123456789") == file + stem - mark - 1;
         for (int k = 0; k < stem; ++k) out.ch(file[k]);
         if (same > 1 || marked) out.add(" #").num(same);
         out.add(file + stem);
@@ -90,7 +91,7 @@ struct SampleLib {
     bool keyAt(const char* path, char (&key)[kSamplePathMax]) const;
     uint32_t shows = 0;   // counts the shown ones
     bool (*onCard)(const char* path) = nullptr;   // whether the card has a file, by its path. Unset: no
-    bool leftOut = false;   // the card has files that the list had no room for
+    bool leftOut = false;   // the card has files that the list has not: no room, or packed since
     bool lacks(const char* key) const {   // the card, as far as is known
         const int i = find(key);
         return i < 0 ? !elsewhere(key) : items[i].gone;

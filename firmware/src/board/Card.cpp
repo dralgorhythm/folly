@@ -1272,10 +1272,10 @@ app::FilesRead Card::readFolder(app::FileRows& rows) {
         const bool more = fi.fname[0] &&
             (computers(fi) ||
              rows.add(fi.fname,
-                      fi.fattrib & AM_DIR ? app::FileKind::Folder
-                          : isWav(fi)     ? app::FileKind::Wav
+                      fi.fattrib & AM_DIR      ? app::FileKind::Folder
+                          : isWav(fi)          ? app::FileKind::Wav
                           : endsIn(fi, ".DBP") ? app::FileKind::Song
-                                          : app::FileKind::Other));
+                                               : app::FileKind::Other));
         if (!more) {
             openFolder(nullptr);
             return app::FilesRead::Whole;
@@ -1489,11 +1489,6 @@ void slotPath(char* out, int slot, const char* ext) {
     out[at++] = (char)('0' + (slot + 1) % 10);
     out[at] = 0;
     strcat(out, ext);
-}
-const char* songPath(char (&room)[40], int slot, int which) {
-    if (slot == kFileSlot) return gSongFile;
-    slotPath(room, slot, kSlotExt[which]);
-    return room;
 }
 
 // Checks the CRC of the first `covered` bytes.
@@ -2397,6 +2392,12 @@ struct SlotFile {
     LeftMark of = {};   // of a left song
 };
 
+const char* songPath(char (&room)[40], int slot, int which) {
+    if (slot == kFileSlot) return gSongFile;
+    slotPath(room, slot, kSlotExt[which]);
+    return room;
+}
+
 // false: the card could not say, which is not the same as no file
 bool lookAt(int slot, int which, SlotFile& s) {
     s = SlotFile{};
@@ -2938,7 +2939,8 @@ app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first
     const SongRead failed = s.spoilt ? SongRead::Spoilt : SongRead::Failed;
     if (s.which < 0 || !mounted()) return failed;
     char room[40];
-    if (f_open(&gFile, songPath(room, s.slot, s.which), FA_READ) != FR_OK) return mounted() && ++s.misses < 3 ? SongRead::More : failed;
+    if (f_open(&gFile, songPath(room, s.slot, s.which), FA_READ) != FR_OK)
+        return mounted() && ++s.misses < 3 ? SongRead::More : failed;
     using Part = app::ProjectReader::Part;
     Part p = f_lseek(&gFile, s.reader.at()) == FR_OK ? Part::More : Part::Bad;
     SongSource src(gFile);

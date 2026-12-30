@@ -115,7 +115,7 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         }
         case ExportKindB: {
-            static const char* const kKinds[kExportKinds] = {"WAV", "STEMS", "MIDI FILE", "PACK"};
+            static const char* const kKinds[kExportKinds] = {"WAV", "STEMS", "MIDI FILE", "TO SHARE"};
             c.label.add("EXPORT");
             c.value.add(kKinds[p_.exportSession().kind()]);
             return true;

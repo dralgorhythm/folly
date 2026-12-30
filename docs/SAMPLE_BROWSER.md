@@ -41,6 +41,7 @@ the next start.
 
 - A file in `Sample` or `FOLLY/SAMPLES` has the key it always had. One from elsewhere is stored with a `/` and its path from the card's root. An older
   release keeps that name and plays nothing for it.
+- Three bars on a song's file (`.DBP`) loads it: `docs/EXPORT.md`, TO SHARE.
 - A folder is read a few ms a pass, into the workroom behind the card check's part: about 3,400 names. What doesn't fit is left out: ONLY # FILES FIT.
 - The small ring + three bars deletes a WAV. Folly first looks through the songs on the card (both saves, what was left, KEPT, CRASH and another evening's WORK), then the player's
   sounds and kits, one a pass (`Dig::look`, `CardFiles::songUse`), and says who plays it. The same again takes it off the page; the card's file goes when

@@ -5209,6 +5209,117 @@ static void testMoveFile() {
     CHECK(bad == 0 && unclean == 0 && alone && both && fresh);
 }
 
+// A song packed beside its samples, by the steps app/SongPack.cpp takes, and opened by its path
+static void testPackSong() {
+    baseCard();
+    CHECK(boot());
+    for (const char* d : {"MUSIC", "Sample/Mine", "FOLLY", "FOLLY/SAMPLES", "FOLLY/SAMPLES/PAPER TRAM"}) f_mkdir(d);
+    wav("MUSIC/Kick.wav", 900, 5000);
+    wav("Sample/Mine/kick.wav", 700, 700);
+    CHECK(boot());
+    new (lib) SampleLib;
+    static std::vector<int16_t> built(kFactoryFrames);
+    buildFactorySamples(*lib, built.data(), built.size());
+    board::card.indexSamples(*lib);
+    while (board::card.checkSome(50)) {}
+    makeDefaultProject(*pj);
+    strcpy(pj->name, "PAPER TRAM");
+    const int two[2] = {lib->fileAt("MUSIC/Kick.wav", true), lib->fileAt("Sample/Mine/kick.wav", true)};
+    for (int l = 0; l < 2; ++l) {
+        CHECK(two[l] >= 0);
+        pj->sounds[l].engine = core::unit::Sampler;
+        pj->sounds[l].params[0] = (int16_t)two[l];
+        lib->items[two[l]].packed = 1;
+    }
+    const auto there = [](const char* path) { return f_stat(path, nullptr) == FR_OK; };
+    const auto pack = [&](app::Str<48>& folder) {
+        lib->leftOut = true;
+        while (board::card.checkSome(50)) {}
+        if (!board::card.newFolder(folder)) return false;
+        for (const int i : two) {
+            app::Str<80> to;
+            to.add(folder.c_str()).ch('/');
+            lib->packedName(i, to);
+            int done;
+            app::FilesRead r;
+            do r = board::card.copySome(i == two[0] ? "MUSIC/Kick.wav" : "Sample/Mine/kick.wav", to.c_str(), done);
+            while (r == app::FilesRead::More);
+            if (r != app::FilesRead::Whole) return false;
+        }
+        lib->packs = folder.c_str() + 7;
+        const bool ok = board::card.writeSong((std::string(folder.c_str()) + "/SONG.DBP").c_str(), *pj, *lib);
+        lib->packs = nullptr;
+        return ok;
+    };
+    const sd::Image base = sd::copy();
+    app::Str<48> at("Sample/PAPER TRAM");
+    // FOLLY/SAMPLES has a folder of that name: a sample there would be taken for the packed one
+    CHECK(pack(at) && !strcmp(at.c_str(), "Sample/PAPER TRAM 2"));
+    app::Str<48> next("Sample/PAPER TRAM");
+    CHECK(board::card.newFolder(next) && !strcmp(next.c_str(), "Sample/PAPER TRAM 3"));
+    board::card.dropFolder(next.c_str());
+    board::card.dropFolder(at.c_str());
+    CHECK(!there(next.c_str()) && there(at.c_str()));   // only an empty one goes
+    CHECK(problems(true) == 0);
+
+    static Project in;
+    int missing = -1;
+    const auto opens = [&](const char* path) {
+        if (board::card.openSong(path) == app::SongFile::None) return app::SongRead::Failed;
+        app::SongRead r = board::card.readSong(app::kFileRow, app::Which::Saved, in, *lib, missing, true);
+        while (r == app::SongRead::More)
+            r = board::card.readSong(app::kFileRow, app::Which::Saved, in, *lib, missing, false);
+        return r;
+    };
+    const char* const song = "Sample/PAPER TRAM 2/SONG.DBP";
+    const auto plays = [&](int lane) {
+        char key[app::kSamplePathMax];
+        lib->keyOf(in.sounds[lane].params[0], key, sizeof key);
+        return std::string(key);
+    };
+    CHECK(opens(song) == app::SongRead::Whole && missing == 0 && !board::card.loadFellBack());
+    CHECK(plays(0) == "PAPER TRAM 2/Kick #2.wav" && plays(1) == "PAPER TRAM 2/kick.wav");
+    CHECK(board::card.openSong(song) == app::SongFile::Same);
+    CHECK(opens("MUSIC/Kick.wav") == app::SongRead::Failed && opens("none/x.DBP") == app::SongRead::Failed);
+    CHECK(board::card.openSong(song) == app::SongFile::Other);
+    // a slot's own file opens too, and a byte turned is refused
+    CHECK(board::card.saveSlot(3, *pj, *lib));
+    std::vector<uint8_t> bytes = fileBytes(song);
+    bytes[bytes.size() / 2] ^= 4;
+    putFile("MUSIC/bad.DBP", bytes);
+    CHECK(opens("MUSIC/bad.DBP") != app::SongRead::Whole);
+    // on a card that has the folder from the start
+    CHECK(boot());
+    new (lib) SampleLib;
+    buildFactorySamples(*lib, built.data(), built.size());
+    board::card.indexSamples(*lib);
+    CHECK(opens(song) == app::SongRead::Whole && missing == 0 && plays(1) == "PAPER TRAM 2/kick.wav");
+
+    long none = 0, whole = 0, bad = 0, unclean = 0;
+    for (const int i : two) lib->items[i].packed = 0;
+    const long runs = sweep(
+        base,
+        [&] {
+            new (lib) SampleLib;
+            buildFactorySamples(*lib, built.data(), built.size());
+            board::card.indexSamples(*lib);
+            for (int l = 0; l < 2; ++l)
+                lib->items[lib->fileAt(l ? "Sample/Mine/kick.wav" : "MUSIC/Kick.wav", true)].packed = 1;
+            app::Str<48> folder("Sample/PAPER TRAM");
+            pack(folder);
+        },
+        [&](long, int kind) {
+            if (problems(false) && kind != 1) ++unclean;
+            CHECK(boot());
+            if (!there("MUSIC/Kick.wav") || !there("Sample/Mine/kick.wav")) ++bad;
+            const app::SongRead r = opens(song);
+            ++(r == app::SongRead::Whole ? whole : none);
+        });
+    printf("  power cuts, a song packed: %ld cuts, %ld no song, %ld the whole one, %ld lost, %ld unclean\n", runs, none,
+           whole, bad, unclean);
+    CHECK(bad == 0 && unclean == 0 && none);
+}
+
 static void testMissingSamples() {
     baseCard();
     CHECK(boot());
@@ -5485,6 +5596,7 @@ void testCard() {
     testMissingSamples();
     testFiles();
     testMoveFile();
+    testPackSong();
     testSongInParts();
     testStripRoom();
     testPowerCuts();

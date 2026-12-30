@@ -447,8 +447,9 @@ class HostServices : public app::Services {
             rows.add(name.c_str(),
                      slash != std::string::npos ? app::FileKind::Folder
                          : wav                  ? app::FileKind::Wav
-                         : name.size() > 4 && !strcasecmp(name.c_str() + name.size() - 4, ".DBP") ? app::FileKind::Song
-                                                : app::FileKind::Other);
+                         : name.size() > 4 && !strcasecmp(name.c_str() + name.size() - 4, ".DBP")
+                         ? app::FileKind::Song
+                         : app::FileKind::Other);
         });
         return app::FilesRead::Whole;
     }
@@ -515,7 +516,9 @@ class HostServices : public app::Services {
         const app::Str<48> want = path;
         const auto taken = [&] {
             bool is = false;
-            eachFile([&](const std::string& s) { is |= !strncasecmp(s.c_str(), (std::string(path.c_str()) + "/").c_str(), (size_t)path.size() + 1); });
+            eachFile([&](const std::string& s) {
+                is |= !strncasecmp(s.c_str(), (std::string(path.c_str()) + "/").c_str(), (size_t)path.size() + 1);
+            });
             return is;
         };
         for (int n = 2; taken(); ++n) {
@@ -650,7 +653,10 @@ class HostServices : public app::Services {
         ++songCalls;
         const auto failed = [&] { return songReader.at() ? app::SongRead::Spoilt : app::SongRead::Failed; };
         if (pulled || readFails || (ofLeft && !hasLeft(slot, saveOf(slot)))) return failed();
-        const std::vector<uint8_t>& of = slot == app::kFileRow ? songFiles[songAt] : ofLeft ? left[slot] : which == app::Which::Before ? before[slot] : card[slot];
+        const std::vector<uint8_t>& of = slot == app::kFileRow ? songFiles[songAt]
+            : ofLeft                                           ? left[slot]
+            : which == app::Which::Before                      ? before[slot]
+                                                               : card[slot];
         const std::vector<uint8_t> bytes(of.begin() + (ofLeft ? 4 : 0), of.end());
         MemSource src(bytes);
         src.pos = songReader.at();
