@@ -442,6 +442,33 @@ class HostServices : public app::Services {
         missing += peekMissing;
         return ok ? &scratch : nullptr;
     }
+    // As the board reads a song that will land on a bar line: so many parts a pass. 0: all at once.
+    inline static int songParts = 0;
+    app::ProjectReader songReader;
+    int songCalls = 0;   // of the song under way
+    app::SongRead readSong(int slot, bool ofLeft, app::Project& into, int& missing, bool first) override {
+        if (!songParts) return CardStore::readSong(slot, ofLeft, into, missing, first);
+        const HeapOpen own;
+        if (first) {
+            songReader = app::ProjectReader();
+            songCalls = 0;
+        }
+        ++songCalls;
+        const auto failed = [&] { return songReader.at() ? app::SongRead::Spoilt : app::SongRead::Failed; };
+        if (pulled || readFails || (ofLeft && !hasLeft(slot, saveOf(slot)))) return failed();
+        const std::vector<uint8_t> bytes(ofLeft ? left[slot].begin() + 4 : card[slot].begin(),
+                                         ofLeft ? left[slot].end() : card[slot].end());
+        MemSource src(bytes);
+        src.pos = songReader.at();
+        for (int k = 0; k < songParts; ++k) {
+            const auto p = app::readPart(songReader, src, into, lib);
+            if (p == app::ProjectReader::Part::Bad) return failed();
+            if (p == app::ProjectReader::Part::More) continue;
+            missing = songReader.missing() + peekMissing;
+            return app::SongRead::Whole;
+        }
+        return app::SongRead::More;
+    }
     void takePeek(app::Project& pj) override { pj = scratch; }
     app::Project& draft() override {
         packRest();

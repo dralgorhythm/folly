@@ -75,6 +75,7 @@ class SongLoads {
     enum class Face : uint8_t { Only, AsLeft, AsSaved };   // which of a slot's two songs came; the changed one first
     struct Next {
         bool on = false, posted = false;
+        bool reading = false;   // the second project is not a song yet
         bool end = false;
         bool wire = false;
         int16_t slot = 0;
@@ -89,6 +90,7 @@ class SongLoads {
     bool takeOpen();
     bool besides() const;
     void loadBeside(int slot, bool wire);
+    SongRead readsOn(bool first);
     int stepsLeft() const;
     void names(int slot, const char* name);   // the load's gesture, for UNDO
     void says(Face face, bool fellBack, int missing);

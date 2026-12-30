@@ -412,6 +412,10 @@ class BoardServices : public app::Services {
         return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing, left) ? scratchProject
                                                                                                      : nullptr;
     }
+    app::SongRead readSong(int slot, bool left, app::Project& into, int& missing, bool first) override {
+        gKeep.songInPass = true;
+        return board::card.readSong(slot, left, into, *samples, missing, first);
+    }
     void songWaits(const app::Project* pj) override { board::songWaits(pj); }
     bool songReady() override { return board::songReady(); }
     bool songLost() override { return board::songLost(); }

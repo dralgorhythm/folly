@@ -3,10 +3,9 @@
 
 #include <stdint.h>
 
-#include "app/Toast.h"
-
 #include "app/Kit.h"
 #include "app/Model.h"
+#include "app/Toasts.h"
 
 namespace app {
 
@@ -42,6 +41,10 @@ struct WorkPlace {
 
 // Same: the card had just that already.
 enum class Left : uint8_t { OnItsWay, Kept, Same, Failed };
+
+// Whole: `into` is the song. Failed: it can't be read, and `into` is as it was. Spoilt: the same, and `into` is
+// nothing.
+enum class SongRead : uint8_t { More, Whole, Failed, Spoilt };
 
 // Taken: a kit from the release or a computer has the name.
 enum class KitKept : uint8_t { Kept, Taken, Full, Failed };
@@ -79,6 +82,15 @@ class CardStore {
     virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj, kits()); }
     // does not touch what plays; good until the next read. nullptr: cannot be read. missing: samples this card lacks
     virtual const Project* peekSlot(int slot, int& missing) = 0;
+    // The same into the caller's own room, a part a call while More, so that the panel goes on. `first`: gives up one
+    // under way. Nobody else may read or write `into` meanwhile. `left`: peekLeft's.
+    virtual SongRead readSong(int slot, bool left, Project& into, int& missing, bool first) {
+        busy(Toast::Loading);
+        const Project* song = left ? peekLeft(slot, missing) : peekSlot(slot, missing);
+        if (!song) return SongRead::Failed;
+        into = *song;
+        return SongRead::Whole;
+    }
     // room for a whole song: a read's own, good until the next read
     virtual Project& draft() = 0;
     virtual void takePeek(Project& pj) = 0;   // what plays stops
