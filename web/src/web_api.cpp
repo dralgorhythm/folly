@@ -867,7 +867,8 @@ EMSCRIPTEN_KEEPALIVE int wb_kit_alts(const uint8_t* text, int n) {
 }
 
 // The page takes every file that changed, and must give them all back at the next start, after the release's samples
-// and kits and before wb_presets_ready, in this order: REC, PRS, KIT, the texts, SONG, LEFT, PREV, WORK; then wb_keep_open.
+// and kits and before wb_presets_ready, in this order: REC, PRS, KIT, the texts, SONG, LEFT, PREV, WORK; then
+// wb_keep_open.
 static std::string gKeptName;
 static std::vector<uint8_t> gKept;
 // wb_kept_next: the next file that changed, or null; wb_kept_data and wb_kept_size are its bytes, none when it was

@@ -2686,7 +2686,8 @@ app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first
     if (p == Part::Whole && s.slot == kWorkSlot && !workIn(s.f[s.which], s.work)) p = Part::Bad;
     f_close(&gFile);
     if (p == Part::Whole) {
-        fellBack_ = !s.before && (s.fell || s.f[1 - s.which].unread);   // the other may be the newer: the player must be told
+        fellBack_ =
+            !s.before && (s.fell || s.f[1 - s.which].unread);   // the other may be the newer: the player must be told
         return SongRead::Whole;
     }
     if (p == Part::Bad) {
@@ -2703,8 +2704,8 @@ app::SongRead Card::readSong(int slot, app::Which which, Project& into, SampleLi
     if (first && left) dropLeft();   // it may be this one
     first = first || !inParts_;   // another song was read between: from the start
     inParts_ = true;
-    const SongRead r = readSome(left ? kLeftSlots + slot : slot, into, lib, first, kSongReadMs,
-                                which == app::Which::Before);
+    const SongRead r =
+        readSome(left ? kLeftSlots + slot : slot, into, lib, first, kSongReadMs, which == app::Which::Before);
     missing = gSong.reader.missing();
     return r;
 }
@@ -2718,8 +2719,7 @@ bool Card::readWhole(int slot, Project& pj, Project& scratch, SampleLib& lib, in
     if (&pj != &scratch) pj = scratch;
     return true;
 }
-bool Card::loadSlot(int slot, Project& pj, Project& scratch, SampleLib& lib, int& missing,
-                    app::Which which) {
+bool Card::loadSlot(int slot, Project& pj, Project& scratch, SampleLib& lib, int& missing, app::Which which) {
     const bool left = which == app::Which::Left;
     if (left) dropLeft();   // it may be this one
     return readWhole(left ? kLeftSlots + slot : slot, pj, scratch, lib, missing, which == app::Which::Before);

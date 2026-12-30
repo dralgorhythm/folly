@@ -86,7 +86,7 @@ void ProjectMode::bindings(Bind b[8]) const {
     if (!exportRow()) {
         setBind(b, 0, NameAt);
         setBind(b, 1, NameChar);
-        if (p_.slot_ >= 0) setBind(b, 2, VersionAt);
+        setBind(b, 2, VersionAt);
     }
     setBind(b, 4, CardSlot);
     if (exportRow()) {
@@ -120,12 +120,12 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
         case VersionAt: {
             SlotInfo si;
             c.label.add("VERSION");
-            const bool has = p_.cardSlots().info(p_.slot_, si);
+            const bool has = p_.slot_ >= 0 && p_.cardSlots().info(p_.slot_, si);
             if (!has) c.value.ch('-');
             else if (!si.before) c.value.add("ONLY SAVE");
             else c.value.add(p_.takesBefore() ? "LAST SAVE" : "NEWEST");
             c.dis = !has || !si.before;
-            if (c.dis) c.why = has ? Toast::NoSaveBefore : Toast::SlotEmpty;
+            if (c.dis) c.why = Toast::NoSaveBefore;
             return true;
         }
         case NameAt:
@@ -294,7 +294,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             return true;
         case VersionAt:
             // left: back in time
-            p_.before_ = (int8_t)(sg < 0 && p_.card().slotBefore(p_.slot_, before_) ? p_.slot_ : -1);
+            p_.before_ = (int8_t)(sg < 0 && p_.slot_ >= 0 && p_.card().slotBefore(p_.slot_, before_) ? p_.slot_ : -1);
             return true;
         case PackAt: {   // from the rows above, the first pack; from below, the last
             const int at = starter() >= 0 ? packOf(starter()).pack : p_.slot_ < kNewRow ? -1 : kStarterPackCount;

@@ -95,7 +95,7 @@ class CardStore {
     // does not touch what plays; good until the next read. nullptr: cannot be read. missing: samples this card lacks
     virtual const Project* peekSlot(int slot, int& missing) = 0;
     // The same into the caller's own room, a part a call while More, so that the panel goes on. `first`: gives up one
-    // under way. Nobody else may read or write `into` meanwhile. 
+    // under way. Nobody else may read or write `into` meanwhile.
     virtual SongRead readSong(int slot, Which which, Project& into, int& missing, bool first) {
         busy(Toast::Loading);
         const Project* song = which == Which::Left ? peekLeft(slot, missing)

@@ -5149,12 +5149,14 @@ static void testProjectFile() {
         r.ui->startedOn({2, false});
         r.memory(2);
         r.saves();
-        ok(!older.empty() && r.sv.before[2] == older && has(r.toast(), "SAVED: PROJECT 3"), "nothing changed: SAVED, and nothing is written");
+        ok(!older.empty() && r.sv.before[2] == older && has(r.toast(), "SAVED: PROJECT 3"),
+           "nothing changed: SAVED, and nothing is written");
         r.key(Key::Ok);
         ok(has(r.toast(), "SAVED: "), "three bars straight after a save does nothing");
         ok(r.label(2) == "VERSION" && r.val(2) == "NEWEST", "PROJECTS knows two saves: " + r.val(2));
         r.turn(2, -1);
-        ok(r.val(2) == "LAST SAVE" && r.ui->saveBefore() && r.ui->saveBefore()->bpm == bpm, "the one before, on the tape");
+        ok(r.val(2) == "LAST SAVE" && r.ui->saveBefore() && r.ui->saveBefore()->bpm == bpm,
+           "the one before, on the tape");
         r.turn(2, 1);
         ok(r.val(2) == "NEWEST" && !r.ui->saveBefore(), "and back");
         r.turn(2, -1);

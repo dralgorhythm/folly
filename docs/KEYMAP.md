@@ -39,7 +39,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁, FACE BACK | press | PROJECTS | the row before |
 | ◁, FACE BACK | press | HARMONY | the chord before. Stopped, you hear it |
 | three bars, OK | press | anywhere | nothing, where nothing is there to pick: it says so |
-| three bars, OK | SHIFT + | anywhere | save the song where it lives, a new one in the first empty slot, or on PROJECTS in the slot picked. Over a save it asks |
+| three bars, OK | SHIFT + | anywhere | save the song where it lives, a new one in the first empty slot, or on PROJECTS in the slot picked. Over another song it asks |
 | three bars, OK | press | STEPS | turn the step held or picked on or off. On a phrase from a MIDI file with chords, take its chords for the Ground |
 | three bars, OK | press | HARMONY | borrow this chord from the parallel key, or put it back |
 | three bars, OK | twice | anywhere | on CABLES or LANES, let the demo play by itself until you touch something |

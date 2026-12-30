@@ -294,7 +294,8 @@ static void testSaveFaults() {
             WorkPlace at;
             const bool ok = kind == 1 || kind == 2 || kind == 4
                 ? board::card.loadWork(got, *scratch, *lib, at, missing) == board::Card::Work::Loaded
-                : board::card.loadSlot(3, got, *scratch, *lib, missing, kind == 3 ? app::Which::Left : app::Which::Saved);
+                : board::card.loadSlot(3, got, *scratch, *lib, missing,
+                                       kind == 3 ? app::Which::Left : app::Which::Saved);
             return ok ? got.bpm - 60 : -1;
         };
         const auto rest = [] {
@@ -2848,8 +2849,8 @@ static void testLeft() {
         CHECK(board::card.saveSlot(4, *pj, *lib) && board::card.slotInfo(4, si) && !si.before && before(4) == -1);
         for (int m = 21; m < 25; ++m) {
             project(m);
-            CHECK(board::card.saveSlot(4, *pj, *lib) && board::card.slotInfo(4, si) && si.before &&
-                  si.bpm == 60 + m && before(4) == m - 1 && loaded(4) == m);
+            CHECK(board::card.saveSlot(4, *pj, *lib) && board::card.slotInfo(4, si) && si.before && si.bpm == 60 + m &&
+                  before(4) == m - 1 && loaded(4) == m);
         }
         CHECK(start() && before(4) == 23 && loaded(4) == 24);
         // opened and saved, it is the newest, and the one it was opened over is the save before

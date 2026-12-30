@@ -395,7 +395,9 @@ class BoardServices : public app::Services {
     int samplesMissing(int slot, bool left) override { return board::card.samplesMissing(slot, left, *samples); }
     bool hasLeft(int slot, uint32_t save) override { return board::card.hasLeft(slot, save); }
     const app::Project* peekLeft(int slot, int& missing) override { return peek(slot, missing, app::Which::Left); }
-    bool slotBefore(int slot, app::SlotInfo& out) override { return board::card.slotInfo(slot, out, app::Which::Before); }
+    bool slotBefore(int slot, app::SlotInfo& out) override {
+        return board::card.slotInfo(slot, out, app::Which::Before);
+    }
     const app::Project* peekBefore(int slot, int& missing) override { return peek(slot, missing, app::Which::Before); }
     app::Project& draft() override {
         scratchLent();
@@ -419,7 +421,7 @@ class BoardServices : public app::Services {
         gKeep.songInPass = transport.playing;
         scratchFree();
         return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing, which) ? scratchProject
-                                                                                                     : nullptr;
+                                                                                                      : nullptr;
     }
     app::SongRead readSong(int slot, app::Which which, app::Project& into, int& missing, bool first) override {
         gKeep.songInPass = true;

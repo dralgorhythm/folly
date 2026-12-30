@@ -855,7 +855,7 @@ If something still waits for the bar line, {{key:UNDO}} calls that off first. If
 
 {{knobs:PROJECTS}}
 
-- **Jump along it**: hold {{key:KNOBS}} and turn {{knob:PROJECTS/ROW}}. It stops at `DEMO`, at `EMPTY SONG`, at your songs and at `EXPORT`.
+- **Jump along it**: hold {{key:KNOBS}} and turn {{knob:PROJECTS/ROW}}. It goes from part to part.
 - **Load**: {{key:OK}}. {{key:UNDO}} brings back the song you were on, with every change you had made.
 - **Save**: {{key:SHIFT}} + {{key:OK}}, on the tape you stand at. On any other page it saves where the song lives. It asks before it saves over another song.
 - **Go back to the last save**: turn {{knob:PROJECTS/VERSION}} left on its tape, then {{key:OK}}. Each tape keeps two saves.
@@ -871,7 +871,7 @@ A small red dot before the page's name, in the line at the bottom, means the son
 
 - **A song from one of your tapes** keeps its changes, and its tape says `NOT SAVED`. Load it and they are there. {{key:PROJECTS}} and {{key:OK}} once more bring the version you saved, and again the changes. Saving the older of the two asks, because it drops the changes. To keep both, save one on an empty tape.
 - **A new song you wrote notes into** takes the first empty tape, and Folly names the slot. So does the saved version of a song whose tape already holds your changes, if you wrote notes into it.
-- **Anything else is not kept**: a song where you only turned knobs, muted or swapped sounds, or any new song when no tape is empty. {{key:UNDO}} brings it back until you switch off, so save it if you want it.
+- **Anything else is not kept**: a song where you only turned knobs, muted or swapped sounds, or any new song when no tape is empty. {{key:UNDO}} brings it back until you switch off.
 
 ## song | Grounds in a row
 

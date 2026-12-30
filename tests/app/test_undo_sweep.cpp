@@ -462,6 +462,10 @@ void session(uint32_t seed, bool playing) {
         rest(r);
         const int n = r.ui->undoing().undos() - had;
         const Snap now = snap(r);
+        // a save gives the song its name, and no UNDO takes that back
+        if (n == 0 && states.back() && memcmp(now->pj.name, states.back()->pj.name, sizeof(now->pj.name)))
+            for (Snap& was : states)
+                if (was) memcpy(was->pj.name, now->pj.name, sizeof(now->pj.name));
         // it goes with the gesture before
         if (n > 0 && r.tp.cards.moved != moved && states.size() > 1) states.back() = nullptr;
         // only the last is known

@@ -146,7 +146,8 @@ class Card {
     uint32_t songCrc(const app::Project& pj, const app::SampleLib& lib, uint32_t* bytes);
     bool loadSlot(int slot, app::Project& pj, app::Project& scratch, app::SampleLib& lib, int& missing,
                   app::Which which = app::Which::Saved);
-    app::SongRead readSong(int slot, app::Which which, app::Project& into, app::SampleLib& lib, int& missing, bool first);
+    app::SongRead readSong(int slot, app::Which which, app::Project& into, app::SampleLib& lib, int& missing,
+                           bool first);
     bool deleteSlot(int slot);
     // The unsaved work, kept over a power-off: WORK.DBP and WORK.BAK, taken in turn. loadWork: Damaged when no file
     // holds up; it uses both `pj` and `scratch`.
@@ -263,7 +264,8 @@ class Card {
     bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);
     app::SongRead readSome(int slot, app::Project& into, app::SampleLib& lib, bool first, uint32_t ms,
                            bool before = false);
-    bool readWhole(int slot, app::Project& pj, app::Project& scratch, app::SampleLib& lib, int& missing, bool before = false);
+    bool readWhole(int slot, app::Project& pj, app::Project& scratch, app::SampleLib& lib, int& missing,
+                   bool before = false);
     bool indexTried_ = false;   // once a start
     bool looked_ = false, checking_ = false;   // the check has run; it has begun
     // One SDRAM block, filled from the start, emptied as a whole.
