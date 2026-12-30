@@ -1,5 +1,5 @@
-// BAD LINE, ICE, CHORUS's COMB, LAMP, SINGER, CREASE and SHORTWAVE: every knob moves the page's picture, playing and
-// standing still. An argument names a folder for the pictures.
+// BAD LINE, ICE, CHORUS's COMB, LAMP, SINGER, CREASE, SHORTWAVE and VOICE TUNE: every knob moves the page's picture,
+// playing and standing still. An argument names a folder for the pictures.
 #include "../core/Check.h"
 #include "ScreenStates.h"
 
@@ -33,6 +33,8 @@ Shot page(core::UnitId effect, int value, int to, bool playing, float level = 0.
     Rig r;
     r.holds(0, 0, effect);
     r.pj->sounds[0].slots.rec[0].v[fx::lane::MODEL] = (int16_t)model;
+    constexpr int kHarmony = 5, kEachSide = 3;   // LEVEL and WIDTH are the other voices'
+    if (effect == core::unit::LaneVoiceTune) r.pj->sounds[0].slots.rec[0].v[kHarmony] = kEachSide;
     if (value >= 0) r.pj->sounds[0].slots.rec[0].v[value] = (int16_t)to;
     r.sv.levelNow = level;
     r.key(Key::ModK);
@@ -63,6 +65,7 @@ int main(int argc, char** argv) {
              core::unit::LaneSinger,
              core::unit::LaneCrease,
              core::unit::LaneShortwave,
+             core::unit::LaneVoiceTune,
          }) {
         const int model = id == core::unit::LaneChorus ? kComb : 0;
         // their scenes go by the sound's own levels

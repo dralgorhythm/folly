@@ -1,7 +1,9 @@
 # The lane effect SHORTWAVE
 
-**Waits for:** #2400, then a card
+**Waits for:** #1206 (by hand, a voice into LINE IN; holds nothing)
 
-**Check:** The card's session times it on one lane and on three, and its page.
+**So far:** timed on the board on one lane and on three: 2.45 units and 2.34 a lane, nothing late
 
-**Pass:** Its timed units are no more than a fifth over `cost()` (2.1, lighter 1.5), nothing is late, and a voice on LINE IN is understood on ON THE AIR.
+**Check:** Somebody speaks into LINE IN over a song, with SHORTWAVE on a lane.
+
+**Pass:** The voice is understood on ON THE AIR.

@@ -2228,6 +2228,16 @@ static void testStripRoom() {
     CHECK(missing > 0 && missing < kFiles && back() && board::card.ensureProjectSamples(*lib, *pj) == 0);
     for (int i = 0; i < kFiles; ++i)
         CHECK(lib->items[first + i].data && lib->items[first + i].data[length(i) - 1] == (int16_t)(1000 + i));
+    // or when the sounds no lane plays any more have gone
+    for (int l = 0; l < kLanes; ++l) pj->sounds[l].params[0] = (int16_t)first;
+    int tried = kFiles;
+    while (board::card.ensureLoaded(*lib, first + tried) == Load::Ok) ++tried;
+    CHECK(tried < 40 && board::card.ensureProjectSamples(*lib, *pj) == 0);
+    for (int l = 0; l < kLanes; ++l) pj->sounds[l].params[0] = (int16_t)(first + 34 + l % kFiles);
+    CHECK(board::card.ensureProjectSamples(*lib, *pj) > 0 && board::card.canEvict(*lib, *pj));
+    board::card.liftCache(*lib, *pj);
+    board::card.packCache(*lib);
+    CHECK(board::card.ensureProjectSamples(*lib, *pj) == 0);
     printf("  the strip's room: lent %u times, taken back %u times, %u samples too many, %u takes beside it\n", lent,
            moved, refused, takes);
     CHECK(lent > 20 && moved > 10 && takes > 5);
@@ -4252,6 +4262,52 @@ static void testLockedAndSlow() {
 }
 
 // The whole-card check, two reads a pass: whatever wants to write ends it first.
+// More folders side by side than the check has room to remember: saved to all the same, and damage in one is seen.
+static void testManyFolders() {
+    baseCard();
+    CHECK(boot());
+    int made = 0;
+    const auto upTo = [&](int n) {
+        char p[24];
+        for (; made < n; ++made) {
+            snprintf(p, sizeof p, "Many/F%04d", made);
+            CHECK(f_mkdir(p) == FR_OK);
+        }
+    };
+    CHECK(f_mkdir("Many") == FR_OK);
+    upTo(10);
+    for (const char* deep : {"Many/F0003/A", "Many/F0003/A/B", "Many/F0003/A/B/C", "Many/F0003/Z", "Many/F0009/A"})
+        CHECK(f_mkdir(deep) == FR_OK);
+    putFile("Many/F0003/A/B/C/LAST.BIN", {1, 2, 3});
+    const int all = 4096;
+    for (const int n : {all - 520, all - 512, all, all + 1, all + 900}) {
+        upTo(n);
+        CHECK(boot());
+        sd::resetCounts();
+        project(n % 50);
+        CHECK(board::card.saveSlot(1, *pj, *lib) && loaded(1) == n % 50 && board::card.problem() == Toast::None);
+        FatAudit a(sd::view());
+        CHECK(a.problems.empty());
+        if (n >= all) printf("  card: %d folders side by side: saved\n", n);
+    }
+    // two files on one cluster, one of them in the deepest folder
+    {
+        FatAudit a(sd::view());
+        uint32_t mine = 0, other = 0;
+        for (const auto& o : a.owner) {
+            if (o.second == "/Many/F0003/A/B/C/LAST.BIN") mine = o.first;
+            if (o.second == "/MY FOLLY/PROJ2.DBP") other = o.first;
+        }
+        CHECK(mine && other);
+        uint8_t* const img = sd::image();
+        const uint32_t part = FatAudit::r32(img + 446 + 8);
+        const uint8_t* const b = img + (size_t)part * 512;
+        const uint32_t fat = part + (uint32_t)(b[14] | b[15] << 8);
+        for (int i = 0; i < 4; ++i) img[(size_t)fat * 512 + mine * 4 + (size_t)i] = (uint8_t)(other >> (8 * i));
+        CHECK(boot() && !board::card.saveSlot(1, *pj, *lib) && !strcmp(board::card.writeProblem(), "FILES OVERLAP"));
+    }
+}
+
 static void testCheckInPieces() {
     SlotInfo info;
     const auto piece = [] { return board::card.checkSome(); };
@@ -4570,6 +4626,7 @@ void testCard() {
     testWriteErrors();
     testCardComesBack();
     testCheckInPieces();
+    testManyFolders();
     testIndexItself();
     testPackSurvives();
     testSealedHeap();

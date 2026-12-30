@@ -56,7 +56,8 @@ struct CardReport {
 };
 
 constexpr size_t kCardCheckBuffer = 4096;   // whole sectors, 32-byte aligned for the SD driver
-constexpr uint32_t kCardCheckFolders = 4096;   // waiting to be read at once
+constexpr uint32_t kCardCheckFolders = 4096;   // a word each that waits; more are read before their own folder goes on
+constexpr uint32_t kCardCheckNested = 256;   // that many in one another, two words each, once the others are taken
 constexpr uint32_t kCardCheckFoldersAll = 65536;   // on the whole card; more is a ring of them
 
 // In pieces, so the main loop can run it while someone plays. Write nothing to the card between begin() and the end.
@@ -101,7 +102,7 @@ class CardCheck {
     uint32_t root_ = 0, highest_ = 0;
     uint32_t mapBase_ = 0;   // the first cluster of this walk's map
     uint32_t window_ = 0, reads_ = 0;   // window_: the first FAT sector in the buffer
-    uint32_t head_ = 0, tail_ = 0;
+    uint32_t waiting_ = 0;   // in folders_, the last one first
     uint32_t cluster_ = 0, sector_ = 0, byte_ = 0;
     CardReport report_;
     At at_ = At::Done;

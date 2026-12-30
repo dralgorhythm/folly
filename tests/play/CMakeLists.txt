@@ -109,6 +109,9 @@ else()
     add_executable(live_page_test test_live_page.cpp)   # LIVE's page over what Folly hears: every knob, a take of mouth sounds, STOP
     target_link_libraries(live_page_test PRIVATE play_checked)
     add_test(NAME live_page COMMAND live_page_test)
+    add_executable(tune_page_test test_tune_page.cpp)   # VOICE TUNE's page over the effect itself: a house a note, PLAY off, rest
+    target_link_libraries(tune_page_test PRIVATE play_checked)
+    add_test(NAME tune_page COMMAND tune_page_test)
     # the whole instrument played at random with the same checks on, sound engine, effects, MIDI, recorder, EXPORT and card with it; tools/long_play.sh plays it for hours
     get_target_property(_sound_srcs audio_test SOURCES)
     list(FILTER _sound_srcs INCLUDE REGEX "firmware/src/(audio|fx)/")
@@ -125,7 +128,7 @@ else()
     add_test(NAME long_play COMMAND long_play_test)
     # another song landing in the middle of a picture or a turn, on every page (#1576)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")   # (POSIX timers)
-        add_executable(mid_picture_test test_mid_picture.cpp ${_sound_srcs})
+        add_executable(mid_picture_test test_mid_picture.cpp ${FW}/audio/KeepLast.cpp ${FW}/audio/Hearing.cpp ${_sound_srcs})
         target_link_libraries(mid_picture_test PRIVATE play_checked fw_dsp)
         add_test(NAME mid_picture COMMAND mid_picture_test)
     endif()

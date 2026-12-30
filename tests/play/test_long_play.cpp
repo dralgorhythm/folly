@@ -1391,6 +1391,7 @@ struct Player {
     void rest() {
         if (ui->exporting() || ui->recording().state == REC_TAKING) return;
         const bool out = sv.pulled, full = sv.saveFails;
+        const int recorder = ui->recording().state;
         sv.saveFails = false;
         if (tp->playing) tap(Key::Stop);
         else if (full) tap(Key::Shift);   // a card that refused is asked again at the next key
@@ -1403,6 +1404,7 @@ struct Player {
         }   // main.cpp, cardStartedAgain
         sv.pulled = out;
         sv.saveFails = full;
+        if (ui->recording().state != recorder) return;   // it heard a sound: nothing is kept during a take
         static Project now, clean;
         copyClean(*pj, *tp, sv, clean);
         if (performing(*tp)) now = clean;

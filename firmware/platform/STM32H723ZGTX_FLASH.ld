@@ -290,7 +290,7 @@ SECTIONS
     */src/app/Slicer.cpp.*(.bss.*7gSearch*)
     */src/app/Ui.cpp.*(.bss.*9cutSlices*)
     */ff.c.*(.bss.LfnBuf)
-    */src/board/Lcd.cpp.*(.bss._ZN5boardL4gInkE .bss._ZN5boardL7gInkNewE)
+    */src/board/Lcd.cpp.*(.bss._ZN5boardL5gHashE .bss._ZN5boardL4gInkE .bss._ZN5boardL7gInkNewE)
     . = ALIGN(32);
     _esdram_bss = .;
   } >NOTES
@@ -343,6 +343,7 @@ SECTIONS
     . = ALIGN(4);
   } >RAM_D3
   ASSERT(PACKED_BYTES - _copied_on / 16K * 16K <= 1M, "PACKED_BYTES: what stays unpacked is more than the 1 MB that memory/Mpu.cpp can keep from being written")
+  ASSERT(_ed1code - _sd1code >= 96K, "RAM_D1: the unpacking learns where the sound's code goes afterwards (memory/Packed.cpp)")
   ASSERT(SIZEOF(.RAM_D3) <= 2K, "RAM_D3: only its first 2 KB are not cached (memory/Mpu.cpp)")
 
   /DISCARD/ :
