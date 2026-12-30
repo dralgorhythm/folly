@@ -1295,7 +1295,6 @@ inline const ScreenStateList& screenStates() {
         {"metal_amp", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt2, 1); auto& p = r.sound(3).params; p[engines::metal::ATTACK] = 900; p[engines::metal::HI_DECAY] = 8000; r.rests(); }},
         {"modal_amp", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 1); auto& p = r.sound(3).params; p[engines::modal::AMP_DECAY] = 300; p[engines::modal::SUSTAIN] = 500; p[engines::modal::RELEASE] = 120; r.rests(); }},
         {"string_amp", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 1); auto& p = r.sound(3).params; p[engines::string::ATTACK] = 60; p[engines::string::AMP_DECAY] = 700; p[engines::string::SUSTAIN] = 0; r.rests(); }},
-        {"modal_amp_heard", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 1); auto& p = r.sound(3).params; p[engines::modal::DECAY] = 1600; p[engines::modal::ATTACK] = 90; p[engines::modal::SUSTAIN] = 600; p[engines::modal::RELEASE] = 900; r.struckLane(3, 160); }},   // the note runs through
         {"fm_excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }},
         {"fm_held", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); auto& p = r.sound(3).params; p[engines::fm::IDX_HOLD] = p[engines::fm::KEY_IDX] = 1000; r.rests(); }},
         {"fm_bent", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt2, 0); auto& p = r.sound(3).params; p[engines::fm::BEND] = 480; p[engines::fm::BEND_TIME] = 300; r.rests(); }},
@@ -1731,6 +1730,15 @@ inline const ScreenStateList& screenStates() {
                            r.shiftKey(Key::File);
                            r.ui->keyDown(Key::Spare);
                            r.rests();
+                       }});
+        all.push_back({"modal_amp_body_play", [](Rig& r) {   // the note runs through its envelope
+                           r.engine(core::unit::Modal, Key::Flt2, 1);
+                           auto& p = r.sound(3).params;
+                           p[engines::modal::DECAY] = 1600;
+                           p[engines::modal::ATTACK] = 90;
+                           p[engines::modal::SUSTAIN] = 600;
+                           p[engines::modal::RELEASE] = 900;
+                           r.struckLane(3, 160);
                        }});
         return all;
     }();

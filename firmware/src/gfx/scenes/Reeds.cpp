@@ -101,7 +101,8 @@ void reeds(Canvas& cv, const Crop& c, const Stand& s, const Moves& m, uint32_t l
     for (int i = 0; i < kReedCols; ++i) {
         const float d = ((float)i - s.at) / 13.0f, past = i > s.letGo ? unit((float)(i - s.letGo) / 24.0f) : 0.0f;
         bows[i] = (int16_t)nearest(
-            16.0f * (0.8f * swaying(m.runMs, 2600, (float)i * 0.12f) + 2.6f * s.loud * expf(-d * d) + jolt + 4.0f * past));
+            16.0f *
+            (0.8f * swaying(m.runMs, 2600, (float)i * 0.12f) + 2.6f * s.loud * expf(-d * d) + jolt + 4.0f * past));
     }
     const auto bow = [&](int i) { return (float)bows[i] * 0.0625f; };
     const auto near = [&](int i) { return fabsf((float)i - s.at) < 5.0f + 13.0f * s.loud && s.loud > 0.04f; };
@@ -136,7 +137,8 @@ void reeds(Canvas& cv, const Crop& c, const Stand& s, const Moves& m, uint32_t l
         for (int i = s.first; i < kReedCols; ++i) bar.set(to(i), 0, tall(i), row ? down(i) : -1);
         bar.draw(cv, tones[row], tones[row]);
         for (int i = s.first; i < kReedCols; ++i)
-            if (row && scatter(i * 5 + row) % 3u == 0) bar.set(to(i), 0, tall(i) * (28 + (int)(scatter(i) & 15)) / 100, down(i), row == 2);
+            if (row && scatter(i * 5 + row) % 3u == 0)
+                bar.set(to(i), 0, tall(i) * (28 + (int)(scatter(i) & 15)) / 100, down(i), row == 2);
         bar.draw(cv, tones[0], c.foot);
         for (int i = s.first; i < kReedCols; ++i)
             if (const int h = tall(i); scatter(i * 7 + row) % 5u < 2 && h > 3)
@@ -153,11 +155,12 @@ void reeds(Canvas& cv, const Crop& c, const Stand& s, const Moves& m, uint32_t l
     for (int i = s.first; i < kReedCols; ++i) {
         const uint32_t r = scatter(i + 1300);
         const int h = heard[i] / kFine;
-        if (!s.rests && lights(i) && r % 4u) bar.set(i, h * (22 + (int)(r >> 3 & 31)) / 100, h - (int)(r >> 9 & 3), 0, r >> 12 & 1);
+        if (!s.rests && lights(i) && r % 4u)
+            bar.set(i, h * (22 + (int)(r >> 3 & 31)) / 100, h - (int)(r >> 9 & 3), 0, r >> 12 & 1);
     }
     bar.draw(cv, full, mix(full, c.light, 170));
     const uint32_t dim = mix(lane, c.foot, 165), pale = mix(lane, kGlow, 110), deep = mix(lane, kInk, 120),
-                   stem = mix(lane, c.stemLit, 120);
+                   stem = mix(lane, c.stemLit, 170);
     const int apart = c.head == Head::Oat ? 6 : 5;
     for (int i = s.first + 1, k = 0; i < kReedCols - 4; i += apart, ++k) {
         const uint32_t r = scatter(k + 500);
@@ -167,7 +170,13 @@ void reeds(Canvas& cv, const Crop& c, const Stand& s, const Moves& m, uint32_t l
         const bool now = near(col), lit = s.rests || lights(col);
         cv.fill(x, y + tall * 2 / 3 * kPx, kPx, (tall - tall * 2 / 3) * kPx, c.stem);
         cv.fill(x + lean / 2 / kPx * kPx, y + 3 * kPx, kPx, tall * 2 / 3 * kPx - 3 * kPx, now ? lane : stem);
-        headOf(cv, c.head, x + lean, y, tall, now ? pale : lit ? lane : dim, now ? kGlow : lit ? pale : lane,
+        headOf(cv, c.head, x + lean, y, tall,
+               now       ? pale
+                   : lit ? lane
+                         : dim,
+               now       ? kGlow
+                   : lit ? pale
+                         : lane,
                now ? lane : deep, c.stemLit);
     }
 }

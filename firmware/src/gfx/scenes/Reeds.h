@@ -13,7 +13,8 @@ namespace scenes {
 
 enum class Head : uint8_t { Cattail, Horsetail, Umbel, Tulip, Oat };
 struct Crop {
-    uint32_t back, foot, body, light, sun;   // the far row, gaps at the foot, the near row, tips, tips the light touches
+    uint32_t back, foot, body, light,
+        sun;   // the far row, gaps at the foot, the near row, tips, tips the light touches
     uint32_t stem, stemLit;
     uint32_t ground, edge;   // the bank it stands on while the key is down
     int16_t sunX, reach;   // where the place's light comes from, and how far it gilds, in art px
