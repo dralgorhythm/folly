@@ -231,6 +231,15 @@ int Panel::shownValue(int page, int param) const {
     return pageValue(page, param);
 }
 
+const char* Panel::ampWaits(int param) const {
+    enum { DECAY = 1, SUSTAIN, RELEASE, PLAY = 3 };
+    if (param == DECAY) return shownValue(PG_SAMP, SUSTAIN) >= 127 ? "LESS SUSTAIN" : nullptr;
+    if (param != RELEASE) return nullptr;
+    // a hit whose mode is 0 has no end but its own: Sampler::release
+    if (shownValue(PG_SLC, SLC_MODE) == SLICE_SYNC) return "SLICE MODE ON STEP";
+    return shownValue(PG_SMP, PLAY) == 0 ? "PLAY ON GATED" : nullptr;
+}
+
 int Panel::paramMax(int page, int param) const {
     const ParamDef& p = pageDef(page).p[param];
     if (p.unit == Unit::Sample) return lib_.count > 0 ? lib_.count - 1 : 0;

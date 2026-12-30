@@ -78,16 +78,11 @@ bool Spread::fits(const Project& pj, int bars) const {
     return true;
 }
 
-bool Spread::write(Project& pj, SliceMap& m, uint32_t frames, int bars, int swing) const {
-    if (!fits(pj, bars)) return false;
-    const int steps = bars * cap::kStepsPerBar;
+void Spread::place(uint32_t takes, int bars, int swing) {
+    frames = takes;
+    steps = bars * cap::kStepsPerBar;
+    hits = 0;
     const float len = (float)frames / (float)steps, late = (float)swing * 0.01f;
-    struct Hit {
-        uint32_t start;
-        uint8_t kind, step;
-        int8_t micro;
-    } hit[kSlices];
-    int hits = 0;
     float loud[kSlices];
     for (int i = 0; i < n; ++i) {
         // the tick it falls on or after: a slice that starts there plays the take on, to the sample
@@ -114,38 +109,41 @@ bool Spread::write(Project& pj, SliceMap& m, uint32_t frames, int bars, int swin
         loud[hits] = sound[i].loud;
         hit[hits++] = h;
     }
+}
+
+void Spread::write(Project& pj, SliceMap& m, int ground) const {
     const int before = hits && hit[0].start > 0;
-    m.count = (uint8_t)(hits + before);
-    m.frames = frames;
-    memset(m.s, 0, sizeof m.s);
-    for (int i = 0; i < m.count; ++i) m.s[i].level = 127;
-    for (int i = 0; i < hits; ++i) m.s[i + before].start = hit[i].start;
-    for (Ground& g : pj.grounds) {
-        for (int k = 0; k < lanes; ++k) {
-            const int l = lane[k];
-            lanePlays(g.lanes[l], SRC_STEPS);
-            clearLaneLocks(g, l);
-            g.lanes[l].len = (uint8_t)steps;
-            for (int s = 0; s < kMaxSteps; ++s) {
-                StepCore& c = stepAt(g, l, s);
-                memset(&c, 0, sizeof c);
-                c.vel = 100;   // as SYNC plays a take, which TRIM is set for
-                c.gate = gateOf(kGatePerStep);
-                c.prob = 100;
-                c.energy = packEnergy(0, cap::kRanks - 1, 1);
-            }
-        }
-        for (int i = 0; i < hits; ++i) {
-            StepCore& c = stepAt(g, lane[hit[i].kind], hit[i].step);
-            setStepOn(c, true);
-            c.micro = hit[i].micro;
-            setLock(g, stepPos(lane[hit[i].kind], hit[i].step), kSliceLock, (int16_t)(i + before + 1));
+    if (!ground) {
+        m.count = (uint8_t)(hits + before);
+        m.frames = frames;
+        memset(m.s, 0, sizeof m.s);
+        for (int i = 0; i < m.count; ++i) m.s[i].level = 127;
+        for (int i = 0; i < hits; ++i) m.s[i + before].start = hit[i].start;
+        for (int k = 0; k < lanes; ++k)
+            pj.sounds[lane[k]].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_STEP;
+    }
+    Ground& g = pj.grounds[ground];
+    for (int k = 0; k < lanes; ++k) {
+        const int l = lane[k];
+        lanePlays(g.lanes[l], SRC_STEPS);
+        clearLaneLocks(g, l);
+        g.lanes[l].len = (uint8_t)steps;
+        for (int s = 0; s < kMaxSteps; ++s) {
+            StepCore& c = stepAt(g, l, s);
+            memset(&c, 0, sizeof c);
+            c.vel = 100;   // as SYNC plays a take, which TRIM is set for
+            c.gate = gateOf(kGatePerStep);
+            c.prob = 100;
+            c.energy = packEnergy(0, cap::kRanks - 1, 1);
         }
     }
-    for (int g = 0; g < kGrounds; ++g) fitBars(pj, g, barsToFit(pj, g));
-    for (int k = 0; k < lanes; ++k)
-        pj.sounds[lane[k]].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_STEP;
-    return true;
+    for (int i = 0; i < hits; ++i) {
+        StepCore& c = stepAt(g, lane[hit[i].kind], hit[i].step);
+        setStepOn(c, true);
+        c.micro = hit[i].micro;
+        setLock(g, stepPos(lane[hit[i].kind], hit[i].step), kSliceLock, (int16_t)(i + before + 1));
+    }
+    fitBars(pj, ground, barsToFit(pj, ground));
 }
 
 }   // namespace app

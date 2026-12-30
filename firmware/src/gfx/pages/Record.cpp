@@ -1,5 +1,4 @@
 #include "engines/Live.h"
-#include "app/Hears.h"
 #include "gfx/pages/Page.h"
 #include "gfx/scenes/Bakery.h"
 #include "views/WorldView.h"
@@ -59,8 +58,7 @@ void says(Text& t, const Ui& ui, const UiFrameState& f, bool loud) {
         const uint32_t left = r.capacity > r.frames ? (r.capacity - r.frames) / r.rate : 99;
         if (left < 10) t.num((int)left).add(" s LEFT");
         else t.add("RECORDING ").fixed((double)r.frames / r.rate, 1).add(" s");
-    } else if (ui.recHeardLane() && hearsNothing(ui.project()))
-        t.add("LANE ").num(ui.recHeardLane()).add(" IS LIVE: TURN HEARS");
+    } else if (ui.recHeardLane() && hearsLive(t, ui.project())) return;
     else if (ui.recHeardLane() && !ui.laneHeard(ui.recHeardLane() - 1))
         t.add("LANE ").num(ui.recHeardLane()).add(" IS MUTED");
     else if (ui.recFrom() == REC_LINE && f.heard.bench->cancels()) t.add("LEFT AND RIGHT CANCEL OUT: INPUT PICKS ONE");
