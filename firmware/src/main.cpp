@@ -153,7 +153,7 @@ static void takeMemory() {
 constexpr uint32_t kCheckMs = 12;   // a pass, for a save that waits and nothing playing
 // A piece of the check the first write needs, from the first picture on.
 static void checkCardPiece() {
-    if (gRun || board::card.reading()) return;
+    if ((gRun && !board::sessionChecks()) || board::card.reading()) return;
     static bool going = false;
     const uint32_t t0 = perf::cycles();
     bool more = board::card.checkSome();

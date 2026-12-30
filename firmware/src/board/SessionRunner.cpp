@@ -50,7 +50,7 @@ static uint32_t cyclesToUs(uint64_t c, uint32_t n) { return n ? (uint32_t)(c / n
 struct SessionState {
     uint32_t startAt = 0, lastSay = 0, lastBrowse = 0, lastTurn = 0;
     int phase = 0, browse = 0;
-    audio::Instrument::SectionCycles sec0;
+    audio::Instrument::SectionCycles sec0, sec1;   // from the run's start; to its end
     fx::FxSection::Cycles fx0;
     board::Input::Stats in0;
     audio::Instrument::AheadCounts ahead0;
@@ -203,21 +203,24 @@ static CableCount::Bytes midiBytes() {   // of one moment: read again if a byte 
     CardTimes& f = gS->files;
     if (over) {
         writeDiag(gS->partLine, (size_t)f.line(gS->partLine, sizeof(gS->partLine)));
-        f.end(*project);
     } else if (gS->parts.started()) f.begin(gS->parts.at(), now);
-    else if (!gS->parts.done() && f.step(*project, *samples, now)) gS->parts.cut();
-    holdFeed(f.ownsFeed());
+    else if (!gS->parts.done() && f.step(*project, *samples, ui->saveWaits(), now)) gS->parts.cut();
+}
+bool sessionChecks() {
+    return kBoardSessions && gRun && plays<SessionParts::Files>() && gS && gS->files.checksInPieces();
 }
 
 static void layPartSlots() {
     for (int l = 0; l < cap::kLanes; ++l) project->sounds[l].slots = slotLoad(gS->parts.at(), l);
 }
 
-// Apart from sessionService(), whose frame lies under every key and knob a part turns.
+// These three apart from sessionService(), whose frame lies under every key and knob a part turns, and under STOP.
+[[gnu::noinline]] static void tell(app::Toast t, int a, int b, const char* name) {
+    ui->say(app::ToastMsg{t, a, b, name});
+}
+[[gnu::noinline]] static void countToHere() { gS->sec1 = instrument.sectionCycles(); }
 [[gnu::noinline]] static void runOver(uint32_t now, uint32_t presentMaxUs) {
-    gS->phase = 2;
-    const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
-    sessionKey(app::Key::Stop);
+    const audio::Instrument::SectionCycles& sec = gS->sec1;
     constexpr int kText = (int)sizeof(SessionState::report);
     char* t = gS->report;
     int n = snprintf(
@@ -355,7 +358,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (gRunDone) {
         if (now - lastSay >= 3000) {
             lastSay = now;
-            ui->say(app::Toast::RunDone, board::sessionId());
+            tell(app::Toast::RunDone, 0, 0, board::sessionId());
         }
         return;
     }
@@ -363,7 +366,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (board::sessionAwaitingPower() && now < 180000) {
         if (now - lastSay >= 3000) {
             lastSay = now;
-            ui->say(app::Toast::RunPowerCycle, board::sessionId());
+            tell(app::Toast::RunPowerCycle, 0, 0, board::sessionId());
         }
         return;
     }
@@ -374,8 +377,8 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     }
     if (now - lastSay >= 4000 && !(byHand && phase == 1)) {
         lastSay = now;
-        if (byHand) ui->say(app::ToastMsg{app::Toast::RunByHand, gRunIndex + 1, gRunCount, board::sessionId()});
-        else ui->say(app::ToastMsg{app::Toast::RunNamed, gRunIndex + 1, gRunCount, gRun->name});
+        if (byHand) tell(app::Toast::RunByHand, gRunIndex + 1, gRunCount, board::sessionId());
+        else tell(app::Toast::RunNamed, gRunIndex + 1, gRunCount, gRun->name);
     }
     if (phase == 0) {   // the boot has settled
         if (now < 5000) return;
@@ -416,7 +419,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         else if (!gS->stoppedAt) gS->stoppedAt = lastSay = now;
         else if (now - lastSay >= kQuietMs) {
             lastSay = now;
-            ui->say(app::Toast::RunHoldStop);
+            tell(app::Toast::RunHoldStop, 0, 0, nullptr);
         }
     }
     {
@@ -445,14 +448,14 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gS->passFrom = now;
         gS->passPlays = transport.playing != 0;
     }
-    if ((gRun->load & board::LoadBrowse) && samples->count > firstCardSample) {
+    if (kAsked<LoadBrowse> && (gRun->load & board::LoadBrowse) && samples->count > firstCardSample) {
         if (now - lastBrowse >= 2000) {
             lastBrowse = now;
             auditionStart(firstCardSample + browse++ % (samples->count - firstCardSample), false);
         }
     }
     // screens and LEDs change
-    if ((gRun->load & board::LoadBrowse) && now - lastTurn >= 1000) {
+    if (kAsked<LoadBrowse> && (gRun->load & board::LoadBrowse) && now - lastTurn >= 1000) {
         lastTurn = now;
         sessionKey(app::Key::Sub);
     }
@@ -489,6 +492,9 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     const bool timeUp = gRun->parts == SessionParts::None && now - startAt >= (uint32_t)gRun->secs * 1000u;
     if (!timeUp && !handDone && !viewsDone && !partsDone) return;
 
+    gS->phase = 2;
+    countToHere();   // the playing part only
+    sessionKey(app::Key::Stop);
     runOver(now, presentMaxUs);
 }
 

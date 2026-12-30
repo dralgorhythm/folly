@@ -1016,22 +1016,119 @@ constexpr Part kNewest[] = {
     {"SHORTWAVE", 12, [](Panel& p) { waveOn(p, 1); }},
     {"SHORTWAVE, 3 LANES", 12, [](Panel& p) { waveOn(p, 3); }},
 };
-// CardTimes.h does the work, and ends all but the two that listen
-constexpr int kFilesSecs = 600, kListenSecs = 60;
+// Beside CardTimes.h, which times the card's work and ends the parts that are only that
+constexpr int kFilesSecs = 600;
 void overSong(Panel& p) { song(p, "LEMON SODA"); }
+// before the check, which takes seconds, is through
+template <int Slot>
+void saveSoon(Panel& p, int n) {
+    if (n < kSaveEvery) saveInto(p, n, Slot);
+}
+void ownSong(Panel& p) {
+    stop(p);
+    load(p, 0);
+    play(p);
+}
+void turnSound(Panel& p) {
+    laneTap(p.ui, 1);
+    page(p, app::Key::Flt1);
+    p.ui.turn(0, 3);
+}
+// saved, changed, saved and changed; then the save before is opened
+void savedTwice(Panel& p, int n) {
+    constexpr int kVersion = 2;
+    if (n == 2 || n == 10 || n == 18) turnSound(p);
+    if (n == 4 || n == 12) toRow(p, 0);
+    if (n == 6 || n == 14) shiftTap(p.ui, app::Key::Ok);
+    if (n == 20) {
+        toRow(p, 0);
+        p.ui.turn(kVersion, -1);
+    }
+    if (n == 23 || (n == 24 && p.ui.asking())) tap(p.ui, app::Key::Ok);
+}
+// a take of the first lane, two bars of it, kept
+constexpr int kShortTakeSecs = 26, kShortTaken = 18;
+template <int Lane>
+void shortTake(Panel& p) {
+    if (Lane == 3) song(p, "DEMO");   // a song with no name of its own
+    p.pj.hears = 1;
+    tap(p.ui, app::Key::Lane);
+    laneTap(p.ui, Lane);
+    shiftTap(p.ui, app::Key::Rec);
+    p.ui.turn(kMakesKnob, -1);
+    p.ui.turn(kBarsKnob, -8);
+    p.ui.turn(kBarsKnob, 2);
+}
+void keepShort(Panel& p, int n) {
+    if (p.ui.mode() != app::Mode::Record) return;
+    if (n == 1) tap(p.ui, app::Key::Rec);
+    if (n == kShortTaken) tap(p.ui, app::Key::Ok);
+}
+// the filled dot is held a while before three bars
+void keeps(Panel& p, int n, int at) {
+    if (n == at) p.ui.keyDown(app::Key::Add);
+    if (n != at + 1) return;
+    tap(p.ui, app::Key::Ok);
+    p.ui.keyUp(app::Key::Add);
+}
+void soundAndKit(Panel& p, int n) {
+    if (n == 1) {
+        laneTap(p.ui, 1);
+        page(p, app::Key::Flt1);
+    }
+    keeps(p, n, 2);
+    if ((n == 5 && p.ui.mode() == app::Mode::Save) || n == 11) tap(p.ui, app::Key::Ok);
+    if (n == 7) kits(p);
+    keeps(p, n, 8);
+    if (n == 13) toRow(p, 2);
+    if (n == 15) shiftTap(p.ui, app::Key::Ok);
+}
+constexpr int kTenSongs = 10, kTenSecs = kTenSongs * 2 * kSaveEvery;
+void tenSongs(Panel& p, int n) {
+    const int i = n / (2 * kSaveEvery), at = n % (2 * kSaveEvery);
+    if (at < kSaveEvery) loadTwo(p, at, app::kNewRow + 1 + i, 0);
+    else saveInto(p, at - kSaveEvery, 3 + i);
+}
+void projects(Panel& p) {
+    ownSong(p);
+    page(p, app::Key::File);
+}
+void nameTurned(Panel& p, int n) {
+    constexpr int kName = 3;
+    p.ui.turn(kName, n / kSweep % 2 ? -1 : 1);
+}
+void filesPage(Panel& p) {
+    overSong(p);
+    sounds(p);
+    for (int i = 0; i < 60; ++i) p.ui.turn(0, -1);   // FILES is the last stop
+}
+// into a folder, along its rows, and out to the next
+void walkFiles(Panel& p, int n) {
+    constexpr int kFolder = 1, kScroll = 4, kFast = 5, kPeriod = 80;
+    const int at = n % kPeriod;
+    if (at == 0) p.ui.turn(kFolder, 1);
+    else if (at > 8 && at < 40) p.ui.turn(kScroll, 1);
+    else if (at >= 40 && at < 60) p.ui.turn(kFast, 1);
+    else if (at == 64) p.ui.turn(kFolder, -1);
+    else if (at == 74) p.ui.turn(kScroll, 1);
+}
 constexpr Part kFiles[] = {
-    {"CHECK", kFilesSecs, overSong},
+    {"SAVE UNDER THE CHECK", kFilesSecs, overSong, saveSoon<0>, 250},
     {"300 FOLDERS MADE", kFilesSecs, stop},
-    {"CHECK, 300 FOLDERS MORE", kFilesSecs, overSong},
+    {"SAVE UNDER IT, 300 FOLDERS MORE", kFilesSecs, overSong, saveSoon<1>, 250},
     {"FOLDERS TAKEN AWAY", kFilesSecs, stop},
-    {"LONG NAMES MADE", kFilesSecs, stop},
-    {"LIST, PLAYING", kFilesSecs, overSong},
-    {"LIST, STOPPED", kFilesSecs, stop},
-    {"COPY, STOPPED", kFilesSecs, stop},
-    {"COPY, PLAYING", kFilesSecs, overSong},
+    {"SAVED TWICE, THEN LAST SAVE", 34, ownSong, savedTwice, 1000},
+    {"TAKE 1 OF A NEW SONG", kShortTakeSecs, shortTake<3>, keepShort, 1000},
+    {"TAKE 2", kShortTakeSecs, shortTake<4>, keepShort, 1000},
+    {"A SOUND AND A KIT KEPT", 18, play, soundAndKit, 1000},
+    {"TEN SONGS SAVED", kTenSecs, play, tenSongs, 1000},
+    {"NAME TURNED", 12, projects, nameTurned, 100},
+    {"ROWS' SAMPLES, PLAYING", kFilesSecs, overSong},
+    {"WHO PLAYS IT, PLAYING", kFilesSecs, overSong},
+    {"3000 NAMES MADE", kFilesSecs, stop},
+    {"3000 NAMES READ, PLAYING", kFilesSecs, overSong},
     {"NAMES TAKEN AWAY", kFilesSecs, stop},
-    {"SAMPLES IN THEIR PLACE", kListenSecs, overSong},
-    {"SAMPLES FROM THE PREVIEW", kListenSecs, overSong},
+    {"FILES, OVER A SONG", 40, filesPage, walkFiles, 60},
 };
 static_assert(sizeof(kFiles) / sizeof(kFiles[0]) == CardTimes::kTimings, "a part a job");
 struct List {
