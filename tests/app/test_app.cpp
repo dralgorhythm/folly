@@ -7275,7 +7275,7 @@ static void testRecord() {
     ok(r.label(0) == "HEARS" && r.label(3) == "THRESHOLD" && r.label(6) == "AUTO STOP" && r.label(7) == "BARS",
        "with its knobs");
     r.turn(0, 200);
-    ok(r.sv.recAsked.source == 1 && r.val(0) == "FOLLY", "HEARS reaches the recorder: what Folly plays");
+    ok(r.sv.recFrom == REC_FOLLY && r.val(0) == "FOLLY", "HEARS reaches the recorder: what Folly plays");
     r.turn(0, -200);
     r.turn(1, 4);
     ok(r.ui->project().lineGain == 4 && r.val(1) == "+6.0 dB", "GAIN in 1.5 dB steps");

@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "app/Hears.h"
 #include "app/LaneNotes.h"
 
 namespace gfx::page {
@@ -160,10 +161,16 @@ void note(Canvas& cv, const char* s) {
     cv.text(F::kDisplay600_16, 24, 95, s, kCapInk, Align::Left, kLs06);
 }
 
+bool hearsLive(Text& t, const Project& pj) {
+    if (!hearsNothing(pj)) return false;
+    sayHears(t, pj);
+    t.add(" IS LIVE: TURN HEARS");
+    return true;
+}
+
 void nothingFrom(Text& t, const Project& pj) {
     t.add("NOTHING FROM ");
-    if (pj.hears) t.add("LANE ").num(pj.hears);
-    else t.add("LINE IN");
+    sayHears(t, pj);
     t.add(" YET");
 }
 

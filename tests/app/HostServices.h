@@ -148,16 +148,19 @@ class HostServices : public app::Services {
     }
     bool recOn = false, recListening = false, recRoom = true;
     app::RecSettings recAsked;
+    app::RecFrom recFrom = app::REC_LINE;
     app::RecStatus recNow;
     int recNext = 3, recDrops = 0, recKeeps = 0;
     bool recAvailable() override { return recOn; }
-    void recListen(const app::RecSettings& s, bool on) override {
+    void recListen(const app::RecSettings& s, app::RecFrom from, bool on) override {
         recAsked = s;
+        recFrom = from;
         recListening = on;
     }
-    bool recStart(const app::RecSettings& s) override {
+    bool recStart(const app::RecSettings& s, app::RecFrom from) override {
         if (!recRoom) return false;
         recAsked = s;
+        recFrom = from;
         recNow.state = s.autoCapture || s.need ? app::REC_ARMED : app::REC_TAKING;
         recNow.bars = s.need ? app::kRecBars[s.bars] : 0;
         recNow.frames = 0;

@@ -397,24 +397,24 @@ struct WebServices : HostServices {
     // REC: a browser has no line input, so a short drum loop comes in, with a gap for AUTO to start on and AUTO STOP to
     // end on.
     bool recAvailable() override { return true; }
-    void recListen(const RecSettings& s, bool on) override {
-        recorder.setSource(s.source);
+    void recListen(const RecSettings& s, RecFrom from, bool on) override {
+        recorder.setSource(from);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
-        lineIn.want(audio::LineIn::Page, on && s.source == REC_LINE);
-        if (on && s.source != REC_FOLLY) recHears = true;
+        lineIn.want(audio::LineIn::Page, on && from == REC_LINE);
+        if (on && from != REC_FOLLY) recHears = true;
     }
-    bool recStart(const RecSettings& s) override {
+    bool recStart(const RecSettings& s, RecFrom from) override {
         if (kept.size() >= 64) return false;   // a minute each at most: the page has a heap to live in
         audio::Recorder::Config c;
-        c.source = s.source;
+        c.source = from;
         c.lane = (int8_t)heard;
         c.channel = (uint8_t)side;
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = kRecStops[s.stop < kRecStopChoices ? s.stop : 0];
         c.bars = s.need ? kRecBars[s.bars] : 0;
-        c.late = s.source == REC_LINE ? kInputLate : 0;
+        c.late = from == REC_LINE ? kInputLate : 0;
         c.rate = (uint32_t)kSr;
         take.resize(60 * (size_t)kSr);
         if (s.need > take.size()) return false;

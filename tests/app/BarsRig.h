@@ -52,15 +52,15 @@ struct Services : HostServices {
 
     int activeVoices(int part) override { return inst ? inst->activeVoices(part) : 0; }
     bool recAvailable() override { return true; }
-    void recListen(const RecSettings& s, bool on) override {
-        recorder.setSource(s.source);
+    void recListen(const RecSettings& s, RecFrom from, bool on) override {
+        recorder.setSource(from);
         recorder.setListening(on);
-        line.want(audio::LineIn::Page, on && s.source == 0);
+        line.want(audio::LineIn::Page, on && from == REC_LINE);
     }
-    bool recStart(const RecSettings& s) override {
+    bool recStart(const RecSettings& s, RecFrom from) override {
         if (s.need > room.size()) return false;
         audio::Recorder::Config c;
-        c.source = s.source;
+        c.source = from;
         c.lane = (int8_t)inst->hears();
         c.autoCapture = s.autoCapture != 0;
         c.bars = s.need ? kRecBars[s.bars] : 0;

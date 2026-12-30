@@ -170,16 +170,16 @@ class BoardServices : public app::Services {
     }
     app::Toast auditionProblem() override { return board::auditionProblem(); }
     bool recAvailable() override { return true; }
-    void recListen(const app::RecSettings& s, bool on) override {
-        const bool line = on && s.source == app::REC_LINE;
+    void recListen(const app::RecSettings& s, app::RecFrom from, bool on) override {
+        const bool line = on && from == app::REC_LINE;
         lineIn.want(audio::LineIn::Page, line);
-        if (on && s.source != app::REC_FOLLY) recHears = true;
+        if (on && from != app::REC_FOLLY) recHears = true;
         switchLineIn();
-        recorder.setSource(s.source);
+        recorder.setSource(from);
         recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
         recorder.setListening(on);
     }
-    bool recStart(const app::RecSettings& s) override {
+    bool recStart(const app::RecSettings& s, app::RecFrom from) override {
         dac.finishLineIn();
         tellLineIn();
         size_t frames = 0;
@@ -191,14 +191,14 @@ class BoardServices : public app::Services {
             return false;
         }
         audio::Recorder::Config c;
-        c.source = s.source;
+        c.source = from;
         c.lane = (int8_t)instrument.hears();
         c.channel = (uint8_t)instrument.lineSide();
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = app::kRecStops[s.stop < app::kRecStopChoices ? s.stop : 0];
         c.bars = s.need ? app::kRecBars[s.bars] : 0;
-        c.late = s.source == app::REC_LINE ? AudioEngine::kInputLate : 0;
+        c.late = from == app::REC_LINE ? AudioEngine::kInputLate : 0;
         c.rate = (uint32_t)AUDIO_SAMPLE_RATE;
         {
             const app::AudioHold hold(*this);

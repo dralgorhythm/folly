@@ -17,12 +17,17 @@ class RecordSession {
    public:
     static constexpr uint32_t kPollMs = 40;
 
-    RecordSession(Recorder& recorder, CardStore& card) : recorder_(recorder), card_(card) {}
+    // `hears`: the song's (app/Hears.h)
+    RecordSession(Recorder& recorder, CardStore& card, const uint8_t& hears)
+        : recorder_(recorder), card_(card), hears_(hears) {}
 
     RecSettings& settings() { return set_; }
     const RecSettings& settings() const { return set_; }
     const RecStatus& status() const { return rec_; }
     float level() const { return level_; }   // the meter, 0..1
+    bool open() const { return rec_.state == REC_ARMED || rec_.state == REC_TAKING; }
+    // What a take is of. One that is open stays what it began as, whatever song lands
+    RecFrom from() const;
 
     // `need`: frames the take BARS asks for would last now, 0: not in bars. A waiting take starts again when BARS is
     // turned; one under way ends when the tempo moves by more than the share `give`.
@@ -30,12 +35,11 @@ class RecordSession {
 
     // ---- the input
     void refresh() { recorder_.recStatus(rec_); }
-    void listen(bool on) {
-        RecSettings s = set_;
-        if (s.laneOpen) s.monitor = 0;
-        recorder_.recListen(s, on);
+    void listen(bool on);
+    void listenAnew() {   // the song's HEARS is another
+        if (told_ != from()) listen(true);
     }
-    void open() {
+    void enter() {
         listen(true);
         refresh();
     }
@@ -79,7 +83,7 @@ class RecordSession {
     // True: a finished take waits, and the caller must keep() it before listen(false).
     bool leaving() {
         recorder_.recStatus(rec_);
-        if (rec_.state == REC_TAKING || rec_.state == REC_ARMED) {
+        if (open()) {
             recorder_.recStop();
             recorder_.recStatus(rec_);
         }
@@ -92,6 +96,8 @@ class RecordSession {
    private:
     Recorder& recorder_;
     CardStore& card_;
+    const uint8_t& hears_;
+    RecFrom told_ = REC_LINE;   // the recorder, last
     RecSettings set_;
     RecStatus rec_;
     float level_ = 0.0f;

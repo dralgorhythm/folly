@@ -2990,7 +2990,7 @@ void readRecording() {
     r.press("UNDO");
     r.at("**Record one lane**");
     r.turnTo("HEARS", "LANE 3");
-    r.is(r.pj->hears == 3 && r.sv.recAsked.source == REC_LANE, "the lane, and the song keeps it");
+    r.is(r.pj->hears == 3 && r.sv.recFrom == REC_LANE, "the lane, and the song keeps it");
     r.sv.recNow.lane = 2;   // as the recorder says
     r.press("PRINT");
     const uint8_t was = r.sound(2).mute;
@@ -3011,7 +3011,7 @@ void readRecording() {
     }
     r.with("SHIFT", "REC");
     r.turnTo("HEARS", "FOLLY");
-    r.is(r.sv.recAsked.source == REC_FOLLY && r.pj->hears == 3, "FOLLY, for this take");
+    r.is(r.sv.recFrom == REC_FOLLY && r.pj->hears == 3, "FOLLY, for this take");
     r.at("records your playing");
     r.with("SHIFT", "REC");
     r.press("HOME");
