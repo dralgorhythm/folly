@@ -855,19 +855,19 @@ If something still waits for the bar line, {{key:UNDO}} calls that off first. If
 
 ## projects | Your songs
 
-{{shot:project|The shelf. The demo and the new songs are at the left, your own songs are at the right.}}
+{{shot:project|The shelf. The demo and new songs at the left, yours at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, room for {{n:song slots}} of yours, and `EXPORT`. It opens on the song you loaded last.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, room for {{n:song slots}} of yours, and `EXPORT`. It opens on the song you loaded last. A tape of yours shows its tempo, key and worlds, and lamps for the lanes that play.
 
 {{knobs:PROJECTS}}
 
 - **Jump along it**: hold {{key:KNOBS}} and turn {{knob:PROJECTS/ROW}}. It goes from part to part.
-- **Load**: {{key:OK}}. {{key:UNDO}} brings back the song you were on, with every change you had made.
-- **Save**: {{key:SHIFT}} + {{key:OK}}, on the tape you stand at. On any other page it saves where the song lives. It asks before it saves over another song.
+- **Load**: {{key:OK}}. {{key:UNDO}} brings back the song you were on, with every change.
+- **Save**: {{key:SHIFT}} + {{key:OK}}, on the tape you stand at. Elsewhere it saves where the song lives. It asks before it saves over another song.
 - **Go back to the last save**: turn {{knob:PROJECTS/VERSION}} left on its tape, then {{key:OK}}. Each tape keeps two saves.
 - **Keep both versions**: turn {{knob:PROJECTS/ROW}} to an empty tape and save there. The new one gets the next number in its name.
-- **Copy a saved song**: hold {{key:COPY}} and press {{key:OK}} on it, then hold {{key:PASTE}} and press {{key:OK}} on an empty tape. Changes you haven't saved are not in the copy.
-- **Delete one of yours**: hold {{key:CLEAR}} and press {{key:OK}}. It asks, and the same again deletes it.
+- **Copy a saved song**: hold {{key:COPY}} and press {{key:OK}} on it, then hold {{key:PASTE}} and press {{key:OK}} on an empty tape. Unsaved changes are not copied.
+- **Delete one of yours**: hold {{key:CLEAR}} and press {{key:OK}}. The same again deletes it.
 
 ### Load while the music plays
 The next song comes in on the bar line, without a stop, and as loud as the old one. (Folly learns the level of your own song as it plays: give it ten seconds before you save.) In its last slot the old song plays to its end first; press {{key:OK}} again for the next bar line. {{key:UNDO}} changes back the same way.
