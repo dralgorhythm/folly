@@ -212,7 +212,7 @@ bool CardTimes::rows(const app::SampleLib& lib) {
     app::SlotInfo si;
     if (card.slotInfo(at_, si)) {
         const uint32_t t = ticks();
-        found_ += card.samplesMissing(at_, false, lib);
+        found_ += card.songTells(at_, false, lib).missing;
         work_.add(usSince(t));
         ++rounds_;
     }

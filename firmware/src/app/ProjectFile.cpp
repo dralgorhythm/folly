@@ -1463,9 +1463,9 @@ bool ByteSource::skip(size_t len) {
     return true;
 }
 
-// f(key) for each sample the file names, until it says false. False: the file does not read.
+// f(tag, payload) for each section, until it says false. False: the file does not read.
 template <class F>
-static bool eachSample(ByteSource& src, FileHeader& h, F f) {
+static bool eachSection(ByteSource& src, FileHeader& h, F f) {
     if (!readHeader(src, h)) return false;
     uint32_t left = h.size - (uint32_t)kFileHeaderBytes;
     for (int k = 0; k < h.sections && left >= (uint32_t)kFrameBytes; ++k) {
@@ -1478,34 +1478,110 @@ static bool eachSample(ByteSource& src, FileHeader& h, F f) {
         left -= (uint32_t)kFrameBytes;
         if (!in.ok || len > left) return false;
         left -= len;
-        if (t != kTagSamples || version != kSectionVersion) {
-            if (!src.skip(len)) return false;
-            continue;
-        }
         Cur c{&in, len};
-        const int n = c.u16(0);
-        char key[256];
-        for (int e = 0; e < n && c.left && in.ok; ++e) {
-            const int old = getSample(c, key);
-            if (old >= 0 && old < kMaxSamples && !f(key)) return true;
-        }
-        return in.ok;
+        if (version == kSectionVersion && !f(t, c)) return in.ok;
+        if (!in.ok || !src.skip(c.left)) return false;
     }
     return true;
 }
+// f(key) for each sample of SMPL, until it says false
+template <class F>
+static void eachSample(Cur& c, F f) {
+    char key[256];
+    for (int e = 0, n = c.u16(0); e < n && c.left && c.in->ok; ++e) {
+        const int old = getSample(c, key);
+        if (old >= 0 && old < kMaxSamples && !f(key)) return;
+    }
+}
 
-constexpr int kMissingMost = 255;   // each looks through the whole list; SlotInfo::missing holds no more
-int samplesMissing(ByteSource& src, const SampleLib& lib) {
+// A Ground's lanes that play, as lanePlaysOn has it. A phrase counts by its number: the file has its notes later.
+static void groundTells(Cur& c, uint16_t sounds, SongTold& t, UnitId (&worlds)[cap::kWorldSlots]) {
+    c.u8(0);
+    c.sub16().skip();
+    uint16_t steps = 0;   // lanes that play if they have a step
+    uint8_t len[cap::kLanes] = {};
+    static_assert(cap::kLanes <= 16, "a bit a lane");
+    uint16_t on[cap::kWorldSlots] = {};
+    for (int i = 0, n = c.u8(0); i < n; ++i) {
+        Cur r = c.sub16();
+        if (i < cap::kLanes && sounds >> i & 1) {
+            LaneHead h = blank().lanes[i];
+            for (const LaneByte& b : kLaneBytes) {
+                const int was = laneByteGet(h, b);
+                laneByteSet(h, b, b.wide == 2 ? (int)r.u16((uint16_t)was) : (int)r.u8((uint8_t)was));
+            }
+            const uint16_t bit = (uint16_t)(1u << i);
+            const bool own = ownSounds(h);
+            if (h.over && h.world < cap::kWorldSlots) on[h.world] |= bit;
+            if (own &&
+                ((h.under == SRC_EUCLID && h.euK) || h.under == SRC_FOLLOW || (h.under == SRC_PHRASE && h.phrase)))
+                t.lanes |= bit;
+            if (h.under != SRC_EUCLID) steps |= bit;
+            len[i] = h.len;
+        }
+        r.skip();
+    }
+    for (int i = 0, n = c.u8(0); i < n; ++i) {
+        Cur r = c.sub16();
+        const UnitId type = (UnitId)r.u16(core::kNoUnit);
+        r.skip();
+        if (i >= cap::kWorldSlots || type == core::kNoUnit || !on[i]) continue;
+        t.lanes |= on[i];
+        int k = 0;
+        while (k < t.worlds && worlds[k] != type) ++k;
+        if (k == t.worlds && k < cap::kWorldSlots) worlds[t.worlds++] = type;
+    }
+    const int n = c.u16(0), bytes = c.u8(0);
+    for (int i = 0; i < n && c.in->ok && (steps & ~t.lanes); ++i) {
+        Cur r = c.sub((uint32_t)bytes);
+        const int lane = r.u8(0), step = r.u8(0);
+        if (lane < cap::kLanes && step < len[lane] && steps >> lane & 1 && r.u8(0) & kStepOn)
+            t.lanes |= (uint16_t)(1u << lane);
+        r.skip();
+    }
+}
+
+constexpr int kMissingMost = 255;   // each looks through the whole list; SongTold::missing holds no more
+SongTold songTells(ByteSource& src, const SampleLib& lib) {
     FileHeader h;
-    int missing = 0;
-    const auto count = [&](const char* key) { return (missing += lib.lacks(key)) < kMissingMost; };
-    return eachSample(src, h, count) ? missing : 0;
+    SongTold t;
+    uint16_t sounds = 0;   // lanes that have one
+    UnitId worlds[cap::kWorldSlots] = {};
+    const bool whole = eachSection(src, h, [&](uint32_t tag, Cur& c) {
+        if (tag == kTagMeta) {
+            c.sub((uint32_t)c.u8(0)).skip();
+            c.sub(3).skip();   // the tempo and the swing
+            t.key = (uint8_t)c.u8(0);
+            t.scale = (uint8_t)c.u8(0);
+        } else if (tag == kTagKit) {
+            for (int i = 0, n = c.u8(0); i < n; ++i) {
+                Cur r = c.sub16();
+                if (i < cap::kLanes && r.u16(core::kNoUnit) != core::kNoUnit) sounds |= (uint16_t)(1u << i);
+                r.skip();
+            }
+        } else if (tag == kTagGround) groundTells(c, sounds, t, worlds);
+        else if (tag == kTagSamples) {
+            int missing = 0;
+            eachSample(c, [&](const char* key) { return (missing += lib.lacks(key)) < kMissingMost; });
+            t.missing = (uint8_t)missing;
+            return false;   // what follows tells nothing more
+        }
+        return true;
+    });
+    if (!whole || t.key >= 12 || t.scale >= kScaleCount) return {};
+    t.world = worlds[0];
+    t.known = true;
+    return t;
 }
 
 bool namesSample(ByteSource& src, const char* key, const char* orKey, char (&name)[16], bool& whole) {
     FileHeader h;
     bool named = false;
-    whole = eachSample(src, h, [&](const char* k) { return !(named = !strcasecmp(k, key) || !strcasecmp(k, orKey)); });
+    whole = eachSection(src, h, [&](uint32_t t, Cur& c) {
+        if (t != kTagSamples) return true;
+        eachSample(c, [&](const char* k) { return !(named = !strcasecmp(k, key) || !strcasecmp(k, orKey)); });
+        return false;
+    });
     if (named) memcpy(name, h.name, sizeof name);
     return named;
 }

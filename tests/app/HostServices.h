@@ -376,12 +376,13 @@ class HostServices : public app::Services {
         if (leftFresh) left[leftTo].clear();
         ++leftWrites;
     }
-    int samplesMissing(int slot, bool ofLeft) override {
+    app::SongTold songTells(int slot, bool ofLeft) override {
         const std::vector<uint8_t>& from = ofLeft ? left[slot] : card[slot];
-        if (!lib || pulled || from.empty()) return 0;
+        static const app::SampleLib none{};
+        if (pulled || from.empty()) return {};
         MemSource src(from);
         src.pos = ofLeft ? 4 : 0;
-        return app::samplesMissing(src, *lib);
+        return app::songTells(src, lib ? *lib : none);
     }
     bool hasLeft(int slot, uint32_t save) override {
         const std::vector<uint8_t>& l = left[slot];

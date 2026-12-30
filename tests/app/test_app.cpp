@@ -5451,7 +5451,7 @@ static void testSamplePaths() {
            "a damaged file adds nothing to the samples listed");
         const auto lacks = [](const std::vector<uint8_t>& file, const SampleLib& lib) {
             MemSource s(file);
-            return samplesMissing(s, lib);
+            return (int)songTells(s, lib).missing;
         };
         ok(lacks(sink.bytes, c) == 1 && lacks(sink.bytes, a) == 0 && c.count == listed,
            "a song says what it misses before it is loaded, and lists nothing");
@@ -5464,6 +5464,29 @@ static void testSamplePaths() {
         ok(lacks(sink.bytes, c) == 1, "listed as missing, it is missing still");
         delete out;
         delete scratch;
+    }
+    // its row on PROJECTS says what the song itself would
+    for (int i = kDemoRow; i < 0; ++i) {
+        static Project pj;
+        makeFactoryProject(i - kDemoRow, pj);
+        pj.key = (uint8_t)(i & 7);
+        std::vector<uint8_t> file(256 * 1024);
+        file.resize(encodeProject(pj, file.data(), (uint32_t)file.size(), engines::paramsOf, &a));
+        MemSource src(file);
+        const SongTold t = songTells(src, a);
+        uint16_t lanes = 0;
+        std::set<int> ridden;
+        for (const Ground& g : pj.grounds)
+            for (int l = 0; l < cap::kLanes; ++l) {
+                if (lanePlaysOn(pj, g, l)) lanes |= (uint16_t)(1u << l);
+                if (g.lanes[l].over && pj.sounds[l].engine != core::kNoUnit)
+                    ridden.insert(g.worlds[g.lanes[l].world].type);
+            }
+        ridden.erase(core::kNoUnit);
+        ok(t.known && t.lanes == lanes && t.key == pj.key && t.scale == pj.scale &&
+               t.worlds == std::min(ridden.size(), (size_t)cap::kWorldSlots) &&
+               (t.worlds ? ridden.count(t.world) == 1 : t.world == core::kNoUnit),
+           std::string("a file tells its lanes, key and Worlds: ") + factoryProjectName(i - kDemoRow));
     }
     {
         Rig r;
@@ -5481,14 +5504,14 @@ static void testSamplePaths() {
         r.ui->turn(4, -1);
         r.ui->turn(4, 1);
         r.ui->tick();
-        ok(r.ui->slot() == row && r.ui->slotInfo(row, si) && !si.missing, "a row passed over is not looked into");
+        ok(r.ui->slot() == row && r.ui->slotInfo(row, si) && !si.told.missing, "a row passed over is not looked into");
         r.sv.now += 1000;
         r.ui->tick();
-        ok(r.ui->slotInfo(row, si) && si.missing == 1, "its row says so before a load");
+        ok(r.ui->slotInfo(row, si) && si.told.missing == 1, "its row says so before a load");
         r.sv.lib = &a;
         r.ui->samplesChanged();
         r.ui->tick();
-        ok(r.ui->slotInfo(row, si) && !si.missing, "the sample back in the list: nothing is missing");
+        ok(r.ui->slotInfo(row, si) && !si.told.missing, "the sample back in the list: nothing is missing");
     }
     // app/SampleCache.h
     {

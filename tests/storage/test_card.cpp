@@ -5070,7 +5070,7 @@ static void testFiles() {
 
     int missing = -1;
     start();
-    CHECK(board::card.samplesMissing(1, false, *lib) == 0);
+    CHECK(board::card.songTells(1, false, *lib).missing == 0);
     CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 0);
     char key[64];
     lib->keyOf(pj->sounds[1].params[0], key, sizeof key);
@@ -5122,7 +5122,7 @@ static void testFiles() {
     CHECK(board::card.dropFile("MUSIC/kicks/Third.wav", true) == app::FilesRead::Whole);
     CHECK(board::card.dropFile("MUSIC/kicks/Deep.wav", true) == app::FilesRead::Whole);
     start();
-    CHECK(board::card.samplesMissing(1, false, *lib) == 1);
+    CHECK(board::card.songTells(1, false, *lib).missing == 1);
     CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 1);
     lib->keyOf(pj->sounds[1].params[0], key, sizeof key);
     CHECK(!strcmp(key, "/MUSIC/kicks/Deep.wav"));
@@ -5188,15 +5188,15 @@ static void testMissingSamples() {
     for (int round = 0; round < 2; ++round) {   // the second: what was saved without the folder, loaded without it
         start();
         const int listed = lib->count;
-        CHECK(board::card.samplesMissing(1, false, *lib) == 3 && lib->count == listed);
-        CHECK(board::card.samplesMissing(1, true, *lib) == 0 && board::card.samplesMissing(9, false, *lib) == 0);
+        CHECK(board::card.songTells(1, false, *lib).missing == 3 && lib->count == listed);
+        CHECK(board::card.songTells(1, true, *lib).missing == 0 && board::card.songTells(9, false, *lib).missing == 0);
         CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 3 && lib->count == listed + 3);
         CHECK(whole(*pj, "a load without the folder"));
         const int gone = pj->sounds[1].params[0];
         CHECK(!strcmp(lib->cats[lib->items[gone].cat], "MINE") && !strcmp(lib->items[gone].name, "Break"));
         CHECK(board::card.ensureLoaded(*lib, gone) == board::Card::Load::Bad && !lib->items[gone].data);
         CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 3 && lib->count == listed + 3);
-        CHECK(board::card.samplesMissing(1, false, *lib) == 3);
+        CHECK(board::card.songTells(1, false, *lib).missing == 3);
         ++pj->bpm;
         CHECK(board::card.saveSlot(1, *pj, *lib));
         CHECK(board::card.loadSlot(1, *scratch, *scratch, *lib, missing) && board::card.saveSlot(2, *scratch, *lib));

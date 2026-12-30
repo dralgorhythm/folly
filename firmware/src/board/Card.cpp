@@ -1334,6 +1334,15 @@ struct SongSource : ByteSource {
     FIL& f;
     UINT at = 0, has = 0;
     explicit SongSource(FIL& x) : f(x) {}
+    bool skip(size_t n) override {
+        const size_t here = has - at;
+        if (n <= here) {
+            at += (UINT)n;
+            return true;
+        }
+        at = has = 0;
+        return f_lseek(&f, f_tell(&f) + (FSIZE_t)(n - here)) == FR_OK;
+    }
     bool read(void* d, size_t n) override {
         for (uint8_t* to = static_cast<uint8_t*>(d); n;) {
             if (at == has) {
@@ -2360,18 +2369,18 @@ bool Card::slotInfo(int slot, SlotInfo& out, app::Which which) {
     return false;
 }
 
-int Card::samplesMissing(int slot, bool left, const SampleLib& lib) {
+app::SongTold Card::songTells(int slot, bool left, const SampleLib& lib) {
     SlotFile f[2];
     if (left) slot += kLeftSlots;
     const int which = mounted() && lookBoth(slot, f) ? newest(f) : -1;
-    if (which < 0) return 0;
+    if (which < 0) return {};
     char path[40];
     slotPath(path, slot, kSlotExt[which]);
-    if (f_open(&gFile, path, FA_READ) != FR_OK) return 0;
-    FileSource src(gFile);
-    const int n = app::samplesMissing(src, lib);
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return {};
+    SongSource src(gFile);
+    const app::SongTold t = app::songTells(src, lib);
     f_close(&gFile);
-    return n;
+    return t;
 }
 
 uint32_t Card::songCrc(const Project& pj, const SampleLib& lib, uint32_t* bytes) {
