@@ -555,7 +555,7 @@ class Manual:
   <p class="name">Folly</p>
   <h1>Manual</h1>
   <p class="sub">Version {esc(VERSION)}, for the Drumboy Pro</p>
-  <img src="img/folly.png" width="960" height="540" alt="The screen as Folly starts: its name in stone letters by a moonlit pond, under an arch of eight lit stones">
+  <img src="img/folly.png" width="960" height="540" alt="The screen as Folly starts: its name in stone letters by a moonlit pond, under an arch of lit stones, one for each World">
 </section>
 {note}<section class="pdf-get"><p class="btns"><a class="btn go" id="pdf" href="downloads/folly-manual.pdf" download>Download the PDF</a> <a class="btn" href="downloads/folly-cheat-sheet.pdf" download>Cheat sheet</a></p></section>
 <section id="contents" class="front">
