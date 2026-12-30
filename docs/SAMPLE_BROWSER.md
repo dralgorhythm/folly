@@ -35,7 +35,7 @@ folder has no sample of the chosen ROLE it goes to ALL by itself, and back at th
 While the lane plays, the sample rested on in SOUNDS, FILES or YOURS plays on it, in the beat, until OK keeps it (`Panel::hearSoon`,
 `SampleFeed`, `Instrument::trySample`). It takes the synth trial's place in memory, and no song, UNDO or kept work ever holds it.
 
-- STOP, UNDO, leaving the page, another lane and a song that lands bring the lane's own sample back. UNDO then takes back nothing else.
+- STOP, UNDO, leaving the page, another lane and a song that lands bring the lane's own sample back. UNDO then takes back nothing in the song.
 - Only the sample is tried: the lane keeps its levels, locks and slices, and gets the new sample's role with OK. YOURS brings the whole sound.
 - One that can't be read leaves the lane its own. If the card is pulled, one that is in memory plays on.
 - The buffer has two halves, and the next preview is read into the one not on trial. Hits that still read it fade first, for 8 ms, and the
