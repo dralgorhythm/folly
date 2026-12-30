@@ -13,6 +13,8 @@
 namespace app {
 
 constexpr int kMaxSamples = 4096;   // one costs 48 B of SDRAM
+constexpr int kCardSamples = kMaxSamples - 128;   // the card's files stop here: the rest is for takes and missing ones
+constexpr int kTakePlaces = 16;   // of those, the last ones are only a take's
 constexpr int kMaxSampleCats = 128;   // past the end the folders share MORE; the last place is REC's
 constexpr int kSampleNameLen = 24;
 
