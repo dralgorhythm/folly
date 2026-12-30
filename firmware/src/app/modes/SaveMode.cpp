@@ -208,6 +208,7 @@ void SaveMode::open() {
                               : -1;
     cat_ = own >= 0 ? own : browseCat > 0 ? browseCat - 1 : soundRoleIndex((int)Role::Bass);
     song_.clear();
+    songAt_ = p_.transport().soundsLanded();   // before its name is asked
     p_.songsName(song_);
     initName();
     openedAt_ = p_.clock().nowMs();
@@ -305,7 +306,7 @@ void SaveMode::commit() {
     switch (r) {
         case PresetSave::Ok: {
             const int part = p_.curSound();
-            if (!replace) p_.nameSong();
+            if (!replace) p_.nameSong(song_.c_str(), songAt_);
             p_.project().sounds[part].preset = (int16_t)id;
             p_.giveRole(part, (uint8_t)category());
             p_.undoing().beside.loaded[part] = (int16_t)id;

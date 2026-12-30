@@ -213,12 +213,15 @@ void BrowseMode::keepKit() {
         return;
     }
     ask_ = -1;
+    const uint32_t landed = p_.transport().soundsLanded();   // before its name is asked
+    Str<24> song;
+    p_.songsName(song);
     kitOf(p_.clean(), keepName_, kit_);   // without what the cards add: a kit that lands goes under them
     p_.card().busy(Toast::Saving);
     int at = -1;
     switch (p_.card().keepKit(kit_, at)) {
         case KitKept::Kept:
-            p_.nameSong();
+            p_.nameSong(song.c_str(), landed);
             hasGone_ = false;
             idx_ = rowOf(factoryKits() + at);
             p_.say(has >= 0 ? Toast::NameReplaced : Toast::KitKept, keepName_);

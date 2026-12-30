@@ -437,12 +437,13 @@ void Panel::songsName(Str<24>& out) {
         nextName(cardSlots_, projectMark(clean()), 1, out);
     else out.add(pj_.name);
 }
-void Panel::nameSong() {
-    Str<24> name;
-    songsName(name);
-    if (!strcmp(name.c_str(), pj_.name)) return;
-    memset(pj_.name, 0, sizeof(pj_.name));
-    memcpy(pj_.name, name.c_str(), (size_t)name.size());
+void Panel::nameSong(const char* name, uint32_t landed) {
+    {
+        const AudioHold hold(engine_);
+        if (tp_.soundsLanded() != landed || !strcmp(name, pj_.name)) return;
+        memset(pj_.name, 0, sizeof(pj_.name));
+        strncpy(pj_.name, name, sizeof(pj_.name) - 1);
+    }
     undo_.named();
 }
 
