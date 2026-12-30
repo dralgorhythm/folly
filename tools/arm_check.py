@@ -117,7 +117,9 @@ def build_base():
         out = os.path.join(tree, "firmware/build")
         build(tree, out, log)
         with open(log[:-4] + ".counts", "w") as f:
-            subprocess.run([sys.executable, os.path.join(tree, "tools/qemu_kernels.py"), out], stdout=f, stderr=subprocess.DEVNULL, check=True)
+            subprocess.run([sys.executable, os.path.join(tree, "tools/qemu_kernels.py"), out], stdout=f, stderr=subprocess.DEVNULL)
+        if "\nstress" not in open(log[:-4] + ".counts").read():  # a row that main itself fails is no reason to stop
+            sys.exit(f"The base printed no counts: {log[:-4]}.counts")
         shutil.copy(next(os.path.join(out, f) for f in os.listdir(out) if f.endswith(".map")), log[:-4] + ".map")
     return log
 
