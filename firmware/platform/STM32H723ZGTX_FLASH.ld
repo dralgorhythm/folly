@@ -154,6 +154,10 @@ SECTIONS
   .packed :
   {
     _spacked = .;
+    _srare = .;
+    INCLUDE rare_code.ld
+    . = ALIGN(4);
+    _erare = .;
     INCLUDE packed_code_choice.ld
     . = ALIGN(4);
     _packed_code = ABSOLUTE(.) - _siitcm;   /* bytes: all up to here is code, and packed as such (memory/PackedForm.h) */
@@ -342,7 +346,7 @@ SECTIONS
     *(.RAM_D3*)
     . = ALIGN(4);
   } >RAM_D3
-  ASSERT(PACKED_BYTES - _copied_on / 16K * 16K <= 1M, "PACKED_BYTES: what stays unpacked is more than the 1 MB that memory/Mpu.cpp can keep from being written")
+  ASSERT(PACKED_BYTES - _copied_on / 16K * 16K <= 1M + 128K, "PACKED_BYTES: what stays unpacked is more than the 1 MB and 128 KB that memory/Mpu.cpp can keep from being written")
   ASSERT(_ed1code - _sd1code >= 96K, "RAM_D1: the unpacking learns where the sound's code goes afterwards (memory/Packed.cpp)")
   ASSERT(SIZEOF(.RAM_D3) <= 2K, "RAM_D3: only its first 2 KB are not cached (memory/Mpu.cpp)")
 

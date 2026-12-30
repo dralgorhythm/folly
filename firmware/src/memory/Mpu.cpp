@@ -104,13 +104,14 @@ void mpuConfigure() {
 
 void mpuSealPacked() {
     // Region 7 is the smallest power of two that holds the packed part. The eighths at its start that are the heap's
-    // stay open (region 4), and region 9 opens the heap's share of the next one. 1 MB at most: the packed part may be
-    // larger by what the heap gets back (the linker script asserts it).
+    // stay open (region 4), and region 9 opens the heap's share of the next one. Past 1 MB, region 11 guards what lies
+    // before it, 128 KB at most (the linker script asserts it).
     constexpr uint32_t most = 1024 * 1024, region = kPackedBytes > most ? most : 2u << sizeField(kPackedBytes),
                        eighth = region / 8, end = kSdram + kSdramBytes;
     static_assert(end % region == 0 && kPackedBytes % kGivenStep == 0 && kGivenStep >= eighth / 8,
                   "PACKED_BYTES (firmware/CMakeLists.txt) is in steps of 16 KB");
-    const uint32_t open = region - kPackedBytes + (uint32_t)packedGiven(), whole = open / eighth;
+    const uint32_t kept = kPackedBytes - (uint32_t)packedGiven(), before = kept > region ? kept - region : 0;
+    const uint32_t open = region + before - kept, whole = open / eighth;
     cleanBeforeDma((const void*)(end - kPackedBytes), kPackedBytes);
     constexpr uint32_t ramD1 = 0x24000000;
     const uint32_t copied = (uint32_t)(uintptr_t)_ed1code - ramD1;
@@ -130,6 +131,9 @@ void mpuSealPacked() {
               (uint8_t)((1u << whole) - 1));
     setRegion(9, end - region + whole * eighth, eighth, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, true, true, false, true,
               (uint8_t)(0xFF << open % eighth / (eighth / 8)));
+    constexpr uint32_t more = 8 * kGivenStep;
+    setRegion(11, end - region - more, more, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false,
+              (uint8_t)((1u << (more - before) / kGivenStep) - 1));
     SCB_InvalidateICache();   // has its own barriers
 }
 

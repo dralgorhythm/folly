@@ -2,7 +2,7 @@
 #include "board/Session.h"
 
 // The newest cards' runs (docs/BOARD_TESTING.md); a new card's table replaces the oldest. A card's build links only the
-// parts and scenes that a run here names.
+// parts, scenes and loads that a run here names.
 namespace board {
 
 // then: the next build on the card, a release if no table has the name
@@ -14,30 +14,17 @@ struct SessionCard {
     const char* home = nullptr;   // every run's folder, when its songs hold what a release may not know
 };
 namespace cards {
-constexpr int kWorldsSecs = 124;
-// 1.2: nobody needed. The files first: what they cost is 1.3's question (#2546)
-inline constexpr SessionRun kK27[] = {
+// 1.3: nobody needed. What its saves and the FILES page cost (#2546), then what 1.2's cards played
+inline constexpr SessionRun kK29[] = {
     {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
     {"files gov", 520, SessionScene::Demo, 1, LoadNone, 900, 4000, FxPlain, SessionParts::Files},
-    {"newest gov", 520, SessionScene::Demo, 1, LoadNone, 420, 4000, FxPlain, SessionParts::Newest},
+    {"newest gov", 520, SessionScene::Demo, 1, LoadNone, 490, 4000, FxPlain, SessionParts::Newest},
     {"live gov", 520, SessionScene::Demo, 1, LoadNone, 300, 4000, FxPlain, SessionParts::Live},
     {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
     {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
     {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
-    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
-    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 400, 4000, FxPlain, SessionParts::Slots},
-    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
-    {"hands 410 to 419", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 410},
-};
-// 1.2 before its release: what changed since K27, and the hands, in half an hour
-inline constexpr SessionRun kK28[] = {
-    {"newest gov", 520, SessionScene::Demo, 1, LoadNone, 490, 4000, FxPlain, SessionParts::Newest},
-    {"live gov", 520, SessionScene::Demo, 1, LoadNone, 300, 4000, FxPlain, SessionParts::Live},
-    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
-    {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
-    {"hands 420 to 429", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 420},
+    {"hands 430 to 439", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 430},
 };
 #ifdef DBOY_TEST_CARDS
 // tests/storage/test_card.cpp: two builds that a card compares, the first with cables and a person's run
@@ -61,7 +48,7 @@ inline constexpr SessionCard kCards[] = {
 #ifdef DBOY_TEST_CARDS
     DBOY_CARD("T1B", cards::kT1B, "PLAY"), DBOY_CARD("T1", cards::kT1, "T1B"),
 #endif
-    DBOY_CARD("K27", cards::kK27, "PLAY", kLiveHome), DBOY_CARD("K28", cards::kK28, "PLAY", kLiveHome)};
+    DBOY_CARD("K29", cards::kK29, "PLAY", kLiveHome)};
 #undef DBOY_CARD
 inline constexpr int kCardCount = (int)(sizeof(kCards) / sizeof(kCards[0]));
 
@@ -77,5 +64,7 @@ template <SessionParts P>
 inline constexpr bool kPlayed = !kBoardSessions || anyRun([](const SessionRun& r) { return r.parts == P; });
 template <SessionScene S>
 inline constexpr bool kShown = !kBoardSessions || anyRun([](const SessionRun& r) { return r.scene == S; });
+template <SessionLoad L>
+inline constexpr bool kAsked = !kBoardSessions || anyRun([](const SessionRun& r) { return (r.load & L) != 0; });
 
 }   // namespace board
