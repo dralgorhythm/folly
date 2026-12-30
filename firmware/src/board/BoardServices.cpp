@@ -494,6 +494,10 @@ class BoardServices : public app::Services {
         return board::card.songUse(at, key, orKey, out);
     }
     app::FilesRead dropFile(const char* path, bool now) override { return board::card.dropFile(path, now); }
+    app::FilesRead copySome(const char* from, const char* to, int& done) override {
+        return board::card.copySome(from, to, done);
+    }
+    void movedFile(const char* from, const char* to) override { samples->moved(from, to); }
     void hideFile(const char* path, bool on) override { samples->hide(path, on); }
     int64_t bytesLeft() override { return board::card.bytesLeft(); }
     app::Toast cardProblem() override {   // the fault itself goes to NEMDIAG

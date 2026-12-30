@@ -5128,6 +5128,87 @@ static void testFiles() {
     CHECK(!strcmp(key, "/MUSIC/kicks/Deep.wav"));
 }
 
+// A file moved: copied, read back, and only then the old one goes. What needs the card meanwhile comes first.
+static void testMoveFile() {
+    baseCard();
+    CHECK(boot());
+    for (const char* d : {"MUSIC", "MUSIC/kicks", "Sample/Mine"}) CHECK(f_mkdir(d) == FR_OK);
+    wav("MUSIC/kicks/Deep.wav", 1000, 5000);
+    wav("MUSIC/kicks/Deeper.wav", 1000, 700);
+    wav("MUSIC/top.wav", 500, 9000);
+    wav("Sample/Mine/Own.wav", 700, 700);
+    const std::string tags = "# Deeper.wav\nNone.wav\tKICK\ndeep.WAV\tKICK\t-\t-\t-\t-\t-6.0\n";
+    putFile("MUSIC/kicks/TAGS.TXT", {tags.begin(), tags.end()});
+    CHECK(boot());
+    int done = 0;
+    const auto copy = [&](const char* from, const char* to) {
+        app::FilesRead r;
+        do {
+            board::card.checkSome(50);
+            r = board::card.copySome(from, to, done);
+        } while (r == app::FilesRead::More);
+        return r;
+    };
+    const auto there = [](const char* path) { return f_stat(path, nullptr) == FR_OK; };
+    const auto same = [](const char* a, const char* b) {
+        const auto all = [](const char* path) {
+            std::vector<uint8_t> v;
+            static FIL f;
+            CHECK(f_open(&f, path, FA_READ) == FR_OK);
+            v.resize((size_t)f_size(&f));
+            UINT got = 0;
+            CHECK(f_read(&f, v.data(), (UINT)v.size(), &got) == FR_OK && got == v.size());
+            f_close(&f);
+            return v;
+        };
+        return all(a) == all(b);
+    };
+    using app::FilesRead;
+    const char *top = "MUSIC/top.wav", *moved = "Sample/Mine/Moved.wav";
+    CHECK(board::card.copySome(top, moved, done) == FilesRead::More && !there(moved));   // the check comes first
+    while (board::card.checkSome(2)) {}
+    CHECK(copy(top, moved) == FilesRead::Whole && same(top, moved));
+    CHECK(copy(top, moved) == FilesRead::Failed && board::card.problem() == app::Toast::FileNameTaken);
+    CHECK(copy(top, "sample/MINE/own.WAV") == FilesRead::Failed && there("Sample/Mine/Own.wav"));
+    CHECK(copy("MUSIC/kicks/Deep.wav", "MUSIC/Deep.wav") == FilesRead::Failed &&
+          board::card.problem() == app::Toast::TagsNameIt && !there("MUSIC/Deep.wav"));
+    CHECK(copy("MUSIC/kicks/Deeper.wav", "MUSIC/Deeper.wav") == FilesRead::Whole);
+    CHECK(copy("MUSIC/none.wav", "MUSIC/x.wav") == FilesRead::Failed && !there("MUSIC/x.wav"));
+    CHECK(copy(top, "MUSIC/no folder/x.wav") == FilesRead::Failed);
+    CHECK(f_unlink(moved) == FR_OK);
+
+    // let go of half way: what was written goes
+    CHECK(board::card.copySome(top, moved, done) == FilesRead::More && there(moved));
+    CHECK(board::card.copySome(nullptr, moved, done) == FilesRead::Failed && !there(moved));
+    // an export takes its place: it begins anew after that
+    CHECK(board::card.copySome(top, moved, done) == FilesRead::More);
+    CHECK(board::card.exportOpen("MY SONG", "Song.wav"));
+    CHECK(board::card.copySome(top, moved, done) == FilesRead::More && !there(moved));
+    CHECK(!board::card.exportClose(false));
+    CHECK(copy(top, moved) == FilesRead::Whole && same(top, moved) && done > 50);
+    CHECK(problems(true) == 0);
+
+    CHECK(f_unlink(moved) == FR_OK);
+    const sd::Image base = sd::copy();
+    long both = 0, alone = 0, fresh = 0, bad = 0, unclean = 0;
+    const long runs = sweep(
+        base,
+        [&] {
+            if (copy(top, moved) == FilesRead::Whole) board::card.dropFile(top, true);
+        },
+        [&](long, int kind) {
+            if (problems(false) && kind != 1) ++unclean;
+            CHECK(boot());
+            const bool was = there(top), is = there(moved);
+            ++(was ? is ? both : alone : fresh);
+            wav("MUSIC/again.wav", 500, 9000);
+            if (was ? !same(top, "MUSIC/again.wav") : !is || !same(moved, "MUSIC/again.wav")) ++bad;
+        });
+    printf("  power cuts, a file moved: %ld cuts, %ld the old one, %ld both, %ld the new one, %ld lost, %ld unclean\n",
+           runs, alone, both, fresh, bad, unclean);
+    CHECK(bad == 0 && unclean == 0 && alone && both && fresh);
+}
+
 static void testMissingSamples() {
     baseCard();
     CHECK(boot());
@@ -5403,6 +5484,7 @@ void testCard() {
     testFullCache();
     testMissingSamples();
     testFiles();
+    testMoveFile();
     testSongInParts();
     testStripRoom();
     testPowerCuts();

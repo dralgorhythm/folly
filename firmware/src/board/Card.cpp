@@ -711,6 +711,7 @@ struct TakeJob {
     uint32_t done = 0, crc = 0, seen = 0;
 } gTake;
 constexpr char kRecFolder[] = "Sample/REC";
+void stopCopy();
 // False: too many. `again`: the number it had before, if no other sample has it.
 bool numberTake(int i, bool again) {
     SampleLib& lib = *gTake.lib;
@@ -748,6 +749,7 @@ bool Card::beginTake(SampleLib& lib, int i) {
     // the check may take seconds: takeSome waits for it
     if (gExportOpen || (checked_ || readOnly_ ? !beginWrite() : !mounted() || locked_)) return false;
     saveError_ = 0;
+    stopCopy();
     gTake = TakeJob{};
     gTake.step = TakeJob::Open;
     gTake.lib = &lib;
@@ -949,7 +951,116 @@ bool readWavHeader(FIL& f, WavFormat& w) {
 
 bool Card::reading() const { return gRead.item >= 0; }
 
+namespace {
+struct FileCopy {
+    bool on = false, reads = false;   // reads: back
+    bool from = false;   // gSample is its file; a sample's read may take it
+    bool stopped = false;   // what it wrote is still on the card
+    uint32_t volume = 0, size = 0, done = 0, crc = 0, seen = 0;
+} gCopy;
+// An export and a take need gExport: the copy begins anew after them.
+void stopCopy() {
+    if (!gCopy.on) return;
+    const uint32_t volume = gCopy.volume;
+    if (volume == gVolume) {
+        f_close(&gExport);
+        if (gCopy.from) f_close(&gSample);
+    }
+    gCopy = {};
+    gCopy.stopped = true;
+    gCopy.volume = volume;
+}
+// Whether the folder's TAGS.TXT has a line for the file: a copy elsewhere would lose its root and level.
+bool tagged(const char* file) {
+    const char* const slash = strrchr(file, '/');
+    if (!slash || slash - file >= (int)kSamplePath) return false;
+    char path[kSamplePath + sizeof("/TAGS.TXT")];
+    memcpy(path, file, (size_t)(slash - file));
+    strcpy(path + (slash - file), "/TAGS.TXT");
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
+    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; };
+    const char* const name = slash + 1;
+    int same = 0;   // of its letters, from the line's start; -1: another name
+    bool is = false;
+    for (UINT got = 1; got && !is && f_read(&gFile, gBuf, sizeof gBuf, &got) == FR_OK;)
+        for (UINT i = 0; i < got && !is; ++i) {
+            const char c = (char)gBuf[i];
+            if (c == '\n') same = 0;
+            else if (same >= 0) {
+                is = !name[same] && c == '\t';
+                same = name[same] && lower(c) == lower(name[same]) ? same + 1 : -1;
+            }
+        }
+    f_close(&gFile);
+    return is;
+}
+}   // namespace
+
+app::FilesRead Card::copySome(const char* from, const char* to, int& done) {
+    using app::FilesRead;
+    const auto ends = [&](FilesRead r) {
+        if (r != FilesRead::Whole) stopCopy();
+        if (gCopy.stopped && mounted() && gCopy.volume == gVolume) f_unlink(to);   // never on another card
+        gCopy = {};
+        return r;
+    };
+    if (!from) return ends(FilesRead::Failed);
+    if (gCopy.stopped) ends(FilesRead::More);
+    if (!gCopy.on) {
+        done = 0;
+        if (gExportOpen || takeGoes() || (mounted() && !checked_ && !looked_)) return FilesRead::More;
+        if (!beginWrite()) return FilesRead::Failed;
+        if (tagged(from)) {
+            gWhy = app::Toast::TagsNameIt;
+            return FilesRead::Failed;
+        }
+        const FRESULT r = openWrite(gExport, to, FA_CREATE_NEW | FA_WRITE);
+        if (r == FR_EXIST) gWhy = app::Toast::FileNameTaken;
+        if (r != FR_OK) return FilesRead::Failed;
+        gCopy.on = true;
+        gCopy.volume = gVolume;
+        return FilesRead::More;
+    }
+    if (!mounted() || readOnly_ || gCopy.volume != gVolume) return ends(FilesRead::Failed);
+    if (reading()) return FilesRead::More;
+    if (!gCopy.reads && !gCopy.from) {
+        if (f_open(&gSample, from, FA_READ) != FR_OK) return ends(FilesRead::Failed);
+        gCopy.from = true;
+        gCopy.size = (uint32_t)f_size(&gSample);
+        if (f_lseek(&gSample, gCopy.done) != FR_OK) return ends(FilesRead::Failed);
+    }
+    for (const uint32_t at = HAL_GetTick(); HAL_GetTick() - at < kReadMs;) {
+        UINT got = 0;
+        FIL& f = gCopy.reads ? gExport : gSample;
+        if (f_read(&f, gBuf, sizeof gBuf, &got) != FR_OK) return ends(FilesRead::Failed);
+        uint32_t& sum = gCopy.reads ? gCopy.seen : gCopy.crc;
+        sum = crc32(gBuf, got, sum);
+        gCopy.done += got;
+        if (!gCopy.reads && got && !writeAll(gExport, gBuf, got)) return ends(FilesRead::Failed);
+        if (got) continue;
+        if (gCopy.reads) {
+            if (gCopy.done != gCopy.size || gCopy.seen != gCopy.crc) {
+                SD_BlockWrites();   // as in fileIs
+                return ends(FilesRead::Failed);
+            }
+            f_close(&gExport);
+            return ends(FilesRead::Whole);
+        }
+        f_close(&gSample);
+        gCopy.from = false;
+        const bool whole = f_close(&gExport) == FR_OK && gCopy.done == gCopy.size;
+        if (f_open(&gExport, to, FA_READ) != FR_OK || !whole) return ends(FilesRead::Failed);
+        gCopy.reads = true;
+        gCopy.done = 0;
+    }
+    const uint32_t half = gCopy.size / 50 + 1;
+    done = (int)(gCopy.done / half) + (gCopy.reads ? 50 : 0);
+    return FilesRead::More;
+}
+
 void Card::dropRead() {
+    if (gCopy.from) f_close(&gSample);
+    gCopy.from = false;
     if (gRead.item < 0) return;
     gRead.item = -1;
     f_close(&gSample);
@@ -1462,6 +1573,7 @@ uint8_t gExportHead[kWavHeader];
 bool Card::exportOpen(const char* folder, const char* name) {
     if (gExportOpen) return false;
     finishTake();
+    stopCopy();
     if (!beginWrite()) return false;
     saveError_ = 0;
     for (const char* d : {"Export", folder}) {

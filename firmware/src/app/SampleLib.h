@@ -39,6 +39,7 @@ struct SampleItem {
     uint8_t partial : 1;   // data holds only the start
     uint8_t gone : 1;   // a song or kit names it and it was not on the card (SampleLib::addMissing)
     uint8_t untagged : 1;   // its folder's TAGS.TXT is still to be read
+    uint8_t moved : 1;   // its path is another one since the list was sorted
 };
 
 struct SampleLib {
@@ -63,6 +64,9 @@ struct SampleLib {
     // A file by its path from the card's root, which begins with no "/": its place in the list. One not listed joins it
     // with `stay`, else it takes a shown place until the call after next. -1: no room, or the path is too long.
     int fileAt(const char* path, bool stay);
+    // A file that has a copy at `to`, by such paths: whoever plays it plays the copy from here on, UNDO's songs and the
+    // kits too. Its old place is in no list then
+    void moved(const char* from, const char* to);
     void hide(const char* path, bool on);   // a file about to be deleted: no lane may play it
     static bool keyOfFile(const char* path, char (&key)[kSamplePathMax]);   // false: too long
     // The same, asking the card: where FOLLY/SAMPLES has one of the same name, one in Sample gets its "/" path
@@ -113,7 +117,8 @@ struct SampleLib {
     char shown_[kShownSamples][kSamplePathMax] = {};
     uint32_t whole_[kMaxSampleCats] = {};   // the whole name's hash: `cats` cuts it
     int inMore_ = 0;
-    // Found in one walk when the list has grown. A sample's category must never change once it is in the list.
+    void placed(SampleItem& it, char* path);   // its name, folder and role
+    // Found in one walk when the list has grown. A sample's category must never change in the list but by moved().
     struct Cat {
         int16_t first = -1, last = -1, n = 0;
     };
