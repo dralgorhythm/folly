@@ -77,7 +77,7 @@ class LaneChain {
     bool ringing() const;
     // n is 32 or 64, in place. `sounding`: the buffers hold something (else zeros); `before`: so did the block before.
     void process(float* l, float* r, int n, bool sounding, bool before);
-    void clear();
+    void clear(bool sameSong = false);
     float level(int record, int k) const;   // main loop, a block stale at worst; 0 if nothing runs or it has no parts
     float sweep(int record) const;   // main loop, a block stale at worst; 0.5 if nothing runs
     float cost() const;   // voice units of what runs now
