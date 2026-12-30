@@ -522,7 +522,8 @@ const ParamDef kParamDefs[kParams] = {
 int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
     {"LIVE", Group::Excite, {PLAYS, WHEN, REVERSE, TUNE, ATTACK, DECAY, SUSTAIN, RELEASE}},
-    {"LIVE", Group::Body, {PLAYS, WHEN, REVERSE, TUNE, ATTACK, DECAY, SUSTAIN, RELEASE}},   // one page, both keys
+    // the page fills the first three: what it hears is the song's (app/modes/SoundMode.cpp)
+    {"LIVE", Group::Body, {kNoParam, kNoParam, kNoParam, TUNE, ATTACK, DECAY, SUSTAIN, RELEASE}},
 };
 
 }   // namespace

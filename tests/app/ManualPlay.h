@@ -2764,11 +2764,13 @@ void readEngines() {
     r.press("EXCITE");
     r.is(r.knob("WHEN"), "WHEN is on its page");
     turns("WHEN");
-    r.sv.recOn = true;
-    r.with("SHIFT", "REC");
+    r.press("BODY");
     r.turnTo("HEARS", "LANE 3");
     r.is(r.pj->hears == 3, "a lane in place of LINE IN");
     r.turnTo("HEARS", "LINE IN", -1);
+    r.turn("GAIN", 3);
+    r.turn("INPUT", 1);
+    r.is(r.pj->lineGain > 0 && r.pj->lineSide == 1, "GAIN and INPUT are the song's");
     r.press("HOME");
     r.at("pressed while nothing plays shuts an open lane");
     r.press("STOP");

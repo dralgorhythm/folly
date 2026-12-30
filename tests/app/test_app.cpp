@@ -8109,6 +8109,37 @@ static void testTypes() {
         ok(has(r.toast(), hears ? "LANE 5 NOW LIVE" : "LIVE HEARS LINE IN"),
            "and warns of the microphone, when it is LINE IN that it hears: " + r.toast());
     }
+    {   // LIVE's BODY: what it hears, as REC has it
+        Rig r;
+        for (int l : {kLane, 1}) makeSound(r.pj->sounds[l], core::unit::Live, engines::paramsOf);
+        r.pj->sounds[kLane].params[engines::live::PLAYS] = engines::live::ALWAYS;
+        r.tap(kLane);
+        r.key(Key::Flt2);
+        pass(r, 400);
+        ok(r.label(0) == "HEARS" && r.label(1) == "GAIN" && r.label(2) == "INPUT" && r.label(3) == "TUNE" &&
+               r.label(4) == "ATTACK",
+           "LIVE's BODY has HEARS, GAIN and INPUT over its envelope: " + r.label(0) + ", " + r.label(1));
+        r.turn(0, 1);
+        ok(r.val(0) == "LANE 1" && r.pj->hears == 1, "HEARS goes to a lane: " + r.val(0));
+        r.turn(0, 1);
+        ok(r.pj->hears == 3, "past one that plays what Folly hears itself: " + r.val(0));
+        r.turn(0, 20);
+        ok(r.pj->hears == cap::kLanes, "and stops at the last lane, with no FOLLY: " + r.val(0));
+        r.turn(1, 4);
+        r.turn(2, 1);
+        const std::string input = r.val(2);
+        ok(r.pj->lineSide == 1, "INPUT is the song's");
+        r.turn(0, -20);
+        pass(r, 400);
+        ok(!r.pj->hears && has(r.toast(), "LIVE HEARS LINE IN"),
+           "back to LINE IN on an open lane warns of the microphone: " + r.toast());
+        r.turn(1, 4);
+        const std::string more = r.val(1);
+        r.sv.recOn = true;
+        r.shiftKey(Key::Rec);
+        ok(r.val(0) == "LINE IN" && r.val(1) == more && r.val(4) == input,
+           "REC shows the same: " + r.val(0) + ", " + r.val(1) + ", " + r.val(4) + " for " + more + ", " + input);
+    }
     {
         Rig r;
         open(r);
@@ -13004,7 +13035,7 @@ static void testListenMarks() {
                     }
                 }
             }
-            if (d.id == core::unit::Live) want *= 2;   // its one page is on both keys
+            if (d.id == core::unit::Live && pt.knob[0] == engines::live::TUNE) want *= 2;   // on both keys
             ok(marks == want, at + ": " + std::to_string(marks) + " knobs marked of " + std::to_string(want));
         }
     }
