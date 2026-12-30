@@ -361,6 +361,49 @@ int main() {
            "stopped (no hits counted): the quietest lane that plays");
         t.lift(pj, CardSlot::Where, stopped);
     }
+    // two cards of the player's own on one value, near an end of it: whichever goes first, the value is the player's
+    // again, and what a kit takes home is too
+    for (const int base : {-1000, -700, -100, 0, 100, 700, 1000})
+        for (const int one : {-600, -202, 202, 600})
+            for (const int two : {-600, -202, 202, 600})
+                for (int way = 0; way < 8; ++way) {
+                    fresh();
+                    const core::ParamDef& p = engines::colour::kParamDefs[engines::colour::DRIVE];
+                    for (Sound& s : pj.sounds) s.colour[engines::colour::DRIVE] = (int16_t)clampTo(base, p.lo, p.hi);
+                    before = pj;
+                    const CardSlot slots[] = {CardSlot::What, CardSlot::Where};
+                    for (int i = 0; i < 2; ++i) {
+                        MintedCard& m = pj.minted[i];
+                        m = MintedCard{};
+                        m.id = (uint16_t)(kMintBase + 1 + i);
+                        m.slot = (uint8_t)slots[i];
+                        m.nFx = 1;
+                        m.fx[0] = MintFx{(uint8_t)CardDo::Offset,  (uint8_t)CardTarget::All,
+                                         engines::colour::DRIVE,   0,
+                                         (int16_t)(i ? two : one), 0};
+                    }
+                    CardTable own;
+                    const int first = way & 1, off = way >> 1 & 1;
+                    // at an end a card can move nothing: refused
+                    own.land(pj, pj.minted[first].id, ctx());
+                    own.land(pj, pj.minted[1 - first].id, ctx());
+                    if (way & 4) {
+                        own.unbase(pj);
+                        ok(!memcmp(pj.sounds, before.sounds, sizeof pj.sounds),
+                           "two cards on one value: home, the player's");
+                        own.rebase(pj);
+                    }
+                    const bool both = own.idAt(CardSlot::What) && own.idAt(CardSlot::Where);
+                    own.lift(pj, slots[off], ctx());
+                    ok(!both ||
+                           colour(0, engines::colour::DRIVE) ==
+                               clampTo(before.sounds[0].colour[engines::colour::DRIVE] + (off ? one : two), p.lo, p.hi),
+                       "two cards on one value, one lifts: the other adds all it asks");
+                    if (way & 1) own.lift(pj, slots[1 - off], ctx());
+                    else own.home(pj);
+                    ok(!memcmp(pj.sounds, before.sounds, sizeof pj.sounds),
+                       "two cards on one value come off to the player's");
+                }
     // a refused card leaves the one beneath: its lanes, its ramp, its LIFE
     fresh();
     ok(t.land(pj, id("M14"), ctx()) && t.rate[3] == 1, "Stutter down on the busiest lane (3)");

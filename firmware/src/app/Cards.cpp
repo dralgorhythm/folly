@@ -138,24 +138,57 @@ void CardTable::rebase(const Project& pj, Sound* sounds, FxSettings& fx) {
 
 DBOY_COLD void CardTable::setUnder(Project& pj, void* at, int wide, int v, int lo, int hi, Overlay* over) {
     const auto put = [&](int d) { return over ? over->add(at, wide, d, lo, hi) : addTo(at, wide, d, lo, hi); };
-    const int sum = any() ? added(pj, at) : 0;
     put(v - (over ? over->home(at, wide) : valueAt(at, wide)));
-    if (!sum) return;
-    for (CardOnTable& t : t_)
+    if (!any()) return;
+    bool on = false;
+    for (CardOnTable& t : t_) {
+        CardDef own;
+        const CardDef* c = cardOf(pj, t.id, own);
         for (int i = 0; i < t.n; ++i) {
             CardMove& m = t.moves[i];
             if (!continuous(m.what) || spotOf(pj, pj.grounds[t.ground], m).at != at) continue;
-            const int d = m.did;
+            const int d = c ? want(c->fx(m.fx), t.steps) : m.did;   // in full: an end may have held some of it back
             m.did = 0;
+            on = true;
             add(pj, pj.grounds[t.ground], m, d, over);
         }
-    moved = (uint8_t)(moved + 1);
+    }
+    if (on) moved = (uint8_t)(moved + 1);
 }
 
+// Two cards on one value come off in another order than they went on: on the way the value may pass its end.
 void CardTable::unbase(Sound* sounds, FxSettings& fx) {
-    for (const CardOnTable& t : t_)
-        for (int i = t.n - 1; i >= 0; --i)
-            if (inKit(t.moves[i].what)) addInKit(sounds, fx, t.moves[i], -t.moves[i].did);
+    for (const bool last : {false, true}) {
+        bool out = false;
+        for (const CardOnTable& t : t_)
+            for (int i = 0; i < t.n; ++i) {
+                if (!inKit(t.moves[i].what)) continue;
+                int lo, hi;
+                int16_t& v = kitAt(sounds, fx, t.moves[i], lo, hi);
+                const int now = last ? clampTo(v, lo, hi) : v - t.moves[i].did;
+                v = (int16_t)now;
+                out = out || now < lo || now > hi;
+            }
+        if (!out) return;
+    }
+}
+
+// Another card moves the value of `t`'s move `m` too.
+bool CardTable::shared(const CardOnTable& t, const CardMove& m) const {
+    for (const CardOnTable& u : t_)
+        for (int i = 0; &u != &t && i < u.n; ++i)
+            if (u.moves[i].at == m.at && u.moves[i].what == m.what && u.moves[i].index == m.index &&
+                (u.ground == t.ground || inKit(m.what) || (m.what == CardDo::Swing && m.index)))
+                return true;
+    return false;
+}
+
+// Move `i` comes off from under the other cards' moves; those after it are off already.
+DBOY_COLD void CardTable::takeOff(Project& pj, CardOnTable& t, int i, Overlay* over) {
+    const Spot p = spotOf(pj, pj.grounds[t.ground], t.moves[i]);
+    const int own = (over ? over->home(p.at, p.wide) : valueAt(p.at, p.wide)) - added(pj, p.at);
+    t.n = (uint8_t)i;
+    setUnder(pj, p.at, p.wide, own, p.lo, p.hi, over);
 }
 
 DBOY_COLD void CardTable::leaveLane(int l) {
@@ -187,8 +220,10 @@ DBOY_COLD void CardTable::swingOwn(Project& pj, int gi) {
 }
 
 DBOY_COLD void CardTable::home(Project& pj) {
-    for (CardOnTable& t : t_)
+    for (CardOnTable& t : t_) {
         if (t.id) undo(pj, t, nullptr);
+        t = CardOnTable{};
+    }
     const uint8_t m = (uint8_t)(moved + 1), s = swapped;
     *this = CardTable{};
     moved = m;
@@ -769,7 +804,10 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
             case CardDo::WorldKnob:
             case CardDo::Pitch:
             case CardDo::Duck:
-            case CardDo::Swing: add(pj, g, m, -m.did, over); break;
+            case CardDo::Swing:
+                if (shared(t, m)) takeOff(pj, t, i, over);
+                else add(pj, g, m, -m.did, over);
+                break;
             case CardDo::Rest: restOff(pj, t, over); break;
             case CardDo::Length: {
                 LaneHead& h = g.lanes[m.at];
