@@ -73,7 +73,8 @@ class CardStore {
     // Stopped or playing; leftEnds says how it went (`now`: finishes it first). `pj` is copied before this returns,
     // except the song that has just left on its bar line (Transport::song.other): that is read a part a pass until
     // leftCopied(), which reads the rest, or another load. `fresh`: to the slot itself, which is empty.
-    virtual void keepLeft(int slot, const Project& pj, bool fresh) {}
+    // `opened`: it came as one of the slot's saves; if it still is the save before, there is nothing to keep (Same).
+    virtual void keepLeft(int slot, const Project& pj, bool fresh, bool opened) {}
     virtual void leftCopied() {}
     virtual Left leftEnds(bool now) { return Left::Failed; }
     virtual bool hasLeft(int slot, uint32_t save) { return false; }

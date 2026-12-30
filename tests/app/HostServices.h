@@ -311,12 +311,14 @@ class HostServices : public app::Services {
         MemSink sink;
         return !pulled && app::writeProject(pj, sink, lib) && card[slot] == sink.bytes;
     }
+    bool leftOpened = false;
     bool leftFresh = false;   // it goes to the slot itself, which is empty
-    void keepLeft(int slot, const app::Project& pj, bool fresh) override {
+    void keepLeft(int slot, const app::Project& pj, bool fresh, bool opened) override {
         const HeapOpen own;
         MemSink sink;
         leftTo = slot;
         leftFresh = fresh;
+        leftOpened = opened;
         leftBytes.clear();
         leftHow = app::Left::Failed;
         if (pulled || card[slot].empty() != fresh || slot == notOurs || !app::writeProject(pj, sink, lib)) return;
@@ -363,9 +365,9 @@ class HostServices : public app::Services {
     virtual void storeLeft() {
         const HeapOpen own;
         std::vector<uint8_t>& to = leftFresh ? card[leftTo] : left[leftTo];
-        leftHow = pulled || saveFails                             ? app::Left::Failed
-            : to == leftBytes || (!leftFresh && isBefore(leftTo)) ? app::Left::Same
-                                                                  : app::Left::Kept;
+        leftHow = pulled || saveFails                                           ? app::Left::Failed
+            : to == leftBytes || (!leftFresh && leftOpened && isBefore(leftTo)) ? app::Left::Same
+                                                                                : app::Left::Kept;
         if (leftHow != app::Left::Kept) return;
         to = leftBytes;
         if (leftFresh) left[leftTo].clear();

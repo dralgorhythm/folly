@@ -25,7 +25,7 @@ void SongLoads::load(bool wire) {
         p.say(Toast::TakeIsOpen);
         return;
     }
-    if (p.takesBefore())
+    if (!wire && p.takesBefore())
         host_.saveStops(i);   // it would write over the one asked for; what it had stays beside the slot
     host_.saveGoes();
     otherGoes();
@@ -125,11 +125,12 @@ void SongLoads::goes() {
     knowsTape();   // REDO brings back only what the load changed of it
     foundAgain();
     if (!host_.songEdited()) return;
+    const bool opened = undo_.beside.apart;
     if (wrote(p.clean()) && takesSlot(pj_)) {
         promised(p.clean());
         undo_.saved(undo_.beside.slot);   // as a save: the name and slot stay, whatever is undone
     }
-    leaves(p.clean(), goesTo());
+    leaves(p.clean(), goesTo(), opened);
 }
 // Once, for a song the device started with. Must run before p.clean(), which may use the same room.
 void SongLoads::knowsTape() {
@@ -209,7 +210,7 @@ void SongLoads::onTape() {
     if (!p.onItsTape()) b.slot = kNoSlot;
     b.mark = ~projectMark(p.clean());   // no slot has it
 }
-void SongLoads::leaves(const Project& song, int slot) {
+void SongLoads::leaves(const Project& song, int slot, bool opened) {
     leftEnds(true);
     left_.clear();
     left_.add(song.name);
@@ -218,11 +219,12 @@ void SongLoads::leaves(const Project& song, int slot) {
     leftAt_ = (int8_t)slot;
     if (slot < 0 || !p.cardSlots().has(slot)) return;
     leftTo_ = (int8_t)slot;
-    card_.keepLeft(slot, song, fresh_.row != kNoSlot);
+    card_.keepLeft(slot, song, fresh_.row != kNoSlot, opened);
     host_.keepAgain();   // the card does one at a time
 }
 void SongLoads::otherLeft() {
     otherFrom_ = (int8_t)goesTo();
+    otherOpened_ = undo_.beside.apart;
     other_ = host_.leftEdited(*tp_.song.other);
     if (!other_ || !wrote(*tp_.song.other) || !takesSlot(*tp_.song.other)) return;
     promised(*tp_.song.other);
@@ -232,7 +234,7 @@ void SongLoads::otherLeft() {
 void SongLoads::otherGoes() {
     if (!other_) return;
     other_ = false;
-    leaves(*tp_.song.other, otherFrom_);
+    leaves(*tp_.song.other, otherFrom_, otherOpened_);
 }
 void SongLoads::leftEnds(bool now) {
     if (leftTo_ >= 0) {
