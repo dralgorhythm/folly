@@ -1,4 +1,5 @@
 #include "engines/Live.h"
+#include "app/Hears.h"
 #include "gfx/pages/Page.h"
 #include "gfx/scenes/Bakery.h"
 #include "views/WorldView.h"
@@ -42,8 +43,8 @@ void says(Text& t, const Ui& ui, const UiFrameState& f, bool loud) {
         } else if (r.bars) barsOf(t.add("THE LAST "), r.bars);
         else t.add("WHAT YOU PLAYED LAST");
     } else if (r.state == REC_DONE) t.add("TAKE DONE: ").fixed((double)r.frames / r.rate, 1).add(" s");
-    else if (loud) t.add(s.source != REC_LINE ? "TOO LOUD" : "TOO LOUD: GAIN DOWN");
-    else if (r.state == REC_IDLE && s.source == REC_LINE && ui.project().lineGain < 15 && tooQuiet(*f.heard.bench))
+    else if (loud) t.add(ui.recFrom() != REC_LINE ? "TOO LOUD" : "TOO LOUD: GAIN DOWN");
+    else if (r.state == REC_IDLE && ui.recFrom() == REC_LINE && ui.project().lineGain < 15 && tooQuiet(*f.heard.bench))
         t.add("TOO QUIET: GAIN UP");
     else if (r.state == REC_ARMED && !r.bars) t.add("WAITING FOR SOUND");
     else if (r.state == REC_ARMED && !f.tp.playing) t.add("PLAY STARTS IT");
@@ -58,12 +59,12 @@ void says(Text& t, const Ui& ui, const UiFrameState& f, bool loud) {
         const uint32_t left = r.capacity > r.frames ? (r.capacity - r.frames) / r.rate : 99;
         if (left < 10) t.num((int)left).add(" s LEFT");
         else t.add("RECORDING ").fixed((double)r.frames / r.rate, 1).add(" s");
-    } else if (ui.recHeardLane() && ui.recHearsNone())
+    } else if (ui.recHeardLane() && hearsNothing(ui.project()))
         t.add("LANE ").num(ui.recHeardLane()).add(" IS LIVE: TURN HEARS");
     else if (ui.recHeardLane() && !ui.laneHeard(ui.recHeardLane() - 1))
         t.add("LANE ").num(ui.recHeardLane()).add(" IS MUTED");
-    else if (s.source == REC_LINE && f.heard.bench->cancels()) t.add("LEFT AND RIGHT CANCEL OUT: INPUT PICKS ONE");
-    else if (s.source != REC_FOLLY && !f.heard.shelf->count() && !f.heard.bench->heard()) nothingFrom(t, ui.project());
+    else if (ui.recFrom() == REC_LINE && f.heard.bench->cancels()) t.add("LEFT AND RIGHT CANCEL OUT: INPUT PICKS ONE");
+    else if (!s.folly && !f.heard.shelf->count() && !f.heard.bench->heard()) nothingFrom(t, ui.project());
 }
 
 void keysOf(Text& t, const Ui& ui, const UiFrameState& f) {
@@ -123,7 +124,7 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         }
     }
     window(cv, on, tray);
-    hatch(cv, s.monitor && !s.source);
+    hatch(cv, s.monitor && ui.recFrom() == REC_LINE);
     if (!s.need) timer(cv, s.stop);
     lamp(cv,
          r.state == REC_TAKING      ? Records
@@ -145,8 +146,11 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     Text head, foot;
     keysOf(foot, ui, f);
     if (cast) {
-        const uint32_t from = ui.recHeardLane() ? kPartHex[ui.recHeardLane() - 1] : s.source == REC_FOLLY ? kFollys : 0;
-        const int side = s.source ? 0 : ui.project().lineSide == 1 ? -1 : ui.project().lineSide == 2 ? 1 : 0;
+        const uint32_t from = ui.recHeardLane() ? kPartHex[ui.recHeardLane() - 1] : s.folly ? kFollys : 0;
+        const int side = ui.recFrom() != REC_LINE ? 0
+            : ui.project().lineSide == 1          ? -1
+            : ui.project().lineSide == 2          ? 1
+                                                  : 0;
         if (!h.bench->replays())
             bag(cv, *cast, *h.bench, h.stepMs, {from, side, (float)ui.project().lineGain * (1.0f / 15.0f)});
         people(cv, *cast, *h.bench, h.stepMs, f.moves);

@@ -6,6 +6,7 @@
 #include <type_traits>
 
 #include "app/Harmony.h"
+#include "app/Hears.h"
 #include "app/KeyMap.h"
 #include "gfx/Flights.h"
 #include "gfx/Frost.h"
@@ -78,7 +79,7 @@ static void drawWorldLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     if (deaf) who.add(GLYPH_DOT "HEARS NOTHING");
     else if (needs) {   // a lane that can't be heard is why the World is silent
         const bool out = laneMuted(ui.project(), ui.transport(), hears);
-        const bool still = !ui.listensAt(hears) && !lanePlaysOn(ui.project(), ui.pattern(), hears);
+        const bool still = !playsHeard(ui.project(), hears) && !lanePlaysOn(ui.project(), ui.pattern(), hears);
         who.add(out || still ? GLYPH_DOT "LANE " : GLYPH_DOT "HEARS ").num(hears + 1);
         who.add(out ? " IS MUTED" : still ? " IS EMPTY" : "");
     }

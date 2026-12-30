@@ -33,11 +33,13 @@ struct FakeRec : Recorder, CardStore {
     int keepResult = 7, saveError = 0, starts = 0, stops = 0, keeps = 0, discards = 0, listens = 0;
     bool listening = false;
     Toast problem = Toast::None;
-    void recListen(const RecSettings&, bool on) override {
+    RecFrom from = REC_LINE;
+    void recListen(const RecSettings&, RecFrom f, bool on) override {
+        from = f;
         ++listens;
         listening = on;
     }
-    bool recStart(const RecSettings&) override {
+    bool recStart(const RecSettings&, RecFrom) override {
         ++starts;
         if (room) st.state = REC_TAKING;
         return room;
@@ -61,9 +63,11 @@ struct FakeRec : Recorder, CardStore {
     }
 };
 
+static uint8_t gHears = 0;   // the song's
+
 static void keyTests() {
     FakeRec sv;
-    RecordSession r(sv, sv);
+    RecordSession r(sv, sv, gHears);
     r.settings().autoCapture = 0;
     Toast m = r.key(0);   // manual: starts a take
     ok(sv.starts == 1 && m == Toast::Recording, "manual REC starts a take and says so");
@@ -85,7 +89,7 @@ static void keyTests() {
 
 static void armedStartTests() {
     FakeRec sv;
-    RecordSession r(sv, sv);
+    RecordSession r(sv, sv, gHears);
     r.settings().autoCapture = 1;
     sv.room = true;
     Toast m = r.key(0);
@@ -98,7 +102,7 @@ static void armedStartTests() {
 
 static void refusalTests() {
     FakeRec sv;
-    RecordSession r(sv, sv);
+    RecordSession r(sv, sv, gHears);
     sv.room = false;
     ok(r.key(0) == Toast::NoRoomForTakes && sv.starts == 1, "no memory: the Services' own words");
     sv.starts = 0;
@@ -110,7 +114,7 @@ static void refusalTests() {
 
 static void keepTests() {
     FakeRec sv;
-    RecordSession r(sv, sv);
+    RecordSession r(sv, sv, gHears);
     int n = -9;
     ok(!r.keep(n, "PAPER TRAM") && sv.keeps == 0, "no finished take: nothing to keep");
     sv.st.state = REC_DONE;
@@ -136,7 +140,7 @@ static void keepTests() {
 
 static void keepClearsDropAskTests() {
     FakeRec sv;
-    RecordSession r(sv, sv);
+    RecordSession r(sv, sv, gHears);
     sv.st.state = REC_DONE;
     r.key(0);   // asks
     int n;
@@ -148,7 +152,7 @@ static void keepClearsDropAskTests() {
 
 static void discardTests() {
     FakeRec sv;
-    RecordSession r(sv, sv);
+    RecordSession r(sv, sv, gHears);
     ok(!r.discard() && sv.discards == 0, "CLEAR with no take does nothing");
     sv.st.state = REC_TAKING;
     ok(!r.discard() && sv.discards == 0, "CLEAR on a running take does nothing");
@@ -165,7 +169,7 @@ static void discardTests() {
 
 static void eachKeyAsksTests() {
     FakeRec sv;
-    RecordSession r(sv, sv);
+    RecordSession r(sv, sv, gHears);
     bool gone;
     sv.st.state = REC_DONE;
     ok(r.drop(gone) == Toast::ClearAgainDrops && !gone && sv.discards == 0, "CLEAR on a finished take asks");
@@ -179,7 +183,7 @@ static void eachKeyAsksTests() {
 
 static void leaveTests() {
     FakeRec sv;
-    RecordSession r(sv, sv);
+    RecordSession r(sv, sv, gHears);
     ok(!r.leaving() && sv.stops == 0, "idle: nothing to keep");
     sv.st.state = REC_ARMED;
     ok(!r.leaving() && sv.stops == 1 && sv.st.state == REC_IDLE, "a wait is given up");
@@ -193,13 +197,13 @@ static void leaveTests() {
     ok(!sv.listening, "listen off");
     sv.listens = 0;
     sv.st.state = REC_DONE;
-    r.open();
+    r.enter();
     ok(sv.listening && sv.listens == 1 && r.status().state == REC_DONE, "open: input on and the status looked at");
 }
 
 static void pollTests() {
     FakeRec sv;
-    RecordSession r(sv, sv);
+    RecordSession r(sv, sv, gHears);
     Toast msg = Toast::Home;
     ok(!r.poll(10, msg) && msg == Toast::None, "inside 40 ms of the start (last_ is 0): not yet");
     sv.st.peak = 0.5f;
@@ -224,8 +228,37 @@ static void pollTests() {
     ok(r.poll(280, msg) && msg == Toast::TakeClipped, "a clipped take says so");
 }
 
+static void hearsTests() {
+    FakeRec sv;
+    RecordSession r(sv, sv, gHears);
+    r.listen(true);
+    gHears = 3;
+    r.listenAnew();
+    ok(sv.from == REC_LANE && sv.listens == 2, "the song's HEARS goes to a lane: the recorder is told");
+    r.listenAnew();
+    gHears = 5;
+    r.listenAnew();
+    ok(sv.listens == 2, "once, and another lane is the same to it");
+    r.settings().folly = 1;
+    ok(r.from() == REC_FOLLY, "FOLLY is for the take");
+    r.settings().folly = 0;
+    sv.st.state = REC_TAKING;
+    sv.st.lane = 4;
+    r.refresh();
+    gHears = 0;
+    r.listenAnew();
+    ok(r.from() == REC_LANE && sv.listens == 2,
+       "a song that hears LINE IN lands in a take of a lane: it is still that");
+    sv.st.state = REC_IDLE;
+    sv.st.lane = -1;
+    r.refresh();
+    r.listenAnew();
+    ok(sv.from == REC_LINE, "and after the take, LINE IN");
+}
+
 int main() {
     keyTests();
+    hearsTests();
     armedStartTests();
     refusalTests();
     keepTests();
