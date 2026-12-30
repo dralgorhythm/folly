@@ -432,6 +432,7 @@ struct WebServices : HostServices {
         o.bars = (uint8_t)recorder.bars();
         o.playing = recorder.playing();
         o.lane = (int8_t)recorder.lane();
+        o.gain = recorder.gain();
         o.took = (uint8_t)recorder.kept().bars;
         o.from = (uint8_t)recorder.windowFrom();
     }
@@ -479,6 +480,7 @@ struct WebServices : HostServices {
         if (on == hearing.on() && plays == played && asked == heard && inst.lineSide() == side) return;
         lineIn.want(audio::LineIn::Strip, on && asked < 0);
         if (on) lendStrip();
+        if (asked != heard) hearing.strip.turn(inst.heardGain(), inst.hearsLane());
         hearing.listen(!on             ? audio::Hearing::Nothing
                            : asked < 0 ? audio::Hearing::Line
                                        : audio::Hearing::Lane,
@@ -714,8 +716,10 @@ bool WebServices::recLast(const RecSettings& s) {
     take.resize(60 * (size_t)kSr);
     if (!audio::copyLast(hearing.strip, what, take.data(), k)) return false;
     audio::Recorder::Config c;
-    c.source = W->inst->hears() < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
-    c.lane = (int8_t)W->inst->hears();
+    int lane = W->inst->hears();
+    c.gain = audio::levelParts(what, W->inst->heardGain(), lane, k);
+    c.source = lane < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
+    c.lane = (int8_t)lane;
     c.rate = (uint32_t)kSr;
     recorder.begin((uint32_t)take.size(), c, k);
     return true;

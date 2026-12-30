@@ -692,7 +692,7 @@ void asLoud(int level, int trim, int main, int hears, int then, bool three = fal
 }
 
 // Somebody sings through VOICE TUNE on a LIVE lane: the take is the bare voice, on a lane with the same VOICE TUNE
-void sungThroughVoiceTune(bool bars, bool onLive, bool ofLane) {
+void sungThroughVoiceTune(bool bars, bool onLive, bool ofLane, bool full = false) {
     enum { kLive = 4, kOther = 2, kSpeed = fx::lane::kOwn + 1 };
     Player p(120);
     defaultFx(p.pj->fx);
@@ -701,6 +701,9 @@ void sungThroughVoiceTune(bool bars, bool onLive, bool ofLane) {
     fx::lane::Record tune = {core::unit::LaneVoiceTune, {1000, 0, 1, 640, -20, 2, 500, 600}};
     p.pj->sounds[kLive].slots.rec[1] = tune;
     p.pj->sounds[kLive].mute = false;
+    for (int l = kLive + 1; full && laneEffects(*p.pj) < cap::kLaneFxRunning; ++l)
+        for (int k = 0; k < cap::kLaneFx && laneEffects(*p.pj) < cap::kLaneFxRunning; ++k)
+            p.pj->sounds[l].slots.rec[k] = tune;
     p.inst->watch();
     p.key(Key::Play);
     p.ui->layerDown(onLive ? kLive : kOther);
@@ -717,6 +720,10 @@ void sungThroughVoiceTune(bool bars, bool onLive, bool ofLane) {
     int has = 0, same = 0;
     for (const fx::lane::Record& r : s.slots.rec)
         if (r.effect == tune.effect) ++has, same += !memcmp(&r, &tune, sizeof r);
+    if (full) {
+        ok(!has && laneEffects(*p.pj) == cap::kLaneFxRunning, "no more effects than a song may have");
+        return;
+    }
     ok(s.engine == core::unit::Sampler && has == !ofLane && same == has,
        std::string(bars ? "in bars" : "FREE") + (onLive ? ", on the LIVE lane" : ", on another lane") +
            (ofLane ? ": a take of a lane is as that lane was" : ": it has the VOICE TUNE that was heard"));
@@ -757,7 +764,7 @@ void whatIsHeard(int what) {
     else p.key(Key::Rec);
     ok(p.until(REC_DONE, 12.0), "a take");
     p.run(0.1);
-    ok(p.sv.recorder.lane() == (what == HearsInsideLast ? -1 : 0), "it knows what it is of");
+    ok(p.sv.recorder.lane() == 0, "it knows what it is of");
     if (what == HearsAfterLast) p.ui->turn(0, 6), ok(p.pj->hears == 7, "HEARS is on 7");
     if (what == LaneEmptied) {
         const AudioHold hold(p.sv);
@@ -781,8 +788,63 @@ void whatIsHeard(int what) {
     p.run(5.0);
     const double kept = now();
     printf("%s: the lane %.1f dB, going round %.1f, kept %.1f\n", kWhat[what], lane, round, kept);
-    if (what == HearsAfterLast) ok(fabs(round - lane) < 1.0, "KEEP LAST of a lane goes round as loud as the lane");
+    if (what <= HearsInsideLast) ok(fabs(round - lane) < 1.0, "KEEP LAST of a lane goes round as loud as the lane");
     ok(round > -60.0 && fabs(kept - round) < 1.0, "it is kept as loud as it went round");
+}
+
+// HEARS turned at a bar line inside what KEEP LAST takes: each bar comes back as loud as it was heard
+void twoSources(bool lineFirst, int level, int main) {
+    Player p;
+    p.plays = true;   // LINE IN has a sound
+    defaultFx(p.pj->fx);
+    p.pj->master = (uint8_t)main;
+    p.pj->hears = lineFirst ? 0 : 1;
+    for (int l = 0; l < cap::kLanes; ++l) p.pj->sounds[l].mute = l != 0;
+    Sound& s = p.pj->sounds[0];
+    s.colour[engines::colour::LEVEL] = (int16_t)level;
+    s.colour[engines::colour::REVERB] = s.colour[engines::colour::DELAY] = 0;
+    for (Ground& g : p.pj->grounds)
+        for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, 0, i).vel = 60;
+    p.inst->watch();
+    p.openRec(false);
+    p.ui->keyDown(Key::Play);
+    p.ui->keyUp(Key::Play);
+    p.run(1.0);
+    const auto toLine = [&](int bars) {
+        while (p.tp->gstep % (bars * 16) != bars * 16 - 1) p.block();
+        while (p.tp->gstep % (bars * 16)) p.block();
+    };
+    const auto bar = [&] {
+        const size_t from = p.out.size();
+        p.run(2.3);
+        return loud(&p.out[from] + 2000, p.out.size() - from - 4000);
+    };
+    toLine(2);
+    const double lane = bar(), line = 10.0 * log10((0.2 * 0.2 + 0.1 * 0.1) / 2.0);
+    toLine(2);
+    toLine(1);
+    p.ui->turn(0, lineFirst ? 1 : -1);
+    toLine(2);
+    p.run(0.1);
+    p.key(Key::Add);
+    ok(p.ui->recording().bars == 2 && p.sv.recorder.gain() > 0.0f, "two bars, of two sources");
+    ok(p.sv.recorder.lane() == (lineFirst ? 0 : -1), "it is of the last one");
+    for (Ground& g : p.pj->grounds)   // that lane would sound under its own take
+        for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, 0, i).vel = 0;
+    p.inst->watch();
+    const double want[2] = {lineFirst ? line : lane, lineFirst ? lane : line};
+    for (const bool kept : {false, true}) {
+        if (kept) p.key(Key::Ok);
+        p.run(5.0);
+        toLine(2);
+        const double first = bar();
+        toLine(1);
+        const double second = bar();
+        printf("%s, LEVEL %.1f, MAIN %d, %s: %.1f for %.1f, then %.1f for %.1f\n",
+               lineFirst ? "LINE IN then a lane" : "a lane then LINE IN", level / 10.0, main,
+               kept ? "kept" : "going round", first, want[0], second, want[1]);
+        ok(fabs(first - want[0]) < 1.0 && fabs(second - want[1]) < 1.0, "each bar is as loud as it was heard");
+    }
 }
 
 int main() {
@@ -798,9 +860,12 @@ int main() {
     twoBars(127, -400, true);   // far down in the mix
     twoBars(100, 0, true, 0);   // SWING goes on moving it
     twoBars(100, 0, false, 30, true);   // a card on the table, which lifts
+    for (const bool lineFirst : {false, true}) twoSources(lineFirst, -120, 60), twoSources(lineFirst, 0, 127);
     for (int what = 0; what < 4; ++what) whatIsHeard(what);
-    if (engines::find(core::unit::Live))
+    if (engines::find(core::unit::Live)) {
         for (int k = 0; k < 6; ++k) sungThroughVoiceTune(k & 1, k & 2, k >= 4);
+        sungThroughVoiceTune(true, false, false, true);
+    }
     asLoud(0, 0, 100, 1, 1);
     asLoud(-120, 30, 60, 1, 1);
     asLoud(-120, 30, 60, 1, 0);

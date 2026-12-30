@@ -247,9 +247,10 @@ void Recorder::goRound(float* left, float* right, int from, int frames, const Ba
     playAt_ = at;
 }
 
-void Recorder::inMix(float* left, float* right, int frames, const BarNow& now, float gain) {
+void Recorder::inMix(float* left, float* right, int frames, const BarNow& now, float gain, float main) {
     if (c_.source != Lane || state_ != Done || !c_.bars) return;
     if (now.at >= 0) songBar_ = now.bar;
+    if (c_.gain > 0.0f) gain = main > 1e-3f ? c_.gain / main : 0.0f;
     const int round = waits_ ? comeIn(now) : 0;
     if (round >= 0) goRound(left, right, round, frames, now, gain);
 }
@@ -295,7 +296,7 @@ void Recorder::block(const LineIn& in, float* left, float* right, int frames, co
     peak_ = pk;
     if (now.at >= 0) songBar_ = now.bar;
     if (waits_ && round >= 0) round = comeIn(now);
-    if (round >= 0) goRound(left, right, round, frames, now, 1.0f);
+    if (round >= 0) goRound(left, right, round, frames, now, c_.gain > 0.0f ? c_.gain : 1.0f);
 }
 
 }   // namespace audio

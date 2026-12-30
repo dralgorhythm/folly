@@ -12,8 +12,8 @@ struct BarNow {
 class LaneTake {
    public:
     // Audio interrupt, within render(): adds it to the lanes' sum, before what the song's mix does to all of them.
-    // `gain`: that lane's fader
-    virtual void inMix(float* left, float* right, int frames, const BarNow& now, float gain) = 0;
+    // `gain`: that lane's fader. `main`: MAIN, which comes after it
+    virtual void inMix(float* left, float* right, int frames, const BarNow& now, float gain, float main) = 0;
 
    protected:
     ~LaneTake() {}
