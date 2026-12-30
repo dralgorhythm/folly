@@ -362,7 +362,7 @@ class CardTable {
     }
     static bool room(Project& pj, Ground& g, const CardMove& m, int by, const Overlay* over);
     bool shared(const CardOnTable& t, const CardMove& m) const;
-    DBOY_COLD void takeOff(Project& pj, CardOnTable& t, CardMove& m, Overlay* over);
+    DBOY_COLD void takeOff(Project& pj, CardOnTable& t, int i, Overlay* over);
 
     // The playing lanes that every move of card `d` on role `tg` works on: a role is one lane for the whole card.
     DBOY_COLD static uint32_t mayTake(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c,

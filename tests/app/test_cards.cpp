@@ -393,8 +393,14 @@ int main() {
                            "two cards on one value: home, the player's");
                         own.rebase(pj);
                     }
+                    const bool both = own.idAt(CardSlot::What) && own.idAt(CardSlot::Where);
                     own.lift(pj, slots[off], ctx());
-                    own.lift(pj, slots[1 - off], ctx());
+                    ok(!both ||
+                           colour(0, engines::colour::DRIVE) ==
+                               clampTo(before.sounds[0].colour[engines::colour::DRIVE] + (off ? one : two), p.lo, p.hi),
+                       "two cards on one value, one lifts: the other adds all it asks");
+                    if (way & 1) own.lift(pj, slots[1 - off], ctx());
+                    else own.home(pj);
                     ok(!memcmp(pj.sounds, before.sounds, sizeof pj.sounds),
                        "two cards on one value come off to the player's");
                 }
