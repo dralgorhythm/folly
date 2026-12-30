@@ -102,8 +102,12 @@ void Strip::dropTurn(int i) {
 void Strip::turn(float gain, int lane) {
     if (!heard_ || (nTurns_ && turn_[nTurns_ - 1].at == end_)) return;   // nothing came since
     if (nTurns_ == kTurns) {   // two parts taken for one must be held alike
-        int i = 0;
-        while (i < kTurns && wholeOf(turn_[i].lane) != wholeOf(i + 1 < kTurns ? turn_[i + 1].lane : lane)) ++i;
+        int i = kTurns;
+        uint32_t least = ~0u, from = start_;
+        for (int k = 0; k < kTurns; from = turn_[k++].at)   // of those the shortest, which a knob went over
+            if (const uint32_t n = turn_[k].at - from;
+                n < least && wholeOf(turn_[k].lane) == wholeOf(k + 1 < kTurns ? turn_[k + 1].lane : lane))
+                least = n, i = k;
         if (i == kTurns) start_ = turn_[i = 0].at;   // none are: the oldest goes
         dropTurn(i);
         keepWithin();
