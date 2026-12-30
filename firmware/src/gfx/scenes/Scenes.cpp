@@ -28,7 +28,7 @@ constexpr Row kScenes[] = {
     // AMP: the same scene
     {core::unit::Prism, engines::prism::ATTACK, engines::prism::ATTACK, nullptr},
     {core::unit::Bow, engines::bow::HAND, engines::bow::TUNE, scenes::nextDoor},
-    {core::unit::Live, engines::live::PLAYS, engines::live::PLAYS, scenes::sliceOfCake},
+    {core::unit::Live, engines::live::PLAYS, engines::kNoParam, scenes::sliceOfCake},
 };
 const Row* rowOf(core::UnitId engine, const engines::PageDef& page) {
     for (const Row& r : kScenes)

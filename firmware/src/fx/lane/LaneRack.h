@@ -70,7 +70,7 @@ class LaneRack {
     }
     void step() { pool_.step(); }   // once a block that runs, before the lanes
     void process(int lane, float* l, float* r, int n, bool sounding);
-    void clear();   // main loop, with the effects held
+    void clear(bool sameSong = false);   // main loop, with the effects held
     float asleepCost() const {
         float c = 0.0f;
         for (uint32_t m = busy_; m; m &= m - 1) c += chain_[__builtin_ctz(m)].asleepCost();

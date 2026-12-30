@@ -767,6 +767,9 @@ ATTACK: How slowly it starts.
 DECAY: How fast it falls after that.
 SUSTAIN: How loud it holds.
 RELEASE: How long it takes to fade once the note ends.
+HEARS: What LIVE plays: LINE IN, or a lane. REC shares it, and every LIVE lane.
+GAIN: Turns the input up.
+INPUT: Left, right or both. A balanced cable wants one.
 
 [engines]
 DRUM: Two layers of tone or noise. Kicks, snares, claps and toms.

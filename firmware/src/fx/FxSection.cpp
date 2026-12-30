@@ -666,7 +666,12 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
     }
 }
 
-DBOY_COLD void FxSection::clear() {
+DBOY_COLD void FxSection::run(bool on) {
+    for (int k = 0; k < cap::kAmpSlots; ++k)
+        if (partOf_[k] == lane::LaneFxPool::kLentAmp) amp_[k].run(on);
+}
+
+DBOY_COLD void FxSection::clear(bool sameSong) {
     if (!inited_) return;
     delay_.reset();
     reverb_.reset();
@@ -679,8 +684,9 @@ DBOY_COLD void FxSection::clear() {
     for (lane::LaneStrip& p : rack_->strip) p.clear();
     grit_.reset();
     into_.snap(into_.tgt);
-    for (int k = 0; k < cap::kAmpSlots; ++k) amp_[k].reset();
-    rack_->clear();
+    for (int k = 0; k < cap::kAmpSlots; ++k)
+        if (partOf_[k] != lane::LaneFxPool::kLentAmp) amp_[k].reset();   // the rack has those
+    rack_->clear(sameSong);
     for (int p = 0; p < kSounds; ++p)
         for (int e = 0; e < EFFECTS; ++e) send_[p][e].snap(send_[p][e].tgt);
     for (int e = 0; e < EFFECTS; ++e) {
