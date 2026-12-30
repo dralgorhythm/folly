@@ -49,6 +49,7 @@ struct Page {
     FILE* film = nullptr;
     long samples = 0;
     int changed = 0;
+    bool asked = false;   // the main loop draws only then
 
     Page() {
         r.lane(kLane) = r.lane(0);
@@ -86,7 +87,9 @@ struct Page {
         static uint8_t arena[gfx::kFrameArenaBytes];
         gfx::Canvas cv(arena, sizeof arena);
         for (int k = 0; k <= fx::lane::kTuneMay; ++k) r.sv.levelsNow[(size_t)k] = d.level(state, k);
+        const uint32_t rev = r.ui->revision();
         r.ui->tick();
+        asked = r.ui->revision() != rev;
         r.ui->settle();
         gfx::drawScreen(cv, *r.ui);
         ok(!cv.overflowed(), "the page fits its list");
@@ -146,19 +149,19 @@ int main() {
     }
     p.pass(60);
     p.pass(1);
-    ok(p.changed == 0, "nobody sings: it stands still");
+    ok(p.changed == 0 && !p.asked, "nobody sings: it stands still, and is not drawn");
     const std::vector<uint16_t> empty = p.px;
 
     // PLAY is off, and somebody sings: a B, which F major hasn't, goes to the C or the A# next to it
     p.sing(58.4f, 20);
     int moved = 0;
-    for (int i = 0; i < 10; ++i) p.pass(1), moved += p.changed > 0;
+    for (int i = 0; i < 10; ++i) p.pass(1), moved += p.changed > 0 && p.asked;
     ok(moved >= 9, "PLAY is off and it moves with the voice");
     // the hill goes to the first note, and that is its seventh semitone
     ok(p.ridge(120 - 7 * 5, 46, 286) > 20, "a house stands at the note the voice is put on");
     p.sing(0, 80);
     p.pass(1);
-    ok(p.changed == 0, "nobody sings any more: it comes to rest");
+    ok(p.changed == 0 && !p.asked, "nobody sings any more: it comes to rest");
 
     // every knob shows on what was sung, though nothing sounds
     constexpr int kTunes = 2, kHarmony = 5, kEachSide = 3;   // LEVEL and WIDTH are the other voices'
