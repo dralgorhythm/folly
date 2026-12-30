@@ -48,7 +48,7 @@ void Dig::tick() {
         gone_[0] = 0;
     }
     if (state_ == State::Shut) {
-        if (gone_[0]) goes(false);
+        if (gone_[0] && !p_.showing()) goes(false);
         return;
     }
     if (ask_ == Ask::Looks) look();
