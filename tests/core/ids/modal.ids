@@ -15,3 +15,7 @@ modal.12 BOUNCE
 modal.13 RISE
 modal.14 SCATTER
 modal.15 NOISE_TONE
+modal.16 ATTACK
+modal.17 AMP_DECAY
+modal.18 SUSTAIN
+modal.19 RELEASE

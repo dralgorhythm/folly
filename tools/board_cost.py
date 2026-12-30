@@ -12,6 +12,7 @@
     ... --slots 4 --control --ahead --knobs    also LOW CUT, TILT and WIDTH up on ten lanes, DIFFUSION, LOOP IN and four
                            Movers on the mix
     ... --live             the last two lanes play the line input (LIVE), with SHORTWAVE and PAWNSHOP there
+    ... --envelopes        ENVELOPE moving on every DRUM, METAL, MODAL and STRING lane
     ... --as-card          as a card's SONGS part plays them, 30 s each, FILL held from the middle on. Only this
                            compares with a card's log, and only with DBOY_BOARD_SESSION and DBOY_SEQ_CYCLES on in the
                            build. With --why, a block of that table
@@ -506,6 +507,7 @@ def main():
     ap.add_argument("--ahead", action="store_true")
     ap.add_argument("--knobs", action="store_true")
     ap.add_argument("--live", action="store_true")
+    ap.add_argument("--envelopes", action="store_true")
     ap.add_argument("--as-card", action="store_true")
     ap.add_argument("--cold", action="store_true")
     ap.add_argument("--bare", action="store_true")
@@ -520,7 +522,7 @@ def main():
     if a.self_test:
         return self_test()
     slots, control = (a.slots, *lane_effects(a.fx)), a.control * (1 + a.ahead)
-    knobs = a.knobs + 2 * a.live
+    knobs = a.knobs + 2 * a.live + 4 * a.envelopes
     with tempfile.TemporaryDirectory() as tmp:
         if a.itcm:
             return itcm(os.path.abspath(a.build), tmp)

@@ -70,6 +70,7 @@ engine.BOW VIBRATO.lo 02bd638fec0cea63
 engine.BOW default 02bd638fec0cea63
 engine.DRUM ATTACK A.hi 6457a6eadd78883a
 engine.DRUM ATTACK B.hi 825471ed4fc3ad1f
+engine.DRUM ATTACK.hi 594d42f0f079231b
 engine.DRUM BEND A.hi bb09c30d3f0d7ddc
 engine.DRUM BEND A.lo 4dac6690886a4a7b
 engine.DRUM BEND B.hi cdc6a4922060e20a
@@ -78,6 +79,8 @@ engine.DRUM DECAY A.hi 946a941e8b4e031c
 engine.DRUM DECAY A.lo 43ed469f85060edb
 engine.DRUM DECAY B.hi cf1fb7f439867f17
 engine.DRUM DECAY B.lo 7935ca66a3fdd7b0
+engine.DRUM DECAY.hi 66c1fc0a4cc9832c
+engine.DRUM DECAY.lo 66c1fc0a4cc9832c
 engine.DRUM LEVEL A.hi 8ecef570b126ccde
 engine.DRUM LEVEL A.lo c3345460920ef5ed
 engine.DRUM LEVEL B.hi d36b5dcb00d5bcca
@@ -86,6 +89,7 @@ engine.DRUM MOD A.hi 3bdc25beab42077d
 engine.DRUM MOD B.hi 37133c783fc5cffc
 engine.DRUM PHASE A.hi cb717dedd50ad69e
 engine.DRUM PHASE B.hi 66c1fc0a4cc9832c
+engine.DRUM RELEASE.lo 66c1fc0a4cc9832c
 engine.DRUM RES A.hi 66c1fc0a4cc9832c
 engine.DRUM RES A.lo 66c1fc0a4cc9832c
 engine.DRUM RES B.hi bd8aceea01b92bc0
@@ -100,6 +104,7 @@ engine.DRUM SPACE B.hi 66c1fc0a4cc9832c
 engine.DRUM SPACE B.lo 66c1fc0a4cc9832c
 engine.DRUM SRC A.hi 7d5ba578d9bc8a9c
 engine.DRUM SRC B.lo 986631ea93f71d14
+engine.DRUM SUSTAIN.lo 295b23f40b71e93b
 engine.DRUM TIME A.hi 16480e0dd5fda588
 engine.DRUM TIME A.lo c40df960fb4415d3
 engine.DRUM TIME B.hi 66c1fc0a4cc9832c
@@ -163,6 +168,9 @@ engine.GRAIN TUNE.lo 1cfe1492e6c1fb09
 engine.GRAIN WIDTH.hi a93e67430f59d5a9
 engine.GRAIN WIDTH.lo a93e67430f59d5a9
 engine.GRAIN default a93e67430f59d5a9
+engine.METAL ATTACK.hi 29711b210b797df7
+engine.METAL DECAY.hi 2966f4625da1abc7
+engine.METAL DECAY.lo 2966f4625da1abc7
 engine.METAL HI DECAY.hi 842a380728593166
 engine.METAL HI DECAY.lo 86dfd52b7f355a1f
 engine.METAL HI FREQ.hi 5d528a0b52e7f95a
@@ -183,15 +191,20 @@ engine.METAL LOW CUT.hi 2665d575bab93154
 engine.METAL LOW CUT.lo 6621e3bb6aa4468d
 engine.METAL NOISE.hi 4fc1e795639f7d77
 engine.METAL NOISE.lo 82778cc75d3d65da
+engine.METAL RELEASE.lo 2966f4625da1abc7
 engine.METAL RING.hi 8ef804d1eeded42c
 engine.METAL SET.hi 6ea48d16cca9e787
 engine.METAL SPREAD.hi e99603ee90388f91
 engine.METAL SPREAD.lo 291a597cf72119fe
+engine.METAL SUSTAIN.lo 9708f75c29a8653e
 engine.METAL TUNE.hi 1e2b78dab0d4d86e
 engine.METAL TUNE.lo 491a910b7adfba27
 engine.METAL VEL BRIGHT.hi 56d782e3915efd6f
 engine.METAL WAVE.hi 21a9f877c0ce1b7a
 engine.METAL default 2966f4625da1abc7
+engine.MODAL AMP DECAY.hi c96ed5faaeb4c98a
+engine.MODAL AMP DECAY.lo c96ed5faaeb4c98a
+engine.MODAL ATTACK.hi 97a5854d33957178
 engine.MODAL BEND TIME.hi c96ed5faaeb4c98a
 engine.MODAL BEND TIME.lo c96ed5faaeb4c98a
 engine.MODAL BEND.hi 70e76fb473d84cc6
@@ -212,10 +225,12 @@ engine.MODAL NOISE.hi c4ca47fbf848974b
 engine.MODAL NOISE.lo 52e31d4301c7a5d7
 engine.MODAL POSITION.hi 3d5e6e8ab29f802c
 engine.MODAL POSITION.lo 9b51118d2b4c67e8
+engine.MODAL RELEASE.lo c96ed5faaeb4c98a
 engine.MODAL RISE.hi 6723484cd370802c
 engine.MODAL SCATTER.hi a1d5b152e950a23f
 engine.MODAL STRETCH.hi 5c9c47534619414d
 engine.MODAL STRETCH.lo 72828ac5c8e42ad7
+engine.MODAL SUSTAIN.lo 516230ffb78ccdd5
 engine.MODAL TUNE.hi e150e41d4f99c6ef
 engine.MODAL TUNE.lo a437e9ba7400207a
 engine.MODAL VEL HARD.hi 44c19d7bd6da086c
@@ -307,6 +322,9 @@ engine.PRISM VEL CUT.lo dd5e0afa671a299a
 engine.PRISM VEL TIMB.hi 32a428b04082ec98
 engine.PRISM WOW.hi e14cb4e0242f84d9
 engine.PRISM default 358f14829d4bf5e5
+engine.STRING AMP DECAY.hi d09ec5041984e664
+engine.STRING AMP DECAY.lo d09ec5041984e664
+engine.STRING ATTACK.hi ea2a8da5ccd42f92
 engine.STRING BOUNCE.hi d09ec5041984e664
 engine.STRING BOX.hi d09ec5041984e664
 engine.STRING BOX.lo d09ec5041984e664
@@ -325,8 +343,10 @@ engine.STRING NOISE.hi 1cc951276467a683
 engine.STRING NOISE.lo 9c318f4202a160c2
 engine.STRING POSITION.hi 22f81315bca8cac8
 engine.STRING POSITION.lo 870cee00596f8af9
+engine.STRING RELEASE.lo d09ec5041984e664
 engine.STRING RISE.hi e608553ff4cf655d
 engine.STRING SCATTER.hi 86474a1d7e564e10
+engine.STRING SUSTAIN.lo 0bffd3ffb62564b1
 engine.STRING TUBE.hi 209b614bd0067953
 engine.STRING TUNE.hi a6cb246cc77fe29b
 engine.STRING TUNE.lo c629f57b3d3ff147

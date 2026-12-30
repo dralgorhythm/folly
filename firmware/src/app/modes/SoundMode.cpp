@@ -49,6 +49,12 @@ void formatDisplay(Text& out, const core::ParamDef& d, int v) {
             if (v > 0) out.ch('+');
             out.fixed(v / 10.0, 1).add(" st");
             break;
+        case Display::MsRings:
+            if (v >= d.hi) {
+                out.add("RINGS");
+                break;
+            }
+            [[fallthrough]];
         case Display::Ms:
             if (v >= 1000) out.fixed(v / 1000.0, 2).add(" s");
             else out.num(v).add(" ms");
