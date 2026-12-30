@@ -60,13 +60,11 @@
     */src/app/Looper.cpp.*(.text._ZN3app14findLoopPoints* .text._ZN3appL10powerMatch* .text._ZN3appL9zeroMatch* .text._ZN3appL7alikeAt*
                            .text._ZN3appL13crossingsNear* .text._ZN3appL10energyOver*)
     */src/audio/Instrument.cpp.*(.text._ZN5audio10Instrument4init*)
-    */src/fx/FxSection.cpp.*(.text._ZN2fx9FxSection4init*)
     */Oversampler.cpp.*(.text._ZN7nemesis3dsp11Oversampler7prepare*)
-    /* What the effects, the sampler and the lanes are set up with, once at start. */
+    /* What the effects, the sampler and the lanes are set up with, once at start. By DBOY_ONCE (core/Cold.h) where the rest of the file runs from fast memory. */
+    *(.once)
     */src/fx/*(.text._ZN2fx*7prepareEf .text._ZN2fx*7prepareEfPsi)
     */ReverbCore.cpp.*(.text._ZN7nemesis3dsp10ReverbCore7prepare* .text._ZN7nemesis3dsp10ReverbCore7Allpass7prepare*)
-    */src/audio/Sampler.cpp.*(.text._ZN5audio7Sampler4init* .text._ZN5audio11SamplerPool4init*)
-    */src/audio/EngineLanes.cpp.*(.text._ZN5audio11EngineLanes4init*)
     */src/fx/lane/*(.text._ZN2fx4lane*4initE*)
     /* What the codec and the lights are told over their wires, by the main loop. Not HAL_I2C_Init, which runs before the unpacking. */
     */stm32h7xx_hal_i2c.c.*(.text.HAL_I2C_M* .text.HAL_I2C_IsDeviceReady .text.I2C_*)

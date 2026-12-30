@@ -355,6 +355,16 @@ void voiceTown(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v
     const Since last = since(0x4f00u + (uint32_t)lane, f.nowMs, f.arrives);
     scenes::hillTown(cv, views::backdropOf(core::unit::HillTown + kCast), kPartHex[lane], last.opened, last.dtMs, t,
                      f.moves);
+    // Under -50 dB no note is heard, so a singer who stays under -40 loses the ends of words. Only sung notes count: a
+    // rest or a breath asks for nothing
+    constexpr float kSoft = 0.01f, kAtFirst = 0.03f, kForgets = 0.0005f;   // 10 dB in 2.3 s of singing
+    static float loudest;
+    if (last.opened) loudest = kAtFirst;
+    if (t.heard > 0.0f)
+        loudest = fmaxf(ui.slotLevel(lane, record, fx::lane::kTuneLoud), loudest * (1.0f - kForgets * last.dtMs));
+    if (loudest < kSoft && pj.sounds[lane].engine == core::unit::Live && !pj.hears && pj.lineGain < 15 &&
+        !pages.choosing() && !pages.waitsFor(f.active))
+        drawNeeds(cv, "GAIN", kPartHex[lane]);
 }
 
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {

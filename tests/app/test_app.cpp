@@ -1709,7 +1709,7 @@ static void testBasics() {
     ok(L.st[4].hasLock(pr::RESO), "reso lock on step 5");
     r.key(Key::Right);
     ok(r.ui->page() == enginePage("AMP") && r.ui->lockOpen(), "the arrows move BODY's faces and keep the lock");
-    r.turn(3, 1);
+    r.turn(7, 1);
     ok(L.st[4].hasLock(pr::RELEASE), "AMP's RELEASE is lockable");
     r.key(Key::Left);
     r.marked(Key::Clear);
@@ -1753,7 +1753,7 @@ static void testSampler() {
     r.key(Key::Osc1);
     ok(r.ui->mode() == Mode::Play, "and its key again goes home");
     r.page(PG_SAMP);
-    r.turn(5, 1);
+    r.turn(1, 1);
     ok(r.lane(7).smpParam(PG_SAMP, 7) == 1, "AMP page works for a sampler lane (choke group)");
     r.home();
     r.step();

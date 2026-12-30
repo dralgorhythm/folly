@@ -41,10 +41,10 @@ STUCK = 3_000_000_000
 # waits an estimated 10 us longer, 1.4% of a block. What holds it every frame or pass stays in flash.
 HELD_MOST = 2400
 # ... and what a press or a knob's step asks for once, by name: 220 lines, 30 us longer than from flash if all of it ran.
-# Twenty minutes of random hands came to 7 us more at most (modelled); UNDO holds for 124 us (card K28). Undo::look and
-# tick run for some passes after a change
+# Twenty minutes of random hands came to 7 us more at most (modelled); UNDO holds for 124 us (card K28). Undo::look, tick and
+# kitSeen run for some passes after a change, or once as a kit comes or goes
 HELD_ONCE = 7000
-ONCE = r"^app::(Ui::(putTake|handKey|tempTurn)|RowMode::deal|Undo::(look|tick|(song|cards)OnOwn))\(|^board::BoardServices::previewPreset\("
+ONCE = r"^app::(Ui::(putTake|handKey|tempTurn)|RowMode::deal|Undo::(look|tick|kitSeen|(song|cards)OnOwn))\(|^board::BoardServices::previewPreset\("
 
 
 # Who calls packed code through a table, a virtual function or a callback, which the image does not show. A new one

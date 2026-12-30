@@ -114,8 +114,8 @@ struct EffectDesc {
     const Preset* presets;
     uint8_t nPresets;
 
-    // PROVISIONAL, usesAmp and turn: only AMP has them, and a second effect may change them. usesAmp: its `line` is an
-    // amp the pool lends (LaneFxPool::setAmps); while none is free the lane plays without it
+    // PROVISIONAL: only AMP has it, and a second effect may change it. Its `line` is an amp the pool lends
+    // (LaneFxPool::setAmps); while none is free the lane plays without it
     bool usesAmp = false;
     // A cheaper way to sound nearly the same, which the governor takes before it takes the effect. null: none
     void (*lite)(void* state, bool on) = nullptr;
@@ -141,11 +141,15 @@ struct EffectDesc {
     // as set() gets them, in their ranges, an open step's locks over them; a mover or another step's lock may wake it
     // all the same. The knob still turns. A value the MODEL has no use for leaves `pages` instead. null: none waits
     const char* (*needs)(const int16_t* v, int k) = nullptr;
+    // For its page: level()'s k that is over 0 while the effect follows what comes in, and exactly 0 at rest: one that
+    // only dies away keeps the page drawing. The page then moves while PLAY is off too, for as long as that lasts or a
+    // knob turns and 1.7 s more, so its scene must stand still by then. -1: only PLAY and the notes move it
+    int8_t follows = -1;
 };
 
 constexpr bool fitsCaps(const EffectDesc& d) {
     return d.nParams <= cap::kFxValues && d.nParams > MODEL && d.stateBytes <= cap::kFxStateBytes &&
-        d.lineBytes <= cap::kFxLineBytes;
+        d.lineBytes <= cap::kFxLineBytes && (d.follows < 0 || d.level);
 }
 
 // null: an id this build lacks (the record is kept, the lane plays on without it)
