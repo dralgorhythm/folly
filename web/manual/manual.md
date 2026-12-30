@@ -321,8 +321,8 @@ Pick a hit with {{key:FACE ON}}, and the knobs are its own:
 
 {{screen:NOTES HELD|With a hit picked}}
 
-- {{knob:NOTES HELD/CHORD}} makes a chord of it, and its lanterns hang on one string. Too few voices reads `ROOT ONLY`: raise `VOICES` on MIDI's `LANES`.
-- {{knob:NOTES HELD/STRUM}} spreads that chord's notes in time.
+- {{knob:NOTES HELD/CHORD}} makes a chord of it. `ROOT ONLY` says why one note sounds: raise `VOICES` on MIDI's `LANES`, or the sound can't stack.
+- {{knob:NOTES HELD/VOICING}} turns it over, {{knob:NOTES HELD/SPREAD}} opens it, {{knob:NOTES HELD/STRUM}} spreads its notes in time.
 - {{knob:NOTES SLIDE/SLIDE}} takes `STRUM`'s place on a hit with no chord. The note before bends into this one, as long as that note's {{knob:STEPS HELD/GATE}} reaches it.
 
 With no hit picked, {{knob:NOTES/SLIDE}} is for the whole lane. With {{knob:NOTES/ARP}} on, that knob is {{knob:NOTES ARP/ARP GATE}}: at 100% the notes slide by what you had set.

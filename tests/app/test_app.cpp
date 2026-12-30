@@ -3048,7 +3048,7 @@ static void testUndoFillNav() {
     r.tap(0);
     r.tap(0);
     r.step(1);
-    ok(r.labels(0) == "CHORD,INVERSION,VOICING,SLIDE" && r.labels(4) == "NOTE,VELOCITY,GATE,PROB",
+    ok(r.labels(0) == "CHORD,VOICING,SPREAD,SLIDE" && r.labels(4) == "NOTE,VELOCITY,GATE,PROB",
        "NOTES with a step picked: its chord over its note: " + r.labels(0));
     r.turn(0, 3);
     ok(L0.st[r.ui->cursor()].chord == 3, "the first sets the chord");
@@ -3683,7 +3683,7 @@ static void testHarmony() {
     for (int i = 0; i < 5; ++i) r.turn(1, 1);
     ok(pg.own[1].stack == CK_SEVENTH + 1 && r.val(1) == "SEVENTH" && pg.own[0].stack == 0,
        "STACK: a seventh on this chord alone: " + r.val(1));
-    ok(r.val(2) == "RATE: 1 BAR", "BARS: its first stop is the Ground's RATE, and says what that is: " + r.val(2));
+    ok(r.val(2) == "GROUND'S: 1 BAR", "BARS: its first stop is the Ground's RATE, and says what that is: " + r.val(2));
     r.turn(2, 1);
     ok(pg.own[1].beats == 1 && r.val(2) == "A BEAT", "then a beat: " + r.val(2));
     r.turn(2, 1);
@@ -3692,7 +3692,8 @@ static void testHarmony() {
     ok(pg.own[1].beats == cap::kChordBeats && r.val(2) == "4 BARS", "four bars at the most: " + r.val(2));
     for (int i = 0; i < 9; ++i) r.turn(2, -1);
     pg.rate = 2;
-    ok(pg.own[1].beats == 0 && r.val(2) == "RATE: 2 BARS", "and all the way down it follows RATE again: " + r.val(2));
+    ok(pg.own[1].beats == 0 && r.val(2) == "GROUND'S: 2 BARS",
+       "and all the way down it follows RATE again: " + r.val(2));
     pg.rate = 1;
     for (int i = 0; i < 7; ++i) r.turn(2, 1);
     r.turn(3, -1);
@@ -3776,7 +3777,7 @@ static void testHarmony() {
     r.ui->harmonyJump(9);
     pg.rate = 8;
     pg.own[9].beats = 0;
-    ok(r.val(2) == "RATE: 8 BARS", "a chord the Ground makes longer than four bars says so on BARS: " + r.val(2));
+    ok(r.val(2) == "GROUND'S: 8 BARS", "a chord the Ground makes longer than four bars says so on BARS: " + r.val(2));
     pg.rate = 1;
     pg.own[4].voice = 0xe0;
     sanitize(*r.pj);
