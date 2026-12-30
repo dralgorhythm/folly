@@ -46,7 +46,7 @@ struct Release {
     const char* name;
     uint32_t bytes;   // of all its files, by name
 };
-constexpr Release kReleases[] = {{"1.0", 0x740a7702u}, {"1.1", 0x941093f8u}, {"1.2", 0x02590d27u}};
+constexpr Release kReleases[] = {{"1.0", 0x740a7702u}, {"1.1", 0xbecb4292u}, {"1.2", 0x3ea0c971u}};
 constexpr double kApart = 0.3;   // dB
 constexpr double kDeep = 35.0;   // dB under the loudest band of its half second: what is further down is not compared
 constexpr double kQuiet = -65.0, kFloor = -90.0;
