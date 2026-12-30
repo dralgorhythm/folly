@@ -44,7 +44,7 @@ This is the mix. Your lane is the hill in front: PAN leans it to one side, REVER
 | **Wreck it** | Hold TEMP and turn a few knobs. Let go and they go back, on the beat. |
 | **Keep an accident** | PRINT turns what a lane just played into steps. |
 | **Play a card** | 43 performance macros. Each changes the song until you lift it. |
-| **Start from something** | 37 Starters: song templates, each with a kit, chords and cards. |
+| **Start from something** | 38 Starters: song templates, each with a kit, chords and cards. |
 | **Change your mind** | Undo, up to 256 moves back. |
 | **Take it with you** | One WAV, a stem for each lane, or MIDI. |
 

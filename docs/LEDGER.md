@@ -13,7 +13,7 @@ For each region (`tools/mem_ratchet.py`), `delta` is the used bytes minus the ba
 4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` fails when a function in that list is
    not at an ITCM address: a renamed one would leave with every count unchanged.
 
-Samples' room, at least: 4930 KB
+Samples' room, at least: 4928 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -216,6 +216,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | pool.tailrung | 24152 | 24 quiet voices ranked and two ended; worst block |
 | engine.drum.snare | 3486 | SNARE, one voice struck every 64 blocks |
 | engine.drum.kick | 2589 | KICK, as above |
+| engine.drum.amp | 4106 | KICK with ENVELOPE in use, struck every 8 blocks |
 | colour.busy | 1735 | COLOUR on a mono lane: filter, envelope, drive |
 | colour.drift | 2191 | the same with DRIFT at full |
 | colour.locks | 1896 | FILTER and PAN locks on ten lanes in one block |
@@ -258,6 +259,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.grain.shed | 11471 | the same after both shed steps |
 | engine.modal | 6047 | TOM, twelve modes, struck every 8 blocks |
 | engine.modal.bend | 5937 | BELL, its pitch moving every block |
+| engine.modal.amp | 6291 | TOM with ENVELOPE in use |
 | seq.block | 379 | the sequencer alone on the stress scene: the mean |
 | seq.step | 15662 | that run's worst block: ten lanes step and queue |
 | seq.step.fill | 26430 | the same with FILL held: ten lanes accent and roll |
@@ -305,9 +307,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | pass.home | 485360 | working out one picture of HOME |
 | pass.keep | 336064 | the longest pass of keeping that song while it plays |
 | pass.tune | 345229 | the scale on LIVE's page working out one low note, at most 30 times a second |
-| stress.retune | 191075 | six MODAL lanes, every knob moved in one block |
+| stress.retune | 225456 | six MODAL lanes, every knob moved in one block; with ENVELOPE at rest it is 193195 |
 | screen.page | 7021990 | one page opening, in the main loop: not a block |
-| engine.compile | 1866 | the dearest `compile()` without `kDearCompile` |
+| engine.compile | 1923 | the dearest `compile()` without `kDearCompile` |
 | engine.compile.dear | 12820 | the same for engines marked `kDearCompile` |
 | sampler.voice | 3930 | KICK_808, both filters on, the low pass sweeping |
 | sampler.grit | 6271 | the same with GRIT |
@@ -315,6 +317,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.bend | 4003 | sampler.voice bent a semitone |
 | sampler.noteon | 6611 | four sampled lanes' notes starting in one block |
 | engine.string | 4231 | PIPE, one lane struck every 8 blocks |
+| engine.string.amp | 19359 | the hit's block: a low PLUCK its ENVELOPE has brought down, struck again. Not the most: a second hit within its first period (31 ms at TUNE 240) lowers the rest of the line at once, about 13 % of a block |
 | engine.prism.va | 4868 | VA: SAW BASS, one lane struck every 8 blocks |
 | engine.prism.va.hicut | 5922 | the same with HI CUT 9500 Hz |
 | engine.prism.va.grit | 10113 | the same through GRIT |
@@ -354,7 +357,7 @@ A ceiling is the count when it was set plus 3%, unless its row says otherwise.
 | stress.pedal | 266036 | A pedal's move is followed one lane a block and never on a step line |
 | hold.longest | 15422 | What the longest hold adds to a block has to fit beside the block's own work (shipped songs peak at 72%) |
 | hold.pedal | 13900 | It comes at every pass, so it must fit beside any block but the very dearest: count plus 9% |
-| stress.retune | 205891 | Every lane's sound changing at once on the dearest engine |
+| stress.retune | 232220 | Every lane's sound changing at once on the dearest engine |
 | engine.compile | 1933 | One per cent of a block: ten lanes can change in one. An engine that needs more takes `kDearCompile` |
 | engine.compile.dear | 13531 | Seven per cent of a block, one lane a block |
 | fx.chorus | 3944 | LFO and glides stay at control rate |

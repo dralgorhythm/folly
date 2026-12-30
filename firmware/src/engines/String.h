@@ -30,6 +30,10 @@ enum Param : uint8_t {
     LET_GO,
     WOOD,
     BOX,
+    ATTACK,   // the envelope over all of it (engines/Amp.h)
+    AMP_DECAY,
+    SUSTAIN,
+    RELEASE,
     kParams
 };
 
