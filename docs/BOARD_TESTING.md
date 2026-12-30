@@ -150,7 +150,7 @@ build follows.
 
 ### K30: 1.3 before its release
 
-Nobody is needed, for about 45 minutes (estimated). It is K29, which was never played, with six things more. `files gov` plays what a player does
+Nobody is needed, for about 45 minutes (estimated). It is K29, which was never played, with seven things more. `files gov` plays what a player does
 with files (#2546), a `part` line each and a `files` line after it (`board/CardTimes.h`). A part with limits of its own has a third line, `limit`:
 each figure beside the most it may be, and `ok` or `OVER` at its end, so `grep OVER` finds what to look at. What nobody measured, as the hands never
 got there, is `OVER` too.
@@ -174,8 +174,14 @@ called, with the longest one in `_us`.
 - 1000 NAMES READ: a folder as FILES opens it, over a song. FILES, OVER A SONG: its page, its cursor walked.
 
 After it `newest gov`, `live gov`, `saves and loads`, `songs`, `views`, `live pages` and hands 440 to 449, held against K28's lines (`views` against
-K27's). New in `newest gov` is SAMPLES TRIED IN THE BEAT: another sample every 800 ms on a lane of KITE SEASON, the dearest song. Not on this card: a
-sample that is missing because it was taken away by hand, a delete to its end, the card out while a save waits, and envelopes that move on every lane.
+K27's). New in `newest gov`:
+
+- SAMPLES TRIED IN THE BEAT: another sample every 800 ms on a lane of KITE SEASON, the dearest song.
+- ENVELOPES, TEN LANES: DRUM, METAL, MODAL and STRING in turn, a hit on every step of all ten, and no ENVELOPE at rest.
+- ENVELOPES, TAKEN AS THEY RISE: four lanes of FM hold 20 of the 24 voices, so the six struck lanes take each other's, a third of a second into an
+  ATTACK of one. By ear: no click.
+
+Not on this card: a sample that is missing because it was taken away by hand, a delete to its end, and the card out while a save waits.
 
 | `limit` line of | Figure | At most | Where it comes from |
 |---|---|---|---|
@@ -185,7 +191,7 @@ sample that is missing because it was taken away by hand, a delete to its end, t
 | A SONG PACKED, PLAYING | `copy_us` | 30 ms | the same |
 | | `write_us` | 300 ms | estimated at 250; no board has measured it |
 | THE PACK OPENED, PLAYING | `open_us`, one piece of the read | 50 ms | what a load may take of a pass |
-| REC, 4 BARS TO 3 LANES; SAMPLES TRIED IN THE BEAT | `hold_us`, the audio held | 200 us | 674 and 124 on K28: the keep of four bars, and the longest of all others |
+| REC, 4 BARS TO 3 LANES; SAMPLES TRIED IN THE BEAT; both ENVELOPES | `hold_us`, the audio held | 200 us | 674 and 124 on K28: the keep of four bars, and the longest of all others |
 
 300 ms and 200 us are first guesses: put what K30 measures in their place.
 

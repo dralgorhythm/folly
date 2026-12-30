@@ -989,7 +989,7 @@ void allKnobs(Panel& p, int n) { p.ui.turn(4 + (n / kSweep) % 4, (n / kSweep) % 
 void recKnobs(Panel& p, int n) { p.ui.turn(kMakesKnob, n % 2 ? -1 : 1); }
 // a take kept while the song plays: four bars go to three lanes, the most a lane has steps for; eight stay on one
 constexpr int kTakeSecs = 38, kTaken = 24;
-constexpr uint16_t kHoldUs = 200;   // docs/BOARD_TESTING.md: keeping a take, trying a sample
+constexpr uint16_t kHoldUs = 200;   // docs/BOARD_TESTING.md, the limits of K30
 template <int Bars>
 void recTake(Panel& p) {
     hearFirstLane(p);
@@ -1005,6 +1005,68 @@ void keepTake(Panel& p, int n) {
     if (p.ui.mode() != app::Mode::Record) return;   // a build with no recorder
     if (n == 1) tap(p.ui, app::Key::Rec);
     if (n == kTaken) tap(p.ui, app::Key::Ok);
+}
+// ENVELOPE on the four struck engines in turn, never at rest: ATTACK, DECAY, SUSTAIN, RELEASE.
+void envelope(app::Sound& s, int nth, int attack) {
+    constexpr struct {
+        core::UnitId id;
+        const char* preset;
+    } kStruck[] = {{core::unit::Drum, "TOM"},
+                   {core::unit::Metal, "CYMBAL"},
+                   {core::unit::Modal, "BELL"},
+                   {core::unit::String, "PLUCK"}};
+    const auto& of = kStruck[nth % 4];
+    const engines::EngineDesc* const d = engines::find(of.id);
+    const int16_t* const v = d ? engines::presetValues(*d, of.preset) : nullptr;
+    if (!v) return;
+    app::makeSound(s, of.id, engines::paramsOf);
+    memcpy(s.params, v, sizeof(int16_t) * d->nParams);
+    const int16_t moving[engines::amp::kKnobs] = {(int16_t)attack, 2000, 500, 1500};
+    memcpy(s.params + d->nParams - engines::amp::kKnobs, moving, sizeof(moving));
+}
+// Step i of lane l where `hits` says so, `gate` 32nds of a step long.
+template <typename Hits>
+void hitsOn(Panel& p, int l, int gate, Hits hits) {
+    app::Ground& g = p.pj.grounds[0];
+    for (int i = 0; i < g.lanes[l].len; ++i) {
+        app::StepCore& s = app::stepAt(g, l, i);
+        app::setStepOn(s, hits(i));
+        s.gate = app::gateOf(gate);
+    }
+}
+void emptySong(Panel& p) {
+    stop(p);
+    load(p, app::kEmptyRow);
+    everyLane(p);
+}
+void tenEnvelopes(Panel& p) {
+    emptySong(p);
+    for (int l = 0; l < cap::kLanes; ++l) {
+        envelope(p.pj.sounds[l], l, 40);
+        hitsOn(p, l, app::kNewGate, [](int) { return true; });
+    }
+    app::refreshIdle(p.pj);
+    play(p);
+}
+// Four lanes hold five notes each of the 24 there are. The other six share four, so a note of theirs takes another's
+// voice, two or three steps old, in an attack that lasts eight.
+void takenRising(Panel& p) {
+    constexpr int kHolding = 4, kNotes = app::lim::voicesMax(false), kStruck = cap::kLanes - kHolding;
+    emptySong(p);
+    for (int l = 0; l < cap::kLanes; ++l) {
+        app::Sound& s = p.pj.sounds[l];
+        if (l < kStruck) {
+            envelope(s, l, 1000);
+            hitsOn(p, l, app::kNewGate, [l](int i) { return i % 4 == l % 4; });
+            continue;
+        }
+        app::makeSound(s, core::unit::Fm, engines::paramsOf);
+        if (engines::find(core::unit::Fm)) s.params[engines::fm::SUSTAIN] = 500;
+        s.voices = kNotes;
+        hitsOn(p, l, 2 * kNotes * app::kGatePerStep, [](int i) { return i % 2 == 0; });
+    }
+    app::refreshIdle(p.pj);
+    play(p);
 }
 constexpr Part kNewest[] = {
     {"LAYAWAY", kSongSecs, [](Panel& p) { song(p, "LAYAWAY"); }, fillHalf, 1000},
@@ -1026,6 +1088,8 @@ constexpr Part kNewest[] = {
     {"CHOKE, TWO GROUPS", 15, choked},
     {"SAMPLES TRIED IN THE BEAT", 36, [](Panel& p) { sampleSounds(p, "KITE SEASON"); }, tryRows, kTryMs, false,
      kHoldUs},
+    {"ENVELOPES, TEN LANES", 15, tenEnvelopes, nullptr, 0, false, kHoldUs},
+    {"ENVELOPES, TAKEN AS THEY RISE", 15, takenRising, nullptr, 0, false, kHoldUs},
     {"NO SLOTS", 12, [](Panel& p) { waveOn(p, 0); }},
     {"SHORTWAVE", 12, [](Panel& p) { waveOn(p, 1); }},
     {"SHORTWAVE, 3 LANES", 12, [](Panel& p) { waveOn(p, 3); }},

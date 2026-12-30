@@ -5,9 +5,12 @@
 #include "board/SessionParts.h"
 #include "board/SessionViews.h"
 
+#include <math.h>
+
 #include <algorithm>
 #include <deque>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -15,6 +18,8 @@
 #include "app/ScreenStates.h"
 #include "app/ProjectFile.h"
 #include "app/SongNames.h"
+#include "audio/Instrument.h"
+#include "engines/Amp.h"
 #include "engines/Fm.h"
 #include "engines/Modal.h"
 #include "engines/String.h"
@@ -502,8 +507,77 @@ static void hands() {
     check(playing > looks / 2, "and the song mostly plays");
 }
 
+// ENVELOPE's parts through the whole instrument: every lane sounds and no envelope rests. In the second the voices run
+// out, and those the held lanes leave are taken long before their attack is over.
+static void envelopeParts() {
+    int seen = 0;
+    Rig r;
+    makeDemo(*r.pj);
+    r.ui->startedOn({kDemoRow, 0});
+    r.sv.now += 5000;
+    r.ui->tick();
+    r.play(8);
+    board::PartTour t(board::PartTour::Newest);
+    while (!t.done()) {
+        r.sv.now += 21;
+        r.ui->tick();
+        t.step(*r.ui, *r.pj, r.tp, r.sv.now);
+        t.cut();
+        const std::string name = t.name();
+        if (!t.started() || name.find("ENVELOPES") != 0) continue;
+        ++seen;
+        int moving = 0, attack = 0;
+        for (const Sound& s : r.pj->sounds) {
+            int n = 0;
+            const core::ParamDef* const defs = engines::paramsOf(s.engine, &n);
+            if (!n || defs[n - 1].show != core::Display::MsRings) continue;
+            const int16_t* const v = s.params + n - engines::amp::kKnobs;
+            attack = v[engines::amp::kAttack];
+            moving +=
+                attack > 0 && v[engines::amp::kSustain] < 1000 && v[engines::amp::kRelease] < engines::amp::kRings;
+        }
+        const auto inst = std::make_unique<audio::Instrument>();
+        const auto tp = std::make_unique<Transport>();
+        constexpr int kRate = 44100, kBlock = 32, kSecs = 6;
+        inst->init(kRate, *r.pj, *tp, *r.lib);
+        tp->pat = r.tp.pat;
+        tp->playing = 1;
+        int lanes = 0, most = 0, held = 0;
+        uint32_t before = 0;
+        double peak = 0;
+        for (int b = 0; b < kSecs * kRate / kBlock; ++b) {
+            float left[kBlock], right[kBlock];
+            inst->beginBlock();
+            inst->render(left, right, kBlock);
+            for (const float x : left) peak = std::max(peak, (double)fabsf(x));
+            int on = 0, voices = 0;
+            for (int l = 0; l < kLanes; ++l) {
+                on += inst->activeVoices(l) > 0;
+                voices += inst->activeVoices(l);
+            }
+            held = voices;
+            for (int l = 0; l < kLanes; ++l)
+                if (r.pj->sounds[l].engine != core::unit::Fm) held -= inst->activeVoices(l);
+            lanes = std::max(lanes, on);
+            most = std::max(most, voices);
+            if (b == kRate / kBlock) before = inst->voicePool().steals();
+        }
+        // how long a struck lane's voice lasts, of those that the held ones leave
+        const double taken = (inst->voicePool().steals() - before) / (kSecs - 1.0),
+                     life = taken > 0 ? (cap::kVoices - held) / taken : 0;
+        printf("part %s: %d lanes, %d voices, %d of them held, %.0f taken a second, each %.0f ms old, peak %.2f\n",
+               name.c_str(), lanes, most, held, taken, 1000 * life, peak);
+        check(lanes == kLanes, name + ": every lane sounds");
+        if (seen == 1) check(moving == kLanes && most == kLanes && taken == 0, name + ": on ten lanes, a voice each");
+        else check(moving >= 6 && most == cap::kVoices && 1000 * life < attack / 2, name + ": taken as they rise");
+        check(peak > 0.05 && std::isfinite(peak), name + ": is heard");
+    }
+    check(seen == 2, "two parts for ENVELOPE");
+}
+
 int main() {
     plans();
+    envelopeParts();
     {
         Rig r;
         makeDemo(*r.pj);
