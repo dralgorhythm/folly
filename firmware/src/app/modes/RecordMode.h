@@ -5,10 +5,6 @@
 
 namespace app {
 
-// What Folly may listen to (Project::hears): 0 LINE IN, or a lane from 1 that doesn't itself play what Folly hears.
-bool hearsLane(const Project& pj, int lane);
-int hearsTurned(const Project& pj, int at, int by, int top);   // `by` detents on, over the lanes it may not hear
-
 // REC's knobs and keys. The panel owns the session (Panel::recSess_).
 class RecordMode final : public ModeController {
    public:

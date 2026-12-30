@@ -190,7 +190,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
                 .add(n == 1 ? " FOLLOWS, NO NOTES YET" : " FOLLOW, NO NOTES YET");
         else
             w.add(GLYPH_DOT)
-                .add(n == 0       ? "NO LANE PLAYS THEM"
+                .add(n == 0       ? "NO LANE FOLLOWS: NOTES' PITCH"
                          : n == 1 ? "LANE"
                                   : "LANES")
                 .add(who.c_str())
@@ -204,11 +204,15 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     cv.text(F::kMono400_16, kX + kW, 67, hint.c_str(), ui.harmonyUpper() ? kInk : kDim, Align::Right);
     hint.clear();
     // how a chord is set, where you stand: at the NEXT berth the CHORD knob ties one up
-    if (cur == len) hint.add("TURN THE CHORD KNOB: A NEW CHORD TIES UP HERE");
-    else
-        hint.add("CHORD KNOB SETS IT" GLYPH_DOT GLYPH_OK " BORROW" GLYPH_DOT "HELD + " GLYPH_OK
-                 ": C COPY, P TIE UP, " GLYPH_RING " UNTIE");
-    cv.text(F::kMono400_16, kX, 89, hint.c_str(), kDim);
+    const char* const turn = ui.harmonyUpper() ? "THESE SET THE WHOLE GROUND"
+        : cur == len                           ? "TURN CHORD: A NEW CHORD TIES UP HERE"
+                                               : "TURN CHORD TO SET IT";
+    cv.text(F::kMono400_16, kX, 89, turn, kInk);
+    if (cur < len && !ui.harmonyUpper())
+        cv.text(F::kMono400_16, kX + Canvas::measure(F::kMono400_16, turn), 89,
+                GLYPH_DOT GLYPH_OK " BORROW" GLYPH_DOT "HOLD C + " GLYPH_OK " COPY" GLYPH_DOT "P + " GLYPH_OK
+                                   " TIE UP" GLYPH_DOT GLYPH_RING " + " GLYPH_OK " UNTIE",
+                kDim);
 
     const int pos =
         live && !world ? ((int)tp.chordBar * kBar + (f.tp.shownStep >= 0 ? f.tp.shownStep % kBar : 0)) % total : -1;
@@ -395,7 +399,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     cv.text(F::kMono400_16, 38, kShelfY + 8,
             ui.keysAre() != app::KeysAre::Chords && !ui.harmonyHeld() ? "HOLD I: KEYS ARE"
                 : live                                                ? "A KEY PLAYS IT"
-                : !ui.recOn()                                         ? "A KEY IS HEARD"
+                : !ui.recOn()                                         ? "HEARD: REC WRITES"
                 : cur == len                                          ? "A KEY TIES ONE UP"
                                                                       : "A KEY WRITES HERE",
             kInk);

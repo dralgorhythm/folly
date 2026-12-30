@@ -39,10 +39,7 @@ bool Panel::laneHasContent(int ln) const {
     return false;
 }
 
-constexpr int kSamplerStartLoud = 18;   // COLOUR LOUD: the middle of the sample packs' (content/kits/card.json)
-// 0.1 dB, from the packs' level of a role (tools/sample_pack.py LEVELS) to its level in a song
-// (content/engines/presets.json "targets").
-static int samplerStartTrim(uint8_t role) {
+int samplerStartTrim(uint8_t role) {
     switch ((Role)role) {
         case Role::Kick: return 45;
         case Role::Tom: return 35;
@@ -232,6 +229,15 @@ int Panel::shownValue(int page, int param) const {
     const int key = lockKeyFor(page, param);
     if (lockHas(key)) return fromLock(key, lockValue(pattern(), lockPos(), (uint8_t)key, 0));
     return pageValue(page, param);
+}
+
+const char* Panel::ampWaits(int param) const {
+    enum { DECAY = 1, SUSTAIN, RELEASE, PLAY = 3 };
+    if (param == DECAY) return shownValue(PG_SAMP, SUSTAIN) >= 127 ? "LESS SUSTAIN" : nullptr;
+    if (param != RELEASE) return nullptr;
+    // a hit whose mode is 0 has no end but its own: Sampler::release
+    if (shownValue(PG_SLC, SLC_MODE) == SLICE_SYNC) return "SLICE MODE ON STEP";
+    return shownValue(PG_SMP, PLAY) == 0 ? "PLAY ON GATED" : nullptr;
 }
 
 int Panel::paramMax(int page, int param) const {

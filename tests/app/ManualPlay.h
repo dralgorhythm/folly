@@ -1808,10 +1808,14 @@ void readNotes() {
     r.turn("CHORD", 1);
     r.is(!has(r.says("CHORD"), "OFF"), "a chord: " + r.says("CHORD"));
     r.turn("CHORD", -1);
-    r.at("spreads that chord's notes in time");
+    r.at("turns it over");
     r.press("FACE ON");
     r.turn("CHORD", 1);
     r.is(!r.knob("SLIDE"), "a chord takes the knob");
+    r.turn("VOICING", 1);
+    r.is(has(r.says("VOICING"), "1ST INV"), "turned over: " + r.says("VOICING"));
+    r.turn("SPREAD", 1);
+    r.is(has(r.says("SPREAD"), "OPEN"), "opened: " + r.says("SPREAD"));
     r.turn("STRUM", 1);
     r.turn("CHORD", -1);
     r.is(r.knob("SLIDE"), "and gives it back");
@@ -2409,7 +2413,7 @@ void readSounds() {
     r.lane(1);
     r.press("SOUNDS");
     r.is(r.ui->mode() == Mode::Browse, "the shelf");
-    r.at("and stop, and you hear that sound");
+    r.at("and stop: you hear it");
     r.turnTo("ROLE", "ALL", -1);
     r.turn("SCROLL", 2);
     {
@@ -2420,7 +2424,7 @@ void readSounds() {
     }
     r.press("HOME");
     r.press("SOUNDS");
-    r.at("Leave without {{key:OK}}");
+    r.at("Leave without it");
     r.turnTo("ROLE", "ALL", -1);
     const int all = r.ui->browseCount();
     r.press("PLAY");
@@ -2467,7 +2471,7 @@ void readSounds() {
         r.press("LANE UP");
         r.is(r.ui->sel() == l, "and back");
     }
-    r.at("look by ear");
+    r.at("On a synth lane, {{knob:SOUNDS/BRIGHT}}");
     r.press("HOME");
     r.press("SOUNDS");
     r.turnTo("ROLE", "ALL", -1);
@@ -2604,6 +2608,8 @@ void readSounds() {
     r.sv.withKits();
     r.press("HOME");
     r.press("SOUNDS");
+    r.turnTo("ENGINE", "YOURS", -1);
+    r.is(r.ui->browse().yours(), "the shelf of your own");
     r.turnTo("ENGINE", "KITS", -1);
     r.marked("PRINT");
     r.is(r.knob("CHARACTER") && r.ui->browse().keepRow(r.ui->browseIdx()), "it has a name, from any row");
@@ -2618,7 +2624,7 @@ void readSounds() {
     r.turn("CHARACTER", 1);
     r.is(made != r.ui->browseKitName(r.ui->browseIdx()), "CURSOR and CHARACTER");
     r.turn("SCROLL", -1);
-    r.at("**Delete a kit of yours**");
+    r.at("**Delete a kit or a sound of yours**");
     r.marked("CLEAR");
     r.is(r.sv.kitBank.count() == 1, "it asks");
     r.marked("CLEAR");
@@ -2984,7 +2990,7 @@ void readRecording() {
     r.press("UNDO");
     r.at("**Record one lane**");
     r.turnTo("HEARS", "LANE 3");
-    r.is(r.pj->hears == 3 && r.sv.recAsked.source == REC_LANE, "the lane, and the song keeps it");
+    r.is(r.pj->hears == 3 && r.sv.recFrom == REC_LANE, "the lane, and the song keeps it");
     r.sv.recNow.lane = 2;   // as the recorder says
     r.press("PRINT");
     const uint8_t was = r.sound(2).mute;
@@ -3005,7 +3011,7 @@ void readRecording() {
     }
     r.with("SHIFT", "REC");
     r.turnTo("HEARS", "FOLLY");
-    r.is(r.sv.recAsked.source == REC_FOLLY && r.pj->hears == 3, "FOLLY, for this take");
+    r.is(r.sv.recFrom == REC_FOLLY && r.pj->hears == 3, "FOLLY, for this take");
     r.at("records your playing");
     r.with("SHIFT", "REC");
     r.press("HOME");

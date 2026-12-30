@@ -1776,12 +1776,14 @@ void Card::finishPresetReplace() {
         strcat(path, j.name);
         static uint8_t now[kPresetMaxBytes + 1];
         static PresetRecord r;
-        bool newOk = f_open(&gFile, path, FA_READ) == FR_OK;
+        const FRESULT there = f_open(&gFile, path, FA_READ);
+        bool newOk = there == FR_OK;
         if (newOk) {
             newOk = f_read(&gFile, now, sizeof(now), &got) == FR_OK && got <= (UINT)kPresetMaxBytes;
             f_close(&gFile);
         }
-        if (!newOk || parsePresetFile(now, got, r) != PresetParse::Ok) {
+        // no file: the player deleted it since
+        if (there != FR_NO_FILE && (!newOk || parsePresetFile(now, got, r) != PresetParse::Ok)) {
             if (openWrite(gFile, path, FA_OPEN_ALWAYS | FA_WRITE) != FR_OK) return;
             const bool wrote = writeAll(gFile, j.body, (UINT)j.size) && f_truncate(&gFile) == FR_OK;
             if (f_close(&gFile) != FR_OK || !wrote || !fileIs(path, j.size, crc32(j.body, j.size))) return;

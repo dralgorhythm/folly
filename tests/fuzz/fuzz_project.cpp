@@ -8,6 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+
 #include "../storage/V10File.h"
 
 using namespace v10file;
@@ -108,6 +110,36 @@ static void mutate(std::vector<uint8_t>& f, const std::vector<std::vector<uint8_
     if (next() & 1) restamp(f);
 }
 
+// Every bit of the bytes about the samples' names, turned: what the CRC would refuse is read before it is known.
+static void namesOf(const std::vector<uint8_t>& good, bool kit) {
+    static app::SampleLib lib;
+    static char paths[512];
+    static int used;
+    static app::Kit into;
+    lib.pathRoom = [](int bytes) -> char* {
+        if (used + bytes > (int)sizeof paths) return nullptr;
+        char* const p = paths + used;
+        used += bytes;
+        return p;
+    };
+    const auto reads = [&](const std::vector<uint8_t>& f) {
+        used = lib.count = 0;
+        MemSource src(f);
+        return kit ? readKit(src, scratch, into, registryParams, &lib)
+                   : readProject(src, scratch, got, registryParams, &lib);
+    };
+    if (!reads(good) || lib.count != 2) fail("the samples a file misses are not listed");
+    const char name[] = "abc.wav";
+    const auto at = std::search(good.begin(), good.end(), name, name + 7);
+    if (at == good.end()) fail("the file has no name");
+    const long from = std::max(0l, (long)(at - good.begin()) - 24), to = std::min((long)good.size(), from + 64);
+    for (long i = from * 8; i < to * 8; ++i) {
+        std::vector<uint8_t> f = good;
+        f[(size_t)i / 8] ^= (uint8_t)(1u << (i % 8));
+        if (reads(f) || lib.count) fail("a damaged name was taken");
+    }
+}
+
 int main() {
     const char* env = getenv("DBOY_FUZZ_ITERS");
     const long iters = env ? atol(env) : 5000;
@@ -146,6 +178,24 @@ int main() {
                 fclose(fp);
             }
         }
+    {
+        static app::SampleLib two;
+        two.count = 2;
+        two.items[0].path = "abc.wav";
+        two.items[1].path = "Drums/a kick with a longer name.wav";
+        makeTypical(p);
+        for (int l = 0; l < 2; ++l) {
+            setEngine(p, l, core::unit::Sampler, registryParams);
+            p.sounds[l].params[0] = (int16_t)l;
+        }
+        sanitize(p, registryParams);
+        namesOf(save(p, &two), false);
+        static app::Kit kit;
+        kitOf(p, "FUZZ", kit);
+        std::vector<uint8_t> f(64 * 1024);
+        f.resize(encodeKit(kit, f.data(), (uint32_t)f.size(), registryParams, &two));
+        namesOf(f, true);
+    }
     long accepted = 0;
     for (const std::vector<uint8_t>& s : seeds) accepted += fuzzOne(s.data(), s.size());
     if (accepted != (long)seeds.size()) fail("a seed does not load");

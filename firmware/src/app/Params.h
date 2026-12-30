@@ -234,9 +234,16 @@ struct PresetRecord;
 enum class PresetSave : uint8_t { Ok, NoCard, Full, BadPreset, Missing, Exists, WriteFailed };
 PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut);
 
+// Main loop only. A player's own goes from the card and the list; presetBack puts the last one back under its number
+// (-1: it can't), until the card changes.
+enum class PresetDrop : uint8_t { Gone, NoCard, Unread, Failed };
+PresetDrop presetDrop(int id);
+int presetBack();
+bool presetCanBack();
+
 bool presetLibraryOpen();
 int presetPlays(int id, bool& unread);   // the sample one of the player's sounds plays, from its file; -1: none
-int presetNextId();   // -1: no card or no room
+int presetNextId(bool sampler = false);   // -1: no card or no room
 void defaultSynthPages(int16_t pages[kSynthPages][kParamsPerPage]);
 void defaultLanePages(int16_t pages[kLanePages][kParamsPerPage]);
 

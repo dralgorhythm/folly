@@ -3048,7 +3048,7 @@ static void testUndoFillNav() {
     r.tap(0);
     r.tap(0);
     r.step(1);
-    ok(r.labels(0) == "CHORD,INVERSION,VOICING,SLIDE" && r.labels(4) == "NOTE,VELOCITY,GATE,PROB",
+    ok(r.labels(0) == "CHORD,VOICING,SPREAD,SLIDE" && r.labels(4) == "NOTE,VELOCITY,GATE,PROB",
        "NOTES with a step picked: its chord over its note: " + r.labels(0));
     r.turn(0, 3);
     ok(L0.st[r.ui->cursor()].chord == 3, "the first sets the chord");
@@ -3683,7 +3683,7 @@ static void testHarmony() {
     for (int i = 0; i < 5; ++i) r.turn(1, 1);
     ok(pg.own[1].stack == CK_SEVENTH + 1 && r.val(1) == "SEVENTH" && pg.own[0].stack == 0,
        "STACK: a seventh on this chord alone: " + r.val(1));
-    ok(r.val(2) == "RATE: 1 BAR", "BARS: its first stop is the Ground's RATE, and says what that is: " + r.val(2));
+    ok(r.val(2) == "GROUND'S: 1 BAR", "BARS: its first stop is the Ground's RATE, and says what that is: " + r.val(2));
     r.turn(2, 1);
     ok(pg.own[1].beats == 1 && r.val(2) == "A BEAT", "then a beat: " + r.val(2));
     r.turn(2, 1);
@@ -3692,7 +3692,8 @@ static void testHarmony() {
     ok(pg.own[1].beats == cap::kChordBeats && r.val(2) == "4 BARS", "four bars at the most: " + r.val(2));
     for (int i = 0; i < 9; ++i) r.turn(2, -1);
     pg.rate = 2;
-    ok(pg.own[1].beats == 0 && r.val(2) == "RATE: 2 BARS", "and all the way down it follows RATE again: " + r.val(2));
+    ok(pg.own[1].beats == 0 && r.val(2) == "GROUND'S: 2 BARS",
+       "and all the way down it follows RATE again: " + r.val(2));
     pg.rate = 1;
     for (int i = 0; i < 7; ++i) r.turn(2, 1);
     r.turn(3, -1);
@@ -3776,7 +3777,7 @@ static void testHarmony() {
     r.ui->harmonyJump(9);
     pg.rate = 8;
     pg.own[9].beats = 0;
-    ok(r.val(2) == "RATE: 8 BARS", "a chord the Ground makes longer than four bars says so on BARS: " + r.val(2));
+    ok(r.val(2) == "GROUND'S: 8 BARS", "a chord the Ground makes longer than four bars says so on BARS: " + r.val(2));
     pg.rate = 1;
     pg.own[4].voice = 0xe0;
     sanitize(*r.pj);
@@ -7274,7 +7275,7 @@ static void testRecord() {
     ok(r.label(0) == "HEARS" && r.label(3) == "THRESHOLD" && r.label(6) == "AUTO STOP" && r.label(7) == "BARS",
        "with its knobs");
     r.turn(0, 200);
-    ok(r.sv.recAsked.source == 1 && r.val(0) == "FOLLY", "HEARS reaches the recorder: what Folly plays");
+    ok(r.sv.recFrom == REC_FOLLY && r.val(0) == "FOLLY", "HEARS reaches the recorder: what Folly plays");
     r.turn(0, -200);
     r.turn(1, 4);
     ok(r.ui->project().lineGain == 4 && r.val(1) == "+6.0 dB", "GAIN in 1.5 dB steps");
@@ -8119,8 +8120,10 @@ static void testSampleBrowser() {
         r.turn(1, -40);
         ok(r.ui->browseCount() == all, "every sample again");
         r.turn(0, -1);
+        ok(r.val(0) == "YOURS" && r.ui->browse().yours(), "left of it your own sounds");
+        r.turn(0, -1);
         ok(r.val(0) == "ALTERNATES" && r.ui->browseAlts() && r.ui->browseCount() == 0,
-           "left of it the lane's ALTERNATES (none: this rig holds no kit's)");
+           "left of those the lane's ALTERNATES (none: this rig holds no kit's)");
         r.turn(0, -1);
         ok(r.val(0) == "KITS", "and KITS left of those");
     }
@@ -8133,7 +8136,7 @@ static void testSampleBrowser() {
         for (int c = 1; c < r.lib->catCount; ++c) {
             if (r.lib->catFirst(c) < 0) continue;
             r.turn(0, -40);
-            r.turn(0, 3);
+            r.turn(0, 4);
             r.turn(1, -40);
             while (r.ui->browseCat() < c) r.turn(1, 1);
             for (int d : {1, -1})
@@ -10643,6 +10646,161 @@ static void testLaneRole() {
     }
 }
 
+// YOURS: what the player kept, a synth's or a sampler's sound, on any lane.
+static void testYours() {
+    DirPresets& dp = shippedPresets();
+    presetsOpen(dp);
+    Rig r;
+    strcpy(r.pj->name, "TIN TRAM");
+    const auto pass = [&](int n) {
+        for (; n > 0; --n) {
+            r.sv.now += 20;
+            r.ui->tick();
+        }
+    };
+    const auto yours = [&] {
+        if (r.ui->mode() != Mode::Browse) r.key(Key::PartK);
+        for (int i = 0; i < 40 && r.val(0) != "ALL"; ++i) r.turn(0, -1);
+        while (r.val(0) != "YOURS") r.turn(0, r.val(0) == "ALL" ? -1 : 1);
+        pass(20);
+    };
+    const auto on = [&] {
+        const int id = r.ui->browseItem(r.ui->browseIdx());
+        return id < 0 ? std::string() : std::string(presetName(id));
+    };
+    const auto kept = [&] {   // as a hand does it: the page opens, three bars keep it
+        pass(1);
+        r.marked(Key::Add);
+        ok(r.ui->mode() == Mode::Save, "the page that keeps opens: " + r.toast());
+        const std::string name = r.ui->saveName();
+        pass(30);
+        r.key(Key::Ok);
+        ok(has(r.toast(), "SAVED"), "kept: " + r.toast());
+        return name.substr(0, name.find_last_not_of(' ') + 1);
+    };
+    constexpr int kSmp = 7, kSynth = 0;
+    const int before = presetCount();
+    int had = 0;
+    for (int k = 0; k < before; ++k) had += presetOwner(presetIdAt(k)) == PresetOwner::Player;
+    // the lane's sample, trimmed
+    r.tap(kSmp);
+    ok(isSampler(*r.pj, r.ui->part()), "lane 8 plays a sample");
+    Sound& so = r.pj->sounds[kSmp];
+    so.params[1] = 20;
+    so.params[2] = 90;
+    so.params[lanePageIndex(PG_LOOP) * kParamsPerPage + 4] = -7;
+    so.params[PG_GLOB * kParamsPerPage] = 88;
+    so.colour[engines::colour::LOUD] = 31;
+    r.ui->undoing().start();
+    const Sound own = so;
+    r.soundKey(Key::Flt1);
+    const std::string clap = kept();
+    ok(clap.compare(0, 4, "Tin ") == 0, "a lane's sample is called after the song: " + clap);
+    ok(presetCount() == before + 1 && so.preset >= kPresetFirstSample, "one more sound, on the lane");
+    // a sample on show, which no lane plays
+    r.key(Key::PartK);
+    r.key(Key::Right);
+    r.key(Key::Right);
+    pass(20);
+    const int shown = r.ui->browseItem(r.ui->browseIdx());
+    const std::string sample = r.lib->items[shown].name;
+    ok(shown != r.lane(kSmp).sample(), "another sample is on show: " + sample);
+    ok(kept() == sample, "it is kept by its own name");
+    ok(!memcmp(so.params, own.params, sizeof own.params), "and the lane is as it was");
+    // the shelf
+    yours();
+    ok(r.ui->browseCount() == had + 2 && on() == sample, "the newest first: " + on());
+    r.key(Key::Right);
+    pass(20);
+    ok(on() == clap, "then the one before: " + on());
+    // on a synth lane
+    r.home();
+    r.tap(kSynth);
+    ok(!isSampler(*r.pj, r.ui->part()), "lane 1 plays a synth");
+    const Sound synth = r.pj->sounds[kSynth];
+    yours();
+    r.key(Key::Right);
+    r.sv.auditions.clear();
+    pass(20);
+    ok(on() == clap && r.sv.previews.empty() && r.sv.auditions.size() <= 1, "a sampler's sound is heard by itself");
+    r.key(Key::Ok);
+    pass(3);
+    const Sound& got = r.pj->sounds[kSynth];
+    ok(got.engine == core::unit::Sampler && got.params[0] == own.params[0] && got.params[1] == 20 &&
+           got.params[2] == 90 && got.params[lanePageIndex(PG_LOOP) * kParamsPerPage + 4] == -7 &&
+           got.params[PG_GLOB * kParamsPerPage] == 88 && got.colour[engines::colour::LOUD] == 31,
+       "three bars: the lane has the sample, trimmed as it was: " + r.toast());
+    ok(r.val(0) == "YOURS" && on() == clap, "and the shelf stays where it was");
+    r.key(Key::SongK);
+    ok(!memcmp(&r.pj->sounds[kSynth], &synth, sizeof synth), "one UNDO brings the synth back");
+    // deleting
+    pass(3);
+    r.marked(Key::Clear);
+    ok(has(r.toast(), "AGAIN") && presetCount() == before + 2, "it asks: " + r.toast());
+    pass(3);
+    r.marked(Key::Clear);
+    ok(has(r.toast(), "DELETED") && presetCount() == before + 1 && on() != clap, "deleted: " + r.toast());
+    ok(!r.lib->items[own.params[0]].gone, "its sample stays");
+    r.key(Key::SongK);
+    ok(has(r.toast(), "BACK") && presetCount() == before + 2 && on() == clap, "UNDO puts it back: " + r.toast());
+    r.marked(Key::Clear);
+    pass(3);
+    r.marked(Key::Clear);
+    r.key(Key::Ok);   // another one on the lane: UNDO is for that first
+    pass(3);
+    r.key(Key::SongK);
+    ok(presetCount() == before + 1, "UNDO takes back what was done since: " + r.toast());
+    // the card out and in again: nothing is left to put back, and UNDO goes on to what was done before
+    r.marked(Key::Clear);
+    pass(3);
+    r.marked(Key::Clear);
+    pass(3);
+    ok(has(r.toast(), "DELETED"), "one more goes: " + r.toast());
+    presetsOpen(dp);
+    pass(60);
+    const int left = presetCount();
+    r.key(Key::SongK);
+    ok(presetCount() == left && !has(r.toast(), "FAILED") && !has(r.toast(), "BACK"),
+       "UNDO does not stick on it: " + r.toast());
+    // a sample the card lacks: the lane names it, so a save keeps the name
+    static char room[64];
+    const auto wasRoom = r.lib->pathRoom;
+    setSampleLib(r.lib);
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 && bytes <= (int)sizeof room ? room : nullptr; };
+    PresetRecord lost;
+    memset(&lost, 0, sizeof lost);
+    lost.engine = core::unit::Sampler;
+    lost.role = (uint8_t)Role::Snare;
+    lost.voices = 1;
+    strcpy(lost.name, "Lost");
+    strcpy(lost.sample, "Snare/gone one.wav");
+    defaultSampler(lost.v);
+    int lostId = -1;
+    ok(presetSave(lost, -1, lostId) == PresetSave::Ok, "a sound whose sample is not on the card");
+    r.home();
+    r.tap(kSmp);
+    yours();
+    ok(on() == "Lost", "it is on the shelf: " + on());
+    r.key(Key::Ok);
+    pass(3);
+    const SampleItem& named = r.lib->items[r.lane(kSmp).sample()];
+    ok(named.gone && named.path && !strcmp(named.path, "Snare/gone one.wav"),
+       "the lane has the missing one, no other: " + std::string(named.name));
+    r.lib->pathRoom = wasRoom;
+    setSampleLib(nullptr);
+    while (r.ui->browseCount()) {
+        r.marked(Key::Clear);
+        pass(3);
+        r.marked(Key::Clear);
+        pass(3);
+    }
+    const int none = presetCount();
+    ok(none == before - had && on().empty(), "the shelf is empty");
+    r.key(Key::Ok);
+    r.marked(Key::Clear);
+    ok(presetCount() == none, "and no key does harm there: " + r.toast());
+}
+
 static void testSavePreset() {
     namespace pr = engines::prism;
     DirPresets& dp = shippedPresets();
@@ -10837,7 +10995,7 @@ static void testSavePreset() {
     r.tap(8);
     r.key(Key::PartK);
     r.marked(Key::Add);
-    ok(r.ui->mode() == Mode::Browse && has(r.toast(), "NO PRESETS HERE"), "a sampler lane: " + r.toast());
+    ok(r.ui->mode() == Mode::Save && has(r.toast(), "SAVE"), "a sampler lane: " + r.toast());
 }
 
 static void testPresetFx() {
@@ -12181,7 +12339,7 @@ static void testBrowseEngines() {
            "stop, and the lane plays it");
         ok(memcmp(&before, &so, sizeof so) == 0, "nothing is changed before OK");
         r.turn(0, -1);
-        ok(r.label(6) != "BRIGHT", "ALTERNATES has no such knobs");
+        ok(r.label(6) != "BRIGHT", "YOURS has no such knobs");
         r.turn(0, 1);
     }
     while (r.val(0) != "DRUM") r.turn(0, 1);
@@ -13847,6 +14005,7 @@ int main() {
     testShedFloor();
     testPresetFx();
     testSavePreset();
+    testYours();
     testLaneRole();
     testParts();
     testSlices();

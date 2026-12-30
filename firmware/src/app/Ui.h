@@ -237,13 +237,11 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const int16_t* laneScope(int lane, int& head) const { return status_.laneScope(lane, head); }
     const RecStatus& recording() const { return recSess_.status(); }
     const RecSettings& recSettings() const { return recSess_.settings(); }
-    bool listensAt(int lane) const;   // its engine plays what Folly hears
     bool onBench() const;   // the page shows what Folly hears
     bool recOfLast() const { return recSess_.ofLast(); }
     bool recLands(int8_t lane[3], bool& taken) const { return recordMode_.lands(lane, taken); }
+    RecFrom recFrom() const { return recSess_.from(); }
     int recHeardLane() const { return recordMode_.heardLane(); }
-    // the lane HEARS names plays what Folly hears itself, so nothing comes of it
-    bool recHearsNone() const { return pj_.hears && !hearsLane(pj_, pj_.hears - 1); }
     float recLevel() const { return recSess_.level(); }
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // call before drawing: fits the UI's state to the model
@@ -375,6 +373,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int exportKind() const { return exportSess_.kind(); }
     int deleteAsked() const { return deleteAsked_; }   // -1: none
     int browseCat() const override { return browseMode_.cat(); }
+    int shownSample() override { return ps.mode == Mode::Browse ? browseMode_.shownSample() : -1; }
     void browseReselect(int id) override { browseMode_.show(id); }
     void soundKept(int part) override { finds_.soundKept(part); }
     void kitPosted() override { finds_.kitPosted(); }

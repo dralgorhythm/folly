@@ -15,8 +15,10 @@
 
 namespace app {
 
-// SOUNDS: presets (a synth lane) or samples (a sampler lane). Left of ALL on the ENGINE knob: ALTERNATES, KITS, then
-// FILES (app/modes/Dig.h).
+// SOUNDS: presets (a synth lane) or samples (a sampler lane). Left of ALL on the ENGINE knob: YOURS, ALTERNATES, KITS,
+// then FILES (app/modes/Dig.h).
+// YOURS: every sound the player kept, a synth's or a sampler's, on any lane; it brings its engine along. The small ring
+// twice deletes one, never its WAV; UNDO straight after puts it back.
 // ALTERNATES: the project's kit's sounds for the lane's role, held in RAM (app/HotSet.h); OK puts one on the lane on
 // the bar. KITS: the factory's, then the card's; OK swaps every lane's sound and the effects (app/KitSwap.h). The last
 // row, KEEP AS KIT, writes the song's to the card. The small ring twice deletes a kept kit; UNDO straight after puts it
@@ -81,6 +83,9 @@ class BrowseMode final : public ModeController {
     bool kits() const { return kits_; }
     bool alts() const { return alts_; }
     bool files() const { return files_; }
+    bool yours() const { return yours_; }
+    bool ofSamples() const;   // its rows are the library's
+    int shownSample();   // Panel::shownSample
     const Dig& dig() const { return dig_; }
     int altRole() const;   // 0: none
     const HotSound* alt(int row) const;
@@ -151,9 +156,11 @@ class BrowseMode final : public ModeController {
     bool kitBack();
     void keepNamed();
     void loadAlt();
-    void setBank(int to);   // -3 FILES, -2 KITS, -1 ALTERNATES, 0 ALL, then each engine (or role)
+    void clearOwn();
+    bool ownBack();
+    void setBank(int to);   // -4 FILES, -3 KITS, -2 ALTERNATES, -1 YOURS, 0 ALL, then each engine (or role)
     int bankNow() const;
-    bool list() const { return !files_ && !kits_ && !alts_; }   // the lane's own shelf
+    bool list() const { return !files_ && !kits_ && !alts_ && !yours_; }   // the lane's own shelf
     static bool isFile(const Bind& b) { return b.id >= FileFolder && b.id <= FileRoom; }
     static Dig::Knob fileKnob(const Bind& b) { return (Dig::Knob)(b.id - FileFolder); }
     int factoryKits() const;
@@ -207,13 +214,15 @@ class BrowseMode final : public ModeController {
     uint32_t varySeed_ = 0, varyAt_ = 0;
     bool kits_ = false;
     int kitOn_ = -1, kitWas_ = -1;
-    bool alts_ = false;
+    bool alts_ = false, yours_ = false;
     int altOn_ = -1, altWas_ = -1;
     char keepName_[sizeof(Kit::name)] = "";
     uint8_t keepCur_ = 0;
-    int ask_ = -1;   // the row a second press replaces or deletes, until askUntil_
+    int ask_ = -1;   // the row (YOURS: the sound) a second press replaces or deletes, until askUntil_
     uint32_t askUntil_ = 0;
     bool hasGone_ = false;   // nothing undoable done since (goneAt_, goneIn_): UNDO puts gone_ back
+    bool ownGone_ = false;   // a sound of YOURS, when the newest UNDO was ownGoneAt_
+    uint32_t ownGoneAt_ = 0;
     int goneAt_ = 0;
     uint32_t goneIn_ = 0;
     Kit gone_{};

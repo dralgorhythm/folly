@@ -321,8 +321,8 @@ Pick a hit with {{key:FACE ON}}, and the knobs are its own:
 
 {{screen:NOTES HELD|With a hit picked}}
 
-- {{knob:NOTES HELD/CHORD}} makes a chord of it, and its lanterns hang on one string. Too few voices reads `ROOT ONLY`: raise `VOICES` on MIDI's `LANES`.
-- {{knob:NOTES HELD/STRUM}} spreads that chord's notes in time.
+- {{knob:NOTES HELD/CHORD}} makes a chord of it. `ROOT ONLY` says why one note sounds: raise `VOICES` on MIDI's `LANES`, or the sound can't stack.
+- {{knob:NOTES HELD/VOICING}} turns it over, {{knob:NOTES HELD/SPREAD}} opens it, {{knob:NOTES HELD/STRUM}} spreads its notes in time.
 - {{knob:NOTES SLIDE/SLIDE}} takes `STRUM`'s place on a hit with no chord. The note before bends into this one, as long as that note's {{knob:STEPS HELD/GATE}} reaches it.
 
 With no hit picked, {{knob:NOTES/SLIDE}} is for the whole lane. With {{knob:NOTES/ARP}} on, that knob is {{knob:NOTES ARP/ARP GATE}}: at 100% the notes slide by what you had set.
@@ -458,12 +458,12 @@ The scales are {{list:SCALE}}.
 
 {{key:SOUNDS}} is one long shelf: sounds on a synth lane, samples on a sampler lane.
 
-1. Turn {{knob:SOUNDS/SCROLL}} and stop, and you hear that sound.
-2. Press {{key:OK}} to keep it. Leave without {{key:OK}} and the lane has its own sound back.
+1. Turn {{knob:SOUNDS/SCROLL}} and stop: you hear it.
+2. Press {{key:OK}} to keep it. Leave without it and the lane's own sound is back.
 
 A synth lane's shelf opens on sounds for its job, such as basses on a bass lane. Turn {{knob:SOUNDS/ROLE}} to `ALL` for the whole shelf. {{key:FACE BACK}} and {{key:FACE ON}} go one sound at a time, {{key:LANE UP}} and {{key:LANE DOWN}} go to another lane's shelf, and {{key:UNDO}} brings an old sound back.
 
-On a synth lane you can also look by ear: {{knob:SOUNDS/BRIGHT}} goes to the next darker or brighter sound, {{knob:SOUNDS/LENGTH}} to the next shorter or longer one.
+On a synth lane, {{knob:SOUNDS/BRIGHT}} goes to the next darker or brighter sound, {{knob:SOUNDS/LENGTH}} to the next shorter or longer one.
 
 {{shot:browse-trial|Every sound at its place: dark to bright, short to long. The numbers are your lanes.}}
 
@@ -474,9 +474,9 @@ The big one is what you hear, ringed in amber while on trial.
 {{knobs:SOUNDS}}
 
 ### Kits and alternates
-{{key:SHIFT}} + {{key:SOUNDS}} goes to the kits. On the shelf, turn the first knob left past `ALL` for `ALTERNATES`, then `KITS`. {{key:OK}} puts one on; scrolling is silent here.
+{{key:SHIFT}} + {{key:SOUNDS}} goes to the kits. On the shelf, turn the first knob left past `ALL` for `YOURS`, `ALTERNATES`, then `KITS`. {{key:OK}} puts one on; scrolling is silent here.
 
-- `KITS` changes all ten sounds on the next bar, with the effects that go with them. Your rhythms stay, and a small kit leaves alone the lanes it has no sound for. `GROUP` goes from `CLUB` to `BEATS`, `POP`, `TAPE`, `HANDS`, and your own in `YOURS`.
+- `KITS` changes all ten sounds on the next bar, with their effects. Your rhythms stay, and a small kit leaves alone the lanes it has no sound for. `GROUP` goes from `CLUB` to `HANDS`, then `YOURS`.
 - `ALTERNATES` offers other sounds for the same job, picked to suit the kit.
 
 ### Any file on the card
@@ -485,10 +485,10 @@ Turn the first knob left past `KITS` for `FILES`: the card's own folders. Stop o
 To delete a WAV, hold {{key:CLEAR}} and press {{key:OK}}. Folly looks for what else plays it; {{key:OK}} again deletes it. {{key:UNDO}} brings it back until you leave `FILES`.
 
 ### Save your own
-- **A sound**: on {{key:SOUNDS}} or any sound page, hold {{key:PRINT}} and press {{key:OK}}. {{key:OK}} again saves it as `Paper Bass`, after the song. Yours is replaced, after another press; `SAVE AS` makes a new one.
+- **A sound**, or a sample as you trimmed it, without slices: on {{key:SOUNDS}}, `FILES` or any sound page, hold {{key:PRINT}} and press {{key:OK}}. {{key:OK}} again saves it as `Paper Bass`, after the song. Yours is replaced, after another press; `SAVE AS` makes a new one. All are in `YOURS`, for any lane.
 - **All ten as a kit**: {{key:PRINT}} + {{key:OK}} on `KITS`, then {{key:OK}}. Effects go too.
 - `NAME` makes up another; `CURSOR` and `CHARACTER` type yours.
-- **Delete a kit of yours**: go to it, hold {{key:CLEAR}} and press {{key:OK}}, twice. {{key:UNDO}} straight after brings it back.
+- **Delete a kit or a sound of yours**: go to it, hold {{key:CLEAR}} and press {{key:OK}}, twice. {{key:UNDO}} straight after brings it back.
 
 ### Three keys for one sound
 {{key:EXCITE}} is the sound source: a PRISM's oscillators, FM's ratio and depth, the sample, or the stick that strikes a bell. {{key:BODY}} is the envelope, with the filter on a PRISM or a sampler lane, and on MODAL and STRING the bar or string that rings. {{key:COLOUR}} is a filter, drive and a bitcrusher, the same on every lane.

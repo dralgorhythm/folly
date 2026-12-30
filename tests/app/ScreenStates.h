@@ -277,6 +277,13 @@ struct Rig {
         key(Key::Ok);
         ui->keyUp(verb);
     }
+    void heldKey(Key verb) {   // long enough that the key alone is no tap
+        ui->keyDown(verb);
+        sv.now += 400;
+        ui->tick();
+        key(Key::Ok);
+        ui->keyUp(verb);
+    }
     void shiftKey(Key k) {
         ui->keyDown(Key::Shift);
         key(k);
@@ -1152,7 +1159,8 @@ inline const ScreenStateList& screenStates() {
         {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Right); r.key(Key::Ok); }},
         {"project-name", [](Rig& r) { snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT"); r.key(Key::File); toRow(*r.ui, 2); r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); r.ui->turn(0, 6); }},
         // a project with no kit has no ALTERNATES: the page says so
-        {"browse-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); }},
+        {"browse-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); r.ui->turn(0, -1); }},
+        {"browse-yours-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); }},
         {"browse-files", [](Rig& r) { filesPage(r); }},
         {"browse-files-used", [](Rig& r) {
              filesPage(r);
@@ -1556,6 +1564,16 @@ inline const ScreenStateList& screenStates() {
                                r.engine(core::unit::Live, Key::Flt1, 0);
                                if (rec) r.shiftKey(Key::Rec);
                            }});
+        for (const bool body : {false, true})   // HEARS names another LIVE lane
+            all.push_back({body ? "live_deaf_body" : "live_deaf", [body](Rig& r) {
+                               static audio::Strip strip;
+                               static std::vector<int16_t> own(audio::Strip::kOwn);
+                               strip.init(own.data(), 48000);
+                               r.sv.heard = &strip;
+                               makeSound(r.pj->sounds[1], core::unit::Live, engines::paramsOf);
+                               r.pj->hears = 2;
+                               r.engine(core::unit::Live, body ? Key::Flt2 : Key::Flt1, 0);
+                           }});
         all.push_back({"sampler_sample_play", [](Rig& r) {
                            r.ui->layerDown(8);
                            r.ui->layerUp(8);
@@ -1578,6 +1596,13 @@ inline const ScreenStateList& screenStates() {
                            r.page(8, lanePageIndex(PG_SFLT))[1] = 70;
                            r.page(8, lanePageIndex(PG_SFLT))[4] = 60;
                            r.struckLane(8, 60);
+                       }});
+        all.push_back({"sampler_amp_waits", [](Rig& r) {   // a one-shot plays out: RELEASE is dim, and says so
+                           r.ui->layerDown(8);
+                           r.ui->layerUp(8);
+                           r.soundPage(PG_SAMP);
+                           r.page(8, lanePageIndex(PG_SMP))[3] = 0;
+                           r.ui->turn(r.ui->placeOfKnob(3), 1);
                        }});
         // 5 is struck, as the short one (3) lets go. Then on CHORD, and an arpeggio
         all.push_back({"step_slide", [](Rig& r) {
@@ -1620,18 +1645,28 @@ inline const ScreenStateList& screenStates() {
                                if (r.ui->browseItem(i) == 12) row = i;
                            while (r.ui->browseIdx() < row) r.key(Key::Right);
                            r.key(Key::Ok);
-                           const auto save = [&r] {
-                               r.ui->keyDown(Key::Shift);
-                               r.key(Key::Ok);
-                               r.ui->keyUp(Key::Shift);
-                           };
                            r.key(Key::Flt1);
-                           save();
+                           r.heldKey(Key::Add);
                            r.sv.now += 400;   // sooner, it is the press that opened the page
                            r.key(Key::Ok);
-                           save();
+                           r.heldKey(Key::Add);
+                           r.sv.now += 400;
                            r.ui->turn(3, 1);
                            r.key(Key::Ok);
+                       }});
+        // YOURS: that one, and a sampler lane's sample
+        all.push_back({"browse-yours", [](Rig& r) {
+                           strcpy(r.pj->name, "PAPER TRAM");
+                           r.ui->layerDown(7);
+                           r.ui->layerUp(7);
+                           r.key(Key::Flt1);
+                           r.heldKey(Key::Add);
+                           r.sv.now += 400;
+                           r.key(Key::Ok);
+                           r.key(Key::PartK);
+                           for (int i = 0; i < 40 && !r.ui->browse().yours(); ++i) r.ui->turn(0, -1);
+                           r.sv.now += 5000;
+                           r.ui->tick();
                        }});
         all.push_back({"movers_lane_loud", [](Rig& r) {
                            fourMovers(r);
@@ -1673,10 +1708,11 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     Rig r;
     setup(r);
     // past the toasts the setup raised. Not where the toast is the picture (toast, the picker's), nor where a hit's age
-    // is (HOME lit, PRISM's and the struck engines' faces), nor the turned knob's word (fx_waits)
+    // is (HOME lit, PRISM's and the struck engines' faces), nor the turned knob's word (fx_waits, sampler_amp_waits)
     if (name.rfind("picker", 0) != 0 && name != "play_lit" && name != "colour_hit" && name != "mix_duck" &&
         name != "browse-trial" && name != "mix_delay_echo" && name.rfind("prism", 0) != 0 &&
-        name.rfind("_body_play") == std::string::npos && name != "live_hears" && name != "fx_waits")
+        name.rfind("_body_play") == std::string::npos && name != "live_hears" && name != "fx_waits" &&
+        name != "sampler_amp_waits")
         r.sv.now += 1500;
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));

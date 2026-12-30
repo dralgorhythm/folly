@@ -104,6 +104,7 @@ struct StubPanel : Panel {
     void clearCables() override { cleared = true; }
     bool cleared = false;
     int browseCat() const override { return 0; }
+    int shownSample() override { return -1; }
     void browseReselect(int) override {}
     void soundKept(int) override {}
     void kitPosted() override {}

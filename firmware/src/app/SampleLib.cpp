@@ -92,10 +92,10 @@ void SampleLib::sortCategories(int from) {
 static SampleLib* gLib = nullptr;
 void setSampleLib(SampleLib* lib) { gLib = lib; }
 const SampleLib* sampleLib() { return gLib; }
-int listedSample(const char* key) {
+int listedSample(const char* key, bool missing) {
     if (!gLib) return -1;
     const int i = gLib->find(key);
-    return i >= 0 || gLib->lacks(key) ? i : gLib->addMissing(key);
+    return i >= 0 || key[0] == '*' || (!missing && gLib->lacks(key)) ? i : gLib->addMissing(key);
 }
 
 void SampleLib::keyOf(int i, char* out, int size) const {
@@ -156,7 +156,7 @@ int SampleLib::find(const char* key) const {
 
 void SampleLib::nameOf(const char* file, char (&out)[kSampleNameLen]) {
     constexpr int kHead = 8, kTail = 8;   // together what a knob's cell shows
-    const int n = (int)strlen(file) - 4;
+    const int all = (int)strlen(file), n = all < 4 ? all : all - 4;   // a damaged song's may have no .wav
     if (n < kSampleNameLen) {
         memcpy(out, file, (size_t)n);
         out[n] = 0;

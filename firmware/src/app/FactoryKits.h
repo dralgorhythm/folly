@@ -61,6 +61,10 @@ bool enginePreset(Sound& s, core::UnitId engine, const char* name);
 // data.
 void vibratoMoves(Sound& s);
 void defaultSampler(int16_t* params);   // Sound::params: the lane pages and GLOBAL
+constexpr int kSamplerStartLoud = 18;   // COLOUR LOUD: the middle of the sample packs' (content/kits/card.json)
+// 0.1 dB, from the packs' level of a role (tools/sample_pack.py LEVELS) to its level in a song
+// (content/engines/presets.json "targets").
+int samplerStartTrim(uint8_t role);
 const FactoryKitDef* factoryKit(int id);   // or nullptr
 // Silent past the kit's sounds; MIDI channel and note are a new sound's. False: preset not found, the engine's plain
 // sound.
