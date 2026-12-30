@@ -58,7 +58,7 @@ class Recorder {
     virtual void recStop() {}   // waiting: gives up; taking: the take ends
     virtual void recStatus(RecStatus& out) {}
     // the take becomes a sample, on the card if there is one: its number, or -1
-    virtual int recKeep() { return -1; }
+    virtual int recKeep(const char* song) { return -1; }
     virtual void recDiscard() {}
     // where a kept take is told apart (app/Spread.h). Null: it makes one lane
     virtual SpreadRoom* recSpread() { return nullptr; }

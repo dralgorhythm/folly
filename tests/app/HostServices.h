@@ -176,7 +176,7 @@ class HostServices : public app::Services {
     }
     void recStop() override { recNow.state = recNow.state == app::REC_ARMED ? app::REC_IDLE : app::REC_DONE; }
     void recStatus(app::RecStatus& o) override { o = recNow; }
-    int recKeep() override {
+    int recKeep(const char*) override {
         if (recNow.state != app::REC_DONE) return -1;
         recNow.state = app::REC_IDLE;
         ++recKeeps;

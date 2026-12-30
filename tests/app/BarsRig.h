@@ -107,7 +107,7 @@ struct Services : HostServices {
     }
     std::unique_ptr<SpreadRoom> spreadRoom{new SpreadRoom};
     SpreadRoom* recSpread() override { return spreadRoom.get(); }
-    int recKeep() override {
+    int recKeep(const char*) override {
         if (recorder.state() != audio::Recorder::Done) return -1;
         recorder.fromTheTop(room.data());
         writing();

@@ -1514,7 +1514,7 @@ static void testTakes() {
         int16_t* at = board::card.lendPool(room);
         CHECK(at != nullptr && room >= frames);
         for (uint32_t i = 0; i < frames; ++i) at[i] = (int16_t)(i * 7 + mark);
-        const int n = board::card.keepRecording(*lib, frames, 44100);
+        const int n = board::card.keepRecording(*lib, frames, 44100, "PAPER TRAM");
         board::card.keepLateTakes(*lib);
         return n;
     };
@@ -1540,7 +1540,7 @@ static void testTakes() {
     CHECK(take(1) >= 0);
     CHECK(strncmp(lib->items[0].name, "UNSAV", 5) != 0);
     bool there = false;
-    CHECK(whole("Sample/REC/REC0001.wav", 1, there) && there);
+    CHECK(whole("Sample/REC/PAPER TAKE 1.wav", 1, there) && there);
     CHECK(problems(true) == 0);
     const sd::Image base = sd::copy();
     long bad = 0, unclean = 0, kept = 0, none = 0, stuck = 0;
@@ -1557,8 +1557,8 @@ static void testTakes() {
                 return;
             }
             bool t2 = false, t1 = false;
-            if (!whole("Sample/REC/REC0001.wav", 1, t1) || !t1) ++bad;
-            if (!whole("Sample/REC/REC0002.wav", 2, t2)) ++bad;
+            if (!whole("Sample/REC/PAPER TAKE 1.wav", 1, t1) || !t1) ++bad;
+            if (!whole("Sample/REC/PAPER TAKE 2.wav", 2, t2)) ++bad;
             ++(t2 ? kept : none);
             new (lib) SampleLib;
             if (take(3) < 0 || !strncmp(lib->items[0].name, "UNSAV", 5)) ++stuck;
@@ -1577,14 +1577,14 @@ static void testTakes() {
     CHECK(taken >= 0 && strncmp(lib->items[taken].name, "UNSAV", 5) != 0);
     char key[48];
     lib->keyOf(taken, key, sizeof key);
-    CHECK(strcmp(key, "REC/REC0001.wav") == 0);
+    CHECK(strcmp(key, "REC/PAPER TAKE 1.wav") == 0);
     CHECK(boot());
     new (lib) SampleLib;
     CHECK(board::card.indexSamples(*lib) == 2);
     const int found = lib->find(key);
     char real[48];
     if (found >= 0) lib->keyOf(found, real, sizeof real);
-    CHECK(found >= 0 && strcmp(real, "Rec/REC0001.wav") == 0);
+    CHECK(found >= 0 && strcmp(real, "Rec/PAPER TAKE 1.wav") == 0);
     CHECK(strcmp(lib->cats[lib->items[found].cat], "REC") == 0);
     printf("  takes: a key with other capitals finds %s\n", real);
 
@@ -1671,7 +1671,7 @@ static void testTakes() {
     pin(true);
     CHECK(loopFor(200) == 1 && board::card.hasLateTakes(*lib, true));
     CHECK(board::card.keepLateTakes(*lib) == 0 && !board::card.hasLateTakes(*lib));
-    CHECK(!strncmp(lib->items[late].name, "REC", 3) && lib->items[late].path && lib->items[late2].path &&
+    CHECK(!strncmp(lib->items[late].name, "PAPER TAKE ", 11) && lib->items[late].path && lib->items[late2].path &&
           strcmp(lib->items[late].path, lib->items[late2].path));
     project(1);
     pj->sounds[0].engine = core::unit::Sampler;
@@ -1684,11 +1684,11 @@ static void testTakes() {
 
     // while a song plays: a piece a pass
     using Keep = board::Card::Keep;
-    const auto begin = [&](int mark) {
+    const auto begin = [&](int mark, const char* song = "PAPER TRAM") {
         size_t room = 0;
         int16_t* at = board::card.lendPool(room);
         for (uint32_t i = 0; i < frames; ++i) at[i] = (int16_t)(i * 7 + mark);
-        const int n = board::card.keepRecording(*lib, frames, 44100);
+        const int n = board::card.keepRecording(*lib, frames, 44100, song);
         board::card.endLend();
         return n;
     };
@@ -1704,7 +1704,7 @@ static void testTakes() {
     int n = begin(1), pieces = 0;
     char named[48];
     lib->keyOf(n, named, sizeof named);
-    CHECK(board::card.takeGoes() && !strcmp(named, "REC/REC0001.wav") && board::card.lastSaveError() == 0);
+    CHECK(board::card.takeGoes() && !strcmp(named, "REC/PAPER TAKE 1.wav") && board::card.lastSaveError() == 0);
     project(1);
     pj->sounds[0].engine = core::unit::Sampler;
     pj->sounds[0].params[0] = (int16_t)n;
@@ -1721,7 +1721,7 @@ static void testTakes() {
     }
     while (song == Keep::More) song = board::card.keepSome();
     CHECK(k == Keep::Done && song == Keep::Done && !board::card.takeGoes() && !board::card.hasLateTakes(*lib));
-    CHECK(whole("Sample/REC/REC0001.wav", 1, there) && there);
+    CHECK(whole("Sample/REC/PAPER TAKE 1.wav", 1, there) && there);
     CHECK(problems(true) == 0);
     printf("  takes: in %d pieces of %ld sectors at most, a song kept meanwhile\n", pieces, most);
     CHECK(most < 40);
@@ -1738,7 +1738,7 @@ static void testTakes() {
         CHECK(!strncmp(lib->items[n].name, "UNSAV", 5) && !lib->items[n].path && lib->items[n].data);
         pin(true);
         CHECK(loopFor(200) == 1 && board::card.hasLateTakes(*lib, true));
-        CHECK(board::card.keepLateTakes(*lib) == 0 && !strncmp(lib->items[n].name, "REC", 3));
+        CHECK(board::card.keepLateTakes(*lib) == 0 && !strncmp(lib->items[n].name, "PAPER TAKE ", 11));
         char path[48] = "Sample/";
         CHECK(lib->items[n].path && whole(strcat(path, lib->items[n].path), 2, there) && there);
         ++gone;
@@ -1749,22 +1749,58 @@ static void testTakes() {
     comes(false);
     static FIL other;
     CHECK(f_mkdir("Sample/REC") == FR_OK &&
-          f_open(&other, "Sample/REC/REC0001.wav", FA_CREATE_NEW | FA_WRITE) == FR_OK);
+          f_open(&other, "Sample/REC/PAPER TAKE 1.wav", FA_CREATE_NEW | FA_WRITE) == FR_OK);
     CHECK(f_close(&other) == FR_OK);
     SampleItem& odd = lib->items[lib->count++];   // no take's name
     odd = {};
-    odd.path = "REC/REC20260101.wav";
+    strcpy(odd.name, "PAPER TAKE 20260101");
+    odd.path = "REC/PAPER TAKE 20260101.wav";
     n = begin(3);
     CHECK(board::card.takeSome() == Keep::Idle && board::card.takeGoes());
     while (board::card.checkSome()) {}
     CHECK(board::card.takeSome() == Keep::More);
     const int second = begin(4);
-    CHECK(!strcmp(lib->items[n].path, "REC/REC0002.wav") && whole("Sample/REC/REC0002.wav", 3, there) && there);
-    CHECK(board::card.keepLateTakes(*lib) == 0 && !strcmp(lib->items[second].path, "REC/REC0003.wav"));
-    CHECK(whole("Sample/REC/REC0003.wav", 4, there) && there);
+    CHECK(!strcmp(lib->items[n].path, "REC/PAPER TAKE 2.wav") && whole("Sample/REC/PAPER TAKE 2.wav", 3, there) &&
+          there);
+    CHECK(board::card.keepLateTakes(*lib) == 0 && !strcmp(lib->items[second].path, "REC/PAPER TAKE 3.wav"));
+    CHECK(whole("Sample/REC/PAPER TAKE 3.wav", 4, there) && there);
     n = begin(5);   // an export writes through the same file: the take is finished first
     CHECK(board::card.takeSome() == Keep::More && board::card.exportOpen("Song", "x.wav") && !board::card.takeGoes());
-    CHECK(whole("Sample/REC/REC0004.wav", 5, there) && there && !board::card.exportClose(false));
+    CHECK(whole("Sample/REC/PAPER TAKE 4.wav", 5, there) && there && !board::card.exportClose(false));
+
+    // The write fails after a song named the file: takes of its song and of another in between change nothing for it.
+    comes(true);
+    n = begin(6, "PAPER TRAM");
+    CHECK(board::card.takeSome() == Keep::More && !strcmp(lib->items[n].path, "REC/PAPER TAKE 1.wav"));
+    pin(false);
+    loopFor(200);
+    CHECK(board::card.takeSome() == Keep::Failed);
+    pin(true);
+    CHECK(loopFor(200) == 1);
+    const int tin = begin(7, "TIN"), paper = begin(8, "PAPER BOAT");
+    CHECK(board::card.keepLateTakes(*lib) == 0 && !strcmp(lib->items[tin].path, "REC/TIN TAKE 1.wav") &&
+          !strcmp(lib->items[paper].path, "REC/PAPER TAKE 2.wav") &&
+          !strcmp(lib->items[n].path, "REC/PAPER TAKE 1.wav"));
+    CHECK(whole("Sample/REC/PAPER TAKE 1.wav", 6, there) && there);
+
+    // after 9999 a free number is taken
+    comes(true);
+    const auto lists = [&](const char* name, const char* path) {
+        SampleItem& it = lib->items[lib->count++];
+        it = {};
+        strcpy(it.name, name);
+        it.path = path;
+    };
+    lists("PAPER TAKE 9999", "REC/PAPER TAKE 9999.wav");
+    n = begin(9, "PAPER");
+    CHECK(board::card.keepLateTakes(*lib) == 0 && !strcmp(lib->items[n].path, "REC/PAPER TAKE 1.wav"));
+
+    // a song called UNSAVED, with no room for paths: a take that has its file is not a late one
+    comes(true);
+    n = begin(10, "UNSAVED");
+    CHECK(board::card.keepLateTakes(*lib) == 0 && !strcmp(lib->items[n].name, "UNSAVED TAKE 1"));
+    lib->items[n].path = nullptr;
+    CHECK(!board::card.hasLateTakes(*lib));
     CHECK(problems(true) == 0);
 }
 
@@ -4962,11 +4998,11 @@ static void testMissingSamples() {
 
     // a take never gets the number of one a song misses
     CHECK(f_mkdir("Sample/REC") == FR_OK);
-    wav("Sample/REC/REC0001.wav", 1000, 5000);
+    wav("Sample/REC/PAPER TAKE 1.wav", 1000, 5000);
     start();
-    pj->sounds[1].params[0] = (int16_t)lib->find("REC/REC0001.wav");
+    pj->sounds[1].params[0] = (int16_t)lib->find("REC/PAPER TAKE 1.wav");
     CHECK(board::card.saveSlot(1, *pj, *lib));
-    CHECK(f_rename("Sample/REC/REC0001.wav", "Sample/Old take.wav") == FR_OK);
+    CHECK(f_rename("Sample/REC/PAPER TAKE 1.wav", "Sample/Old take.wav") == FR_OK);
     start();
     CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 1);
     CHECK(board::card.ensureLoaded(*lib, pj->sounds[1].params[0]) == board::Card::Load::Bad);
@@ -4974,14 +5010,14 @@ static void testMissingSamples() {
     int16_t* const to = board::card.lendPool(room);
     for (int i = 0; i < 4000; ++i) to[i] = 7777;
     board::card.endLend();
-    pj->sounds[4].params[0] = (int16_t)board::card.keepRecording(*lib, 4000, 44100);
+    pj->sounds[4].params[0] = (int16_t)board::card.keepRecording(*lib, 4000, 44100, "PAPER TRAM");
     CHECK(board::card.keepLateTakes(*lib) == 0);
     CHECK(board::card.saveSlot(2, *pj, *lib));
     CHECK(board::card.loadSlot(2, *pj, *scratch, *lib, missing) && missing == 1);
     const int take = pj->sounds[4].params[0];
-    CHECK(nameOf(take) == "REC/REC0002.wav" && board::card.ensureLoaded(*lib, take) == board::Card::Load::Ok &&
+    CHECK(nameOf(take) == "REC/PAPER TAKE 2.wav" && board::card.ensureLoaded(*lib, take) == board::Card::Load::Ok &&
           lib->items[take].data[0] == 7777);
-    CHECK(nameOf(pj->sounds[1].params[0]) == "REC/REC0001.wav");
+    CHECK(nameOf(pj->sounds[1].params[0]) == "REC/PAPER TAKE 1.wav");
 
     // looking at a damaged song again and again leaves nothing behind
     CHECK(board::card.saveSlot(5, *pj, *lib));

@@ -588,7 +588,7 @@ On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}
 
 {{screen:REC|Recording}}
 
-A take you keep goes to the card, in `Sample/REC`, and the lane becomes a loop, in time and as loud as you heard it. Its old steps are gone. {{key:UNDO}} brings it all back.
+A take you keep goes to the card, `Sample/REC/PAPER TAKE 1`, and the lane becomes a loop, in time and as loud as you heard it. Its old steps are gone. {{key:UNDO}} brings it all back.
 
 With the song stopped, or {{knob:REC/BARS}} on `FREE`, {{key:REC}} waits for the first sound instead, and {{key:REC}} again stops the take. Keep it and it is the lane's sample; the steps stay.
 

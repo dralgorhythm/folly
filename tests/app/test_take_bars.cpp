@@ -680,7 +680,8 @@ void songWithoutLane() {
 // back whole, however many of its lanes had the take by then
 void landsInside() {
     int inside = 0, part = 0;
-    for (int at = 0; at < 100; at += 5) {
+    for (int at = -10; at < 100; at += 5) {
+        const bool own = at >= 0;   // under 0: a song of the firmware's, which KEEP names, at the first two holds
         Player p(200);
         p.plugged = threeSounds(kRate * 60 / 200);
         std::unique_ptr<Project> next{new Project}, other{new Project}, was{new Project};
@@ -689,6 +690,7 @@ void landsInside() {
         ok(p.sv.saveSlot(3, *next), "a song to come");
         p.tp->song.other = other.get();
         p.tp->wires.set(Wire::SongChange, 1);
+        if (own) strcpy(p.pj->name, "OURS");
         p.openRec(false);
         p.ui->turn(2, 1);
         p.key(Key::Play);
@@ -703,7 +705,7 @@ void landsInside() {
         memcpy((void*)was.get(), p.pj.get(), sizeof *was);
         static int left;
         static Player* on;
-        left = at, on = &p;
+        left = own ? at : (at + 10) / 5, on = &p;
         const int before = p.tp->song.landed;
         p.sv.onHold = [](bool h) {
             if (h || left-- != 0) return;
@@ -723,6 +725,7 @@ void landsInside() {
         };
         part += !same(*other, *was);
         ok(!strcmp(p.pj->name, "NEXT") && same(*p.pj, *next), name + "nothing of the take is in it");
+        if (!own) continue;
         p.key(Key::SongK);
         for (int i = 0; i < 20000 && !strcmp(p.pj->name, "NEXT"); ++i) p.block();
         p.run(0.05);

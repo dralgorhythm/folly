@@ -1,10 +1,13 @@
 #include "app/SampleLib.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include <utility>
 
+#include "app/Fmt.h"
 #include "app/Roles.h"
 
 namespace app {
@@ -164,6 +167,43 @@ void SampleLib::nameOf(const char* file, char (&out)[kSampleNameLen]) {
     }
     memcpy(out + kHead + 1, end, (size_t)k);
     out[kHead + 1 + k] = 0;
+}
+
+int SampleLib::takeName(const char* song, int but, int above, char (&out)[kSampleNameLen], int want) const {
+    constexpr int kWord = 8;   // with four digits a file name of 18, which nameOf leaves whole
+    int n = 0;
+    for (; n < kWord && song[n] && song[n] != ' '; ++n) {
+        const char c = song[n];
+        const bool plain = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        out[n] = plain ? c : '-';   // it is a file's name too
+    }
+    if (n) out[n++] = ' ';
+    memcpy(out + n, "TAKE ", 5);
+    n += 5;
+    constexpr int kLast = 9999;
+    const auto numberOf = [&](int i) {   // 0: not one of these
+        const char* at = items[i].name;
+        if (i == but || strncasecmp(at, out, (size_t)n)) return 0;
+        const size_t digits = strspn(at + n, "0123456789");
+        return digits && digits <= 4 && !at[(size_t)n + digits] ? atoi(at + n) : 0;
+    };
+    const auto taken = [&](int number) {
+        for (int i = 0; i < count; ++i)
+            if (numberOf(i) == number) return true;
+        return false;
+    };
+    int number = want;
+    if (!want || taken(want)) {
+        number = above;
+        for (int i = 0; i < count; ++i) number = numberOf(i) > number ? numberOf(i) : number;
+        if (++number > kLast)
+            for (number = above + 1; number <= kLast && taken(number);) ++number;
+        if (number > kLast) return 0;
+    }
+    Str<12> digits;
+    digits.num(number);
+    strcpy(out + n, digits.c_str());
+    return number;
 }
 
 int SampleLib::whole(const char* key) const {

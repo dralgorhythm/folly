@@ -48,7 +48,7 @@ struct FakeRec : Recorder, CardStore {
         st.state = st.state == REC_ARMED ? REC_IDLE : REC_DONE;
     }
     void recStatus(RecStatus& out) override { out = st; }
-    int recKeep() override {
+    int recKeep(const char*) override {
         ++keeps;
         st.state = REC_IDLE;
         return keepResult;
@@ -112,14 +112,15 @@ static void keepTests() {
     FakeRec sv;
     RecordSession r(sv, sv);
     int n = -9;
-    ok(!r.keep(n) && sv.keeps == 0, "no finished take: nothing to keep");
+    ok(!r.keep(n, "PAPER TRAM") && sv.keeps == 0, "no finished take: nothing to keep");
     sv.st.state = REC_DONE;
-    ok(r.keep(n) && n == 7 && sv.keeps == 1, "a finished take is kept, as the sample Services made of it");
+    ok(r.keep(n, "PAPER TRAM") && n == 7 && sv.keeps == 1,
+       "a finished take is kept, as the sample Services made of it");
     ok(r.status().state == REC_IDLE,
        "and no take is open any more, with nobody polling: the song is kept again (#1870)");
     sv.st.state = REC_DONE;
     sv.keepResult = -1;
-    ok(r.keep(n) && n == -1, "a take that could not be kept says -1");
+    ok(r.keep(n, "PAPER TRAM") && n == -1, "a take that could not be kept says -1");
 
     sv.saveError = 0;
     ok(!r.saveNote(), "saved: nothing to say");
@@ -139,7 +140,7 @@ static void keepClearsDropAskTests() {
     sv.st.state = REC_DONE;
     r.key(0);   // asks
     int n;
-    ok(r.keep(n), "keeps");
+    ok(r.keep(n, "PAPER TRAM"), "keeps");
     sv.st.state = REC_DONE;
     const Toast m = r.key(0);
     ok(m == Toast::RecAgainDrops && sv.discards == 0, "a keep puts the drop question back");

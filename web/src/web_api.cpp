@@ -316,7 +316,7 @@ struct WebServices : HostServices {
 
     // What the player keeps: the memory here is the card; the page copies every change to the browser's storage and
     // gives it back at the next start (web/www/keep.js). The files: SONG00..29, LEFT00..29 (that song with changes no
-    // save holds), WORK (the song as it was left), KIT/<name>, PRS/<file>, REC/<n>, MIDI.TXT, FINDS.TXT, KNOCK.TXT,
+    // save holds), WORK (the song as it was left), KIT/<name>, PRS/<file>, REC/<name>, MIDI.TXT, FINDS.TXT, KNOCK.TXT,
     // CABLES.TXT
     std::set<std::string> changed;
     static std::string songFile(int slot) {
@@ -333,11 +333,6 @@ struct WebServices : HostServices {
         char n[8];
         snprintf(n, sizeof(n), "PREV%02d", slot);
         return n;
-    }
-    static std::string takeFile(int n) {
-        char f[12];
-        snprintf(f, sizeof(f), "REC/%04d", n);
-        return f;
     }
     // A song a newer Folly wrote is the player's: its slot is left alone.
     bool unreadable(int slot) {
@@ -449,7 +444,7 @@ struct WebServices : HostServices {
         o.from = (uint8_t)recorder.windowFrom();
     }
     SpreadRoom* recSpread() override { return &spreadRoom; }
-    int recKeep() override;
+    int recKeep(const char* song) override;
     int recSaveError() override { return 0; }
     void recDiscard() override {
         recorder.stop();
@@ -524,9 +519,9 @@ struct WebServices : HostServices {
     std::vector<int16_t> take;
     std::deque<std::vector<int16_t>> kept;
     std::map<std::string, const std::vector<int16_t>*> takes;   // by the name of its file
-    bool addTake(int number, const int16_t* frames, size_t n);
+    bool addTake(const char* name, const int16_t* frames, size_t n);
     uint32_t rx[2 * kBlock] = {};
-    int linePos = 0, nextTake = 1;
+    int linePos = 0;
     float lineGain = 1.0f;
 };
 
@@ -698,20 +693,19 @@ bool WebServices::exportStep(ExportStatus& out) {
     return true;
 }
 
-// A song names a take "@REC0001", so the number is what must come back with it.
-bool WebServices::addTake(int number, const int16_t* frames, size_t n) {
+// A song names a take "@PAPER TAKE 1", so its name is what must come back with it.
+bool WebServices::addTake(const char* name, const int16_t* frames, size_t n) {
     SampleLib& lib = *W->lib;
     if (lib.count >= kMaxSamples || !n) return false;
     kept.emplace_back(frames, frames + n);
     SampleItem& it = lib.items[lib.count];
     memset(&it, 0, sizeof(it));
-    snprintf(it.name, sizeof(it.name), "REC%04d", number);
+    snprintf(it.name, sizeof(it.name), "%s", name);
     it.cat = (uint8_t)lib.addCategory("REC");
     it.length = (uint32_t)kept.back().size();
     it.rate = (uint32_t)kSr;
     it.data = kept.back().data();
-    takes[takeFile(number)] = &kept.back();
-    if (number >= nextTake) nextTake = number + 1;
+    takes[std::string("REC/") + name] = &kept.back();
     ++lib.count;
     return true;
 }
@@ -737,12 +731,12 @@ bool WebServices::recLast(const RecSettings& s) {
     return true;
 }
 
-int WebServices::recKeep() {
+int WebServices::recKeep(const char* song) {
     if (recorder.state() != audio::Recorder::Done) return -1;
     recorder.fromTheTop(take.data());
-    const int number = nextTake;
-    if (!addTake(number, recorder.data(), recorder.frames())) return -1;
-    changed.insert(takeFile(number));
+    char name[kSampleNameLen];
+    if (!W->lib->takeName(song, -1, 0, name) || !addTake(name, recorder.data(), recorder.frames())) return -1;
+    changed.insert(std::string("REC/") + name);
     recorder.clear();
     return W->lib->count - 1;
 }
@@ -962,8 +956,10 @@ EMSCRIPTEN_KEEPALIVE int wb_keep_give(const char* file, const uint8_t* data, int
     }
     if (kind == "REC/") {
         std::vector<int16_t> frames((size_t)n / 2);
+        // a take from before they had words is a bare number there
+        const std::string called = rest.find_first_not_of("0123456789") == std::string::npos ? "REC" + rest : rest;
         memcpy(frames.data(), data, frames.size() * 2);
-        return sv.kept.size() < 64 && sv.addTake(atoi(rest.c_str()), frames.data(), frames.size()) ? 1 : 0;
+        return sv.kept.size() < 64 && sv.addTake(called.c_str(), frames.data(), frames.size()) ? 1 : 0;
     }
     std::string* text = sv.textNamed(name);
     if (!text) return 0;
