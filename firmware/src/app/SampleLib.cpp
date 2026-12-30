@@ -278,14 +278,8 @@ bool SampleLib::keyOfFile(const char* path, char (&key)[kSamplePathMax]) {
     return true;
 }
 
-void SampleLib::hide(const char* path, bool on) {
-    char key[kSamplePathMax];
-    if (const int i = keyOfFile(path, key) ? find(key) : -1; i >= 0) items[i].gone = on;
-}
-
-int SampleLib::fileAt(const char* path, bool stay) {
-    char key[kSamplePathMax];
-    if (!keyOfFile(path, key)) return -1;
+bool SampleLib::keyAt(const char* path, char (&key)[kSamplePathMax]) const {
+    if (!keyOfFile(path, key)) return false;
     // one of the same name in FOLLY/SAMPLES has the short key
     if (char twin[kSamplePathMax + 16]; sameWord(path, 7, "Sample/") && onCard && strlen(path) + 2 <= sizeof key) {
         strcpy(twin, "FOLLY/SAMPLES/");
@@ -295,6 +289,17 @@ int SampleLib::fileAt(const char* path, bool stay) {
             strcpy(key + 1, path);
         }
     }
+    return true;
+}
+
+void SampleLib::hide(const char* path, bool on) {
+    char key[kSamplePathMax];
+    if (const int i = keyAt(path, key) ? find(key) : -1; i >= 0) items[i].gone = on;
+}
+
+int SampleLib::fileAt(const char* path, bool stay) {
+    char key[kSamplePathMax];
+    if (!keyAt(path, key)) return -1;
     if (const int i = find(key); i >= 0) return i;
     if (stay) {
         const int i = addMissing(key);

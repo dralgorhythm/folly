@@ -4951,6 +4951,8 @@ static void testFiles() {
 
     // the same name in both folders: each is its own file
     const int theirs = lib->fileAt("FOLLY/SAMPLES/Twin.wav", false), mine = lib->fileAt("Sample/Twin.wav", false);
+    lib->hide("Sample/Twin.wav", true);
+    CHECK(!lib->items[theirs].gone);
     CHECK(theirs != mine && hear(theirs) == 4000 && hear(mine) == 600);
     // on the card, and not in the list: no song lacks it, and a sound finds it
     wav("Sample/Mine/Late.wav", 800, 700);

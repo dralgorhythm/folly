@@ -65,6 +65,8 @@ struct SampleLib {
     int fileAt(const char* path, bool stay);
     void hide(const char* path, bool on);   // a file about to be deleted: no lane may play it
     static bool keyOfFile(const char* path, char (&key)[kSamplePathMax]);   // false: too long
+    // The same, asking the card: where FOLLY/SAMPLES has one of the same name, one in Sample gets its "/" path
+    bool keyAt(const char* path, char (&key)[kSamplePathMax]) const;
     uint32_t shows = 0;   // counts the shown ones
     bool (*onCard)(const char* path) = nullptr;   // whether the card has a file, by its path. Unset: no
     bool lacks(const char* key) const {   // the card, as far as is known

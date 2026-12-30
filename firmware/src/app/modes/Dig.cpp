@@ -204,7 +204,7 @@ void Dig::clear() {
         return;
     }
     char at[2 * kSamplePathMax], key[kSamplePathMax];
-    if (kind(row_) != FileKind::Wav || !path(row_, at, sizeof at) || !SampleLib::keyOfFile(at, key)) {
+    if (kind(row_) != FileKind::Wav || !path(row_, at, sizeof at) || !p_.samples().keyAt(at, key)) {
         p_.say(Toast::NotAWav);
         return;
     }
@@ -248,7 +248,7 @@ void Dig::clear() {
 
 void Dig::look() {
     char at[2 * kSamplePathMax], key[kSamplePathMax];
-    if (!path(row_, at, sizeof at) || !SampleLib::keyOfFile(at, key)) return;
+    if (!path(row_, at, sizeof at) || !p_.samples().keyAt(at, key)) return;
     const auto use = [&](const char* name) {
         if (!uses_++) {
             Str<sizeof user_> n;
