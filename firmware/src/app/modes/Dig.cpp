@@ -203,17 +203,13 @@ static bool playsIt(const Sound& s, int sample) {
 
 // The names a song may have for a file: its key, and its path from the root, which a key is while FOLLY/SAMPLES has one
 // of the same name.
-bool Dig::Names::of(const SampleLib& lib, const char* at) {
-    whole[0] = '/';
-    if (strlen(at) + 2 > sizeof whole) return false;
-    strcpy(whole + 1, at);
-    return lib.keyAt(at, key);
+bool Dig::names(int row, Names& out) const {
+    out.whole[0] = '/';
+    return path(row, out.whole + 1, sizeof out.whole - 1) && p_.samples().keyAt(out.path(), out.key);
 }
 
-bool Dig::songPlays(const char* at) {
+bool Dig::songPlays(const Names& n) const {
     const SampleLib& lib = p_.samples();
-    Names n;
-    if (!n.of(lib, at)) return false;
     const int a = lib.find(n.key), b = lib.find(n.whole);
     if (a < 0 && b < 0) return false;
     SampleSet used;
@@ -231,17 +227,16 @@ void Dig::clear() {
         p_.say(Toast::NothingToClear);
         return;
     }
-    char at[2 * kSamplePathMax];
     Names n;
-    if (kind(row_) != FileKind::Wav || !path(row_, at, sizeof at) || !n.of(p_.samples(), at)) {
+    if (kind(row_) != FileKind::Wav || !names(row_, n)) {
         p_.say(Toast::NotAWav);
         return;
     }
-    if (!strncasecmp(at, "FOLLY/", 6)) {   // an update brings them back
+    if (!strncasecmp(n.path(), "FOLLY/", 6)) {   // an update brings them back
         p_.say(Toast::ShippedStays);
         return;
     }
-    if (songPlays(at)) {
+    if (songPlays(n)) {
         p_.say(Toast::SongPlaysIt);
         return;
     }
@@ -252,7 +247,7 @@ void Dig::clear() {
         ask_ = Ask::No;
         p_.card().busy(Toast::Deleting);
         if (gone_[0] && !goes(true)) return;
-        strcpy(gone_, at);
+        strcpy(gone_, n.path());
         goneAt_ = p_.undoing().newest();
         hide(gone_, true);
         p_.say(Toast::KitDeleted, name(row_));
@@ -272,9 +267,8 @@ void Dig::clear() {
 }
 
 void Dig::look() {
-    char at[2 * kSamplePathMax];
     Names n;
-    if (!path(row_, at, sizeof at) || !n.of(p_.samples(), at)) return;
+    if (!names(row_, n)) return;
     if (p_.card().leftEnds(false) == Left::OnItsWay) return;   // a song left just now is in no file yet
     const auto use = [&](const char* name) {
         if (!uses_++) {
@@ -340,10 +334,17 @@ void Dig::hidden() {
     if (const int i = rows_.find(slash ? slash + 1 : gone_); i >= 0) rows_.drop(i);
 }
 
+bool Dig::gonePlays() const {
+    Names n;
+    n.whole[0] = '/';
+    strcpy(n.whole + 1, gone_);
+    return p_.samples().keyAt(gone_, n.key) && songPlays(n);
+}
+
 // False: the file stays, for now or for good.
 bool Dig::goes(bool now) {
     if (!now && p_.files().dropFile(nullptr, false) == FilesRead::More) return false;
-    if (songPlays(gone_)) {   // a REDO, or a song since
+    if (gonePlays()) {   // a REDO, or a song since
         hide(gone_, false);
         gone_[0] = 0;
         p_.say(Toast::SongPlaysIt);

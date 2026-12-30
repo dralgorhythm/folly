@@ -60,9 +60,11 @@ class Dig {
     void put();
     struct Names {
         char key[kSamplePathMax], whole[kSamplePathMax];
-        bool of(const SampleLib& lib, const char* path);   // false: no song can name it
+        const char* path() const { return whole + 1; }
     };
-    bool songPlays(const char* path);   // the song in hand
+    bool names(int row, Names& out) const;   // false: no song can name it
+    bool songPlays(const Names& n) const;   // the song in hand
+    __attribute__((noinline)) bool gonePlays() const;   // its names lie on the stack only while it asks
     void hide(const char* path, bool on);
     static constexpr uint32_t kReadMs = 600;   // a press counts once the answer can have been read
     uint32_t knownAt_ = 0;
@@ -89,7 +91,7 @@ class Dig {
     int uses_ = 0, unread_ = 0;
     int16_t lastUse_ = -1, lastUnread_ = -1;   // a song counts once
     char user_[24] = "";
-    char gone_[2 * kSamplePathMax] = "";   // deleted, and still on the card
+    char gone_[kSamplePathMax - 1] = "";   // deleted, and still on the card
     uint32_t goneAt_ = 0;   // Undo::newest then
 };
 
