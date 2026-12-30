@@ -7472,6 +7472,121 @@ static void testFiles() {
     ok(r.ui->browseKits(), "KITS is the next stop");
 }
 
+// EXPORT's TO SHARE, and the song opened from FILES
+static void testSongPack() {
+    Rig r;
+    static std::vector<std::string> room;
+    room.reserve(32);
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 ? room.emplace_back((size_t)bytes, 0).data() : nullptr; };
+    r.sv.lib = r.lib;
+    setSampleLib(r.lib);
+    r.sv.withKits();
+    r.sv.moreFiles = {"A/kick.wav", "B/KICK.wav", "B/kick #2.wav", "Sample/C/snare.wav"};
+    static Rig* card;
+    card = &r;
+    r.lib->onCard = [](const char* path) {
+        for (const std::string& s : card->sv.moreFiles)
+            if (!strcasecmp(s.c_str(), path + (*path == '/'))) return true;
+        return false;
+    };
+    const auto pass = [&](int n) {
+        for (; n > 0; --n) {
+            r.sv.now += 20;
+            r.ui->tick();
+        }
+    };
+    const auto there = [&](const char* path) {
+        for (const std::string& s : r.sv.moreFiles)
+            if (s == path) return true;
+        return false;
+    };
+    const auto keyOf = [&](int lane) {
+        char key[kSamplePathMax];
+        r.lib->keyOf(r.pj->sounds[lane].params[0], key, sizeof key);
+        return std::string(key);
+    };
+    int lane = 0;
+    for (const char* file : {"A/kick.wav", "B/KICK.wav", "B/kick #2.wav", "Sample/C/snare.wav"}) {
+        r.pj->sounds[lane].engine = core::unit::Sampler;
+        r.pj->sounds[lane++].params[0] = (int16_t)r.lib->fileAt(file, true);
+    }
+    r.pj->sounds[4].engine = core::unit::Sampler;
+    r.pj->sounds[4].params[0] = (int16_t)r.lib->addMissing("/A/lost.wav");
+    strcpy(r.pj->name, "PAPER TRAM");
+    const std::string shipped = r.lib->items[0].path ? r.lib->items[0].path : "@";
+    r.pj->sounds[5].engine = core::unit::Sampler;
+    r.pj->sounds[5].params[0] = 0;
+    r.sv.copyPieces = 5;
+
+    r.memory();
+    r.turn(4, kFactoryProjects + kCardSlots);
+    r.turn(6, 5);
+    r.key(Key::Ok);
+    ok(r.ui->exporting() && !r.sv.exportCalls, "a pack goes, and not to the exporter");
+    pass(8);
+    ok(r.ui->exportStatus().percent > 0 && r.ui->exporting(), "it says how far");
+    r.key(Key::Stop);
+    pass(3);
+    ok(!r.ui->exporting() && has(r.toast(), "EXPORT STOPPED") && r.sv.moreFiles.size() == 4,
+       "stopped: nothing of it stays: " + r.toast() + " " + std::to_string(r.sv.moreFiles.size()));
+
+    r.key(Key::Ok);
+    pass(60);
+    ok(!r.ui->exporting() && has(r.toast(), "1 WAVS MISSING"), "it ends, and says what it lacks: " + r.toast());
+    ok(there("Sample/PAPER TRAM/kick.wav") && there("Sample/PAPER TRAM/KICK #2.wav") &&
+           there("Sample/PAPER TRAM/kick #2 #1.wav") && there("Sample/PAPER TRAM/snare.wav") &&
+           there("Sample/PAPER TRAM/PAPER TRAM.DBP"),
+       "files of one name get numbers");
+    ok(keyOf(0) == "/A/kick.wav" && keyOf(3) == "C/snare.wav",
+       "the song in hand keeps its own: " + keyOf(0) + keyOf(3));
+
+    // a second pack takes another folder
+    r.key(Key::Ok);
+    pass(60);
+    ok(there("Sample/PAPER TRAM 2/PAPER TRAM 2.DBP"), "never into one that is there");
+
+    // on another song, opened from FILES
+    r.pj->sounds[0].params[0] = 0;
+    strcpy(r.pj->name, "OTHER");
+    r.home();
+    r.ui->layerDown(2);
+    r.ui->layerUp(2);
+    r.key(Key::PartK);
+    for (int i = 0; i < 40; ++i) r.turn(0, -1);
+    pass(3);
+    const Dig& d = r.ui->browse().dig();
+    const auto into = [&](const char* name) {
+        for (int i = 0; i < 40; ++i) r.key(Key::Left);
+        for (int i = 0; i < 40 && strcmp(d.name(d.row()), name); ++i) r.key(Key::Right);
+        r.key(Key::Ok);
+        pass(3);
+    };
+    into("Sample");
+    into("PAPER TRAM");
+    into("PAPER TRAM.DBP");
+    ok(!strcmp(r.pj->name, "PAPER TRAM") && r.ui->loadedSlot() == kFileRow, "FILES opens it: " + r.toast());
+    ok(keyOf(0) == "PAPER TRAM/kick.wav" && keyOf(1) == "PAPER TRAM/KICK #2.wav" &&
+           keyOf(2) == "PAPER TRAM/kick #2 #1.wav" && keyOf(3) == "PAPER TRAM/snare.wav",
+       "and it plays what lies beside it: " + keyOf(0) + " " + keyOf(1) + " " + keyOf(2) + " " + keyOf(3));
+    ok(keyOf(4) == "/A/lost.wav", "a missing one keeps its name: " + keyOf(4));
+    ok(keyOf(5) == shipped || shipped == "@", "FOLLY's own is only named: " + keyOf(5));
+    r.memory();
+    ok(r.ui->slot() >= kDemoRow, "PROJECTS opens on a tape that is there");
+    r.undoes();
+    ok(!strcmp(r.pj->name, "OTHER"), "UNDO has the song before");
+
+    // a kit from the card is not in the pack: it says which
+    r.pj->rowLen = 1;
+    r.pj->row[0].kit = kSlotKitNamed;
+    strcpy(r.pj->rowKits[0], "MY KIT");
+    r.memory();
+    r.turn(4, 99);
+    r.turn(6, 5);
+    r.key(Key::Ok);
+    ok(!r.ui->exporting() && has(r.toast(), "IT USES KIT MY KIT"), "a song with a card kit: " + r.toast());
+    setSampleLib(nullptr);
+}
+
 // FILES moves: C takes a file, P names it in another folder, and the old one stays while anything plays it
 static void testFilesMove() {
     Rig r;
@@ -7726,6 +7841,15 @@ static void testFilesMoveMeets(int what) {
         const std::string k = keyOf(*r.pj);
         ok(k.size() > 1 && there(k.c_str() + 1) && !r.lib->items[r.pj->sounds[2].params[0]].gone,
            "UNDO finds its file under a name a deleted one had: " + k);
+    } else if (what == 4) {
+        rename(1000);
+        pass(5);
+        r.memory();
+        r.turn(4, kFactoryProjects + kCardSlots);
+        r.turn(6, 5);
+        r.key(Key::Ok);
+        ok(d.moving() >= 0 && !r.ui->exporting() && has(r.toast(), "MOVING IT"),
+           "no pack while a file is copied, as the card makes one copy at a time: " + r.toast());
     } else {
         r.sv.songUses.assign(300, app::SongUse());
         rename(3);
@@ -10195,7 +10319,11 @@ static void testExportScreen() {
     r.turn(6, 1);
     ok(r.val(6) == "MIDI FILE", "then a MIDI file");
     r.turn(6, 5);
-    ok(r.ui->exportKind() == EXPORT_MIDI, "and stops there");
+    ok(r.val(6) == "TO SHARE" && r.ui->exportKind() == EXPORT_PACK, "and a pack, and stops there");
+    const int was = r.ui->exportSongIndex();
+    r.turn(5, 1);
+    ok(r.val(5) == "ALL OF IT" && r.ui->exportSongIndex() == was, "a pack is the whole song: " + r.val(5));
+    r.turn(6, -1);
     r.turn(6, -2);
     r.turn(5, 2);
     ok(r.val(5) == "G3", "GROUND picks the Ground: " + r.val(5));
@@ -14307,7 +14435,8 @@ int main() {
     testFiles();
     testFilesDelete();
     testFilesMove();
-    for (int what = 0; what < 4; ++what) testFilesMoveMeets(what);
+    testSongPack();
+    for (int what = 0; what < 5; ++what) testFilesMoveMeets(what);
     testRecordFixes();
     testNames();
     testTypes();

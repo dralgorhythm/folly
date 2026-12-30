@@ -486,7 +486,7 @@ inline void filesTick(Rig& r, int n) {
     }
 }
 // FILES, two folders down, on a file with a long name
-inline void filesPage(Rig& r) {
+inline void filesPage(Rig& r, const char* also = nullptr) {
     static char path[64];
     r.lib->pathRoom = [](int bytes) { return bytes > 0 && bytes < (int)sizeof path ? path : nullptr; };
     r.sv.lib = r.lib;
@@ -505,6 +505,7 @@ inline void filesPage(Rig& r) {
                       in + "Kettle Kick.wav",
                       in + "Lamp Kick.wav",
                       "SNARES/a.wav"};
+    if (also) r.sv.moreFiles.push_back(in + also);
     r.key(Key::PartK);
     for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);
     filesTick(r, 3);
@@ -1194,6 +1195,11 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Ok);
              filesTick(r, 620);
          }},
+        {"browse-files-song", [](Rig& r) {
+             filesPage(r, "PAPER TRAM.DBP");
+             for (int i = 0; i < 12; ++i) r.key(Key::Right);
+             filesTick(r, 20);
+         }},
         {"browse-files-folder", [](Rig& r) { filesPage(r); r.key(Key::Left); r.key(Key::Left); r.key(Key::Left); filesTick(r, 3); }},
         {"browse-no-lead", [](Rig& r) {
              r.ui->layerDown(7); r.ui->layerUp(7); r.key(Key::PartK);
@@ -1235,6 +1241,7 @@ inline const ScreenStateList& screenStates() {
         {"project-export", [](Rig& r) { r.key(Key::File); toRow(*r.ui, kCardSlots); }},
         // a punched sheet
         {"project-export-midi", [](Rig& r) { r.key(Key::File); toRow(*r.ui, kCardSlots); r.ui->turn(6, 1); r.ui->turn(6, 1); }},
+        {"project-export-share", [](Rig& r) { r.key(Key::File); toRow(*r.ui, kCardSlots); for (int i = 0; i < 3; ++i) r.ui->turn(6, 1); }},
         {"project-export-run", [](Rig& r) {
              r.key(Key::File); toRow(*r.ui, kCardSlots);
              r.ui->turn(6, 1); r.sv.exportPercent = 65; r.key(Key::Ok); r.ui->tick(); }},

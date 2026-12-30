@@ -103,6 +103,14 @@ void SampleLib::keyOf(int i, char* out, int size) const {
     out[0] = 0;
     if (i < 0 || i >= count) return;
     const SampleItem& it = items[i];
+    if (packs && it.packed) {
+        Str<kSamplePathMax> at;
+        at.add(packs).ch('/');
+        packedName(i, at);
+        strncpy(out, at.c_str(), (size_t)size - 1);
+        out[size - 1] = 0;
+        return;
+    }
     if (it.path) {
         strncpy(out, it.path, (size_t)size - 1);
         out[size - 1] = 0;

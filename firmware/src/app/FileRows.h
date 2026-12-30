@@ -8,7 +8,7 @@
 
 namespace app {
 
-enum class FileKind : uint8_t { Folder, Wav, Other };
+enum class FileKind : uint8_t { Folder, Wav, Other, Song };
 
 // A folder's names in borrowed memory: folders first, then files, each A to Z whatever the case. The names grow from
 // its start and their order from its end.

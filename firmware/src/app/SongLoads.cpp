@@ -20,13 +20,13 @@ SongLoads::SongLoads(Panel& panel, SongHost& host)
       engine_(panel.engine()),
       undo_(panel.undoing()) {}
 
-void SongLoads::load(bool wire) {
-    const int i = p.slot_;
+void SongLoads::load(bool wire) { load(p.slot_, wire); }
+void SongLoads::load(int i, bool wire) {
     if (!besides() && takeOpen()) {
         p.say(Toast::TakeIsOpen);
         return;
     }
-    if (!wire && p.takesBefore())
+    if (i >= 0 && !wire && p.takesBefore())
         host_.saveStops(i);   // it would write over the one asked for; what it had stays beside the slot
     host_.saveGoes();
     otherGoes();
@@ -49,7 +49,7 @@ void SongLoads::load(bool wire) {
     Face face = faceOf(i, wire);
     p.before_ = -1;
     goes();   // before the read: both use the card's room
-    if (i < 0) {
+    if (ofFirmware(i)) {
         host_.songLeaves();
         names(i, factoryProjectName(i + kFactoryProjects));
         card_.loadFactory(i + kFactoryProjects, pj_);
@@ -66,10 +66,23 @@ void SongLoads::load(bool wire) {
     }
     host_.songLeaves();
     card_.takePeek(pj_);
-    names(i, nullptr);
+    names(i, pj_.name);
     cameFrom(i, face);
     host_.songLoaded(changed(face));
     says(face, card_.loadFellBack(), missing);
+}
+void SongLoads::loadFile(const char* path) {
+    const SongFile f = p.files().openSong(path);
+    if (f == SongFile::None) {
+        p.say(p.cardFailure() == Toast::NoCard ? Toast::NoCard : Toast::FileUnreadable);
+        return;
+    }
+    if (f == SongFile::Other && next_.on && next_.slot == kFileRow) {   // half of it may be read
+        callsOff();
+        next_ = Next();
+        card_.songWaits(nullptr);
+    }
+    load(kFileRow, false);
 }
 // An unkept take lies in the free end of the samples' memory, which a load while stopped empties. Leaving the REC
 // screen keeps it; a Program Change, or a song whose bar never came, does not leave it.
@@ -136,7 +149,7 @@ void SongLoads::goes() {
 // Once, for a song the device started with. Must run before p.clean(), which may use the same room.
 void SongLoads::knowsTape() {
     Beside& b = undo_.beside;
-    if (b.notes || !ofFirmware()) return;
+    if (b.notes || !ofFirmware(b.slot)) return;
     Project& tape = card_.draft();
     makeFactoryProject(b.slot + kFactoryProjects, tape, card_.kits());
     b.notes = notesMark(tape);
@@ -279,6 +292,7 @@ void SongLoads::leftEnds(bool now) {
 
 void SongLoads::saysUnread(int slot) {
     if (card_.cardProblem() == Toast::NoCard) p.say(Toast::NoCard);
+    else if (slot < 0) p.say(Toast::FileUnreadable);
     else p.say(Toast::SlotUnreadable, slot + 1);
 }
 // slot under 0: the firmware's, by name
@@ -338,7 +352,7 @@ void SongLoads::loadBeside(int i, bool wire) {
     n.wire = wire;
     n.bar = tp_.gstep / cap::kStepsPerBar;
     n.end = stepsLeft() > cap::kStepsPerBar;
-    if (i < 0) {
+    if (ofFirmware(i)) {
         makeFactoryProject(i + kFactoryProjects, next, card_.kits());
         card_.songWaits(&next);
     } else {
@@ -427,10 +441,11 @@ void SongLoads::tick() {
             return;
         }
         const bool wire = n.wire;
-        p.slot_ = n.slot;
+        const int slot = n.slot;
+        if (slot >= kDemoRow) p.slot_ = slot;
         p.before_ = n.face == Face::AsBefore ? n.slot : -1;
         n = Next();
-        load(wire);
+        load(slot, wire);
         return;
     }
     if (n.posted) return;

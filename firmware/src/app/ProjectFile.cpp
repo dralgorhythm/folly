@@ -1095,13 +1095,7 @@ void getLoops(Cur& c, Project& pj) {
 }
 
 // Marks every sample in use: its lasting name (SampleLib::keyOf) is saved, as another card numbers samples differently.
-void markSamples(const Project& pj, int count) {
-    samplesUsed(pj, sampleTable().used, count);
-    for (const SliceMap& m : pj.slices)
-        if (m.sample >= 0 && m.sample < count) sampleTable().used[m.sample] = true;
-    for (const LoopFit& f : pj.loops)
-        if (f.sample >= 0 && f.sample < count) sampleTable().used[f.sample] = true;
-}
+void markSamples(const Project& pj, int count) { samplesNamed(pj, sampleTable().used, count); }
 // The caller must have set SampleTable::used.
 void putMarked(Out& o, const SampleLib* lib, int count) {
     char key[256];
@@ -1597,6 +1591,14 @@ void headerInfo(const FileHeader& h, SlotInfo& out) {
 void projectFileInit() {
     blank();
     sampleTable();
+}
+
+void samplesNamed(const Project& pj, SampleSet& used, int count) {
+    samplesUsed(pj, used, count);
+    for (const SliceMap& m : pj.slices)
+        if (m.sample >= 0 && m.sample < count) used[m.sample] = true;
+    for (const LoopFit& f : pj.loops)
+        if (f.sample >= 0 && f.sample < count) used[f.sample] = true;
 }
 
 }   // namespace app

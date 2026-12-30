@@ -321,6 +321,9 @@
     X(SongSaved, "SONG SAVED TO @") \
     X(StemsSaved, "STEMS SAVED TO @") \
     X(MidiSaved, "MIDI SAVED TO @") \
+    X(SongPacked, "PACKED IN @") \
+    X(PackIsWhole, "THE WHOLE SONG GOES") \
+    X(SongUsesKit, "IT USES KIT @") \
     X(ExportStopped, "EXPORT STOPPED") \
     X(TooManyFiles, "TOO MANY FILES") \
     X(FolderNameTaken, "FOLDER NAME TAKEN") \

@@ -72,7 +72,8 @@ static void drawLook(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Dig& d = ui.browse().dig();
     const int row = d.row(), mid = kTopY + 78;
     const char* const name = d.name(row);
-    const bool folder = d.kind(row) == FileKind::Folder, up = folder && !strcmp(name, "..");
+    const bool folder = d.kind(row) == FileKind::Folder, up = folder && !strcmp(name, ".."),
+               song = d.kind(row) == FileKind::Song;
     if (folder) {
         cv.fill(kLookMid - 46, mid - 32, 40, 14, acc, 255, 4);
         cv.fill(kLookMid - 46, mid - 22, 92, 58, acc, 255, 6);
@@ -102,8 +103,8 @@ static void drawLook(Canvas& cv, const Ui& ui, uint32_t acc) {
     }
     if (l->bytes < 1000000) b.num((long)((l->bytes + 999) / 1000)).add(" KB");
     else b.fixed(l->bytes * 0.000001, 1).add(" MB");
-    if (!l->frames) a.add(d.kind(row) == FileKind::Wav ? "A WAV FOLLY CAN'T PLAY" : "NOT A WAV");
-    say(cv, y, a.c_str(), l->frames ? kDim : kWarn);
+    if (!l->frames) a.add(song ? "A SONG" : d.kind(row) == FileKind::Wav ? "A WAV FOLLY CAN'T PLAY" : "NOT A WAV");
+    say(cv, y, a.c_str(), l->frames || song ? kDim : kWarn);
     say(cv, y += 22, b.c_str(), kDim);
     Str<32> who;
     d.users(who);
@@ -139,7 +140,7 @@ void drawFiles(Canvas& cv, const Ui& ui, uint32_t acc) {
     if (from < 0) from = 0;
     for (int r = from; r < n && r < from + kRows; ++r) {
         const int y = kTopY + kHeadH + (r - from) * kRowH;
-        const bool on = r == d.row(), folder = d.kind(r) == FileKind::Folder, plays = d.kind(r) == FileKind::Wav;
+        const bool on = r == d.row(), folder = d.kind(r) == FileKind::Folder, plays = d.kind(r) != FileKind::Other;
         if (on) cv.fill(kListX + 6, y, kListW - 22, kRowH - 2, acc, 255, 5);
         const uint32_t ink = on ? kDark : folder ? acc : plays ? kInk : kOffText;
         if (folder) folderMark(cv, kListX + 16, y + 7, ink);
