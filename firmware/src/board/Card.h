@@ -94,8 +94,9 @@ class Card {
     // the sample just refused as Full, once nothing is left to evict, would fit without the top
     bool fitsWithoutTop() const { return top_ && refused_ <= cacheFrames_ - cacheUsed_; }
     uint32_t movedAt() const { return movedAt_; }   // HAL_GetTick when a sample last came, went or moved
-    // A recording in the lent memory becomes a sample, its number returned, or -1. takeSome writes its file.
-    int keepRecording(app::SampleLib& lib, uint32_t frames, uint32_t rate);
+    // A recording in the lent memory becomes a sample, its number returned, or -1. takeSome writes its file,
+    // called after `song` (SampleLib::takeName).
+    int keepRecording(app::SampleLib& lib, uint32_t frames, uint32_t rate, const char* song = "");
     // Writes the takes that did not reach the card; returns how many still wait. `anew`: only if the card was started
     // again since the last try (or a full card would be filled at every STOP).
     bool hasLateTakes(const app::SampleLib& lib, bool anew = false) const;

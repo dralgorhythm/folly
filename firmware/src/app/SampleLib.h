@@ -62,6 +62,9 @@ struct SampleLib {
     char* (*pathRoom)(int bytes) = nullptr;
     static const char* folderName(const char* folder);   // a category's name from a folder's whole path
     static void nameOf(const char* file, char (&out)[kSampleNameLen]);   // without .wav; a long one loses its middle
+    // A take's name, the song's first word and a number: "PAPER TAKE 2". Returns the number: one past the highest the list
+    // has with that word, and past `above`. `but`: a sample that doesn't count
+    int takeName(const char* song, int but, int above, char (&out)[kSampleNameLen]) const;
     // A category's samples need not sit together. Main loop only.
     int catSize(int c) const;
     int catPlace(int i) const;   // from 0

@@ -339,7 +339,10 @@ void RecordMode::keepTake(bool toLane) {
         whole_ = (int16_t)(wholeOf(p_.project(), -1) + (int)lroundf(200.0f * log10f(gain)));
     else whole_ = (int16_t)wholeOf(p_.project(), p_.recSession().status().lane);
     const bool ofLine = p_.recSession().status().lane < 0 && !in_;
-    if (!p_.recSession().keep(n)) return;
+    Str<24> song;
+    p_.songsName(song);
+    if (!p_.recSession().keep(n, song.c_str())) return;
+    if (n >= 0) p_.nameSong();
     whole_ = (int16_t)(whole_ + (int)lroundf(200.0f * log10f(p_.recSession().status().whole)));
     if (RecSettings& s = p_.recSession().settings(); s.source == REC_FOLLY) {
         s.source = REC_LINE;   // or the lane: pace()

@@ -1,10 +1,13 @@
 #include "app/SampleLib.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include <utility>
 
+#include "app/Fmt.h"
 #include "app/Roles.h"
 
 namespace app {
@@ -164,6 +167,30 @@ void SampleLib::nameOf(const char* file, char (&out)[kSampleNameLen]) {
     }
     memcpy(out + kHead + 1, end, (size_t)k);
     out[kHead + 1 + k] = 0;
+}
+
+int SampleLib::takeName(const char* song, int but, int above, char (&out)[kSampleNameLen]) const {
+    constexpr int kWord = 8;   // with four digits a file name of 18, which nameOf leaves whole
+    int n = 0;
+    for (; n < kWord && song[n] && song[n] != ' '; ++n) {
+        const char c = song[n];
+        const bool plain = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        out[n] = plain ? c : '-';   // it is a file's name too
+    }
+    if (n) out[n++] = ' ';
+    memcpy(out + n, "TAKE ", 5);
+    n += 5;
+    int top = above;
+    for (int i = 0; i < count; ++i) {
+        const char* at = items[i].name;
+        if (i == but || strncasecmp(at, out, (size_t)n)) continue;
+        const size_t digits = strspn(at + n, "0123456789");
+        if (digits && digits <= 4 && !at[(size_t)n + digits]) top = atoi(at + n) > top ? atoi(at + n) : top;
+    }
+    Str<12> number;
+    number.num(top + 1);
+    strcpy(out + n, number.c_str());
+    return top + 1;
 }
 
 int SampleLib::whole(const char* key) const {

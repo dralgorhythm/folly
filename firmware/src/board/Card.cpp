@@ -476,7 +476,7 @@ static int byPath(const void* a, const void* b) {
 static constexpr const char* kTagsFile = "TAGS.TXT";
 static constexpr size_t kTagsBuf = 1024;
 static constexpr size_t kKeptPaths = 8u * 1024u;   // for the entries past kCardSamples
-static constexpr size_t kTakePaths = kTakePlaces * sizeof("REC/REC0000.wav");
+static constexpr size_t kTakePaths = kTakePlaces * sizeof("REC/LONGWORD TAKE 0000.wav");
 static void readTags(SampleLib& lib, int first, int end, const char* dirPath, char* buf) {
     if (first >= end) return;
     char path[kFolderPath + sizeof("/TAGS.TXT")];
@@ -680,34 +680,30 @@ struct TakeJob {
     int item = 0;
     char* path = nullptr;   // the item's
     char was[8] = "";   // its name until now
-    char own[sizeof("REC/REC0000.wav")] = "";   // for `path` when the list's paths are full: until the end
+    int number = 0;
+    char own[sizeof("REC/LONGWORD TAKE 0000.wav")] = "";   // for `path` when the list's paths are full: until the end
     uint32_t volume = 0, restarts = 0;
     uint32_t done = 0, crc = 0, seen = 0;
 } gTake;
 constexpr char kRecFolder[] = "Sample/REC";
 constexpr int kTakes = 10000;
-constexpr size_t kTakeName = 7;   // REC0001
+constexpr size_t kLateName = 7;   // UNSAV01
+char gTakesSong[9] = "";   // the word the next take is called after
 
-// 0: no take's name
-int numberOf(const SampleItem& it) {
-    if (!it.path || strncasecmp(it.path, "REC/REC", 7) || strspn(it.path + 7, "0123456789") != 4) return 0;
-    return strcasecmp(it.path + 11, ".wav") ? 0 : atoi(it.path + 7);
-}
-// from `n` on: a song may miss a take that has no file
-int freeNumber(const SampleLib& lib, int but, int n) {
-    for (int k = 0; k < lib.count; ++k)
-        if (k != but && numberOf(lib.items[k]) == n) ++n, k = -1;
-    return n;
-}
-void numberTake(SampleItem& it, char* path, int n) {
+// False: too many. The song may miss a take that has no file, so its number is past the highest of the list.
+bool numberTake(const SampleLib& lib, int i, char* path) {
+    SampleItem& it = gTake.lib->items[i];
+    char name[app::kSampleNameLen];
+    gTake.number = lib.takeName(gTakesSong, i, gTake.number, name);
+    if (gTake.number >= kTakes) return false;
     memset(it.name, 0, sizeof it.name);
-    memcpy(it.name, "REC0000", kTakeName);
-    for (size_t i = kTakeName - 1; n; n /= 10) it.name[i--] = (char)('0' + n % 10);
-    memcpy(path, "REC/", 4);
-    memcpy(path + 4, it.name, kTakeName);
-    strcpy(path + 4 + kTakeName, ".wav");
+    strcpy(it.name, name);
+    strcpy(path, "REC/");
+    strcat(path, name);
+    strcat(path, ".wav");
+    return true;
 }
-void takeFile(char (&path)[32]) {
+void takeFile(char (&path)[40]) {
     strcpy(path, "Sample/");
     strcat(path, gTake.path);
 }
@@ -722,20 +718,16 @@ bool Card::beginTake(SampleLib& lib, int i) {
     saveError_ = -1;   // see writeProblem()
     // the check may take seconds: takeSome waits for it
     if (gExportOpen || (checked_ || readOnly_ ? !beginWrite() : !mounted() || locked_)) return false;
-    int n = 1;
-    for (int k = firstCardSample_; k < lib.count; ++k)
-        if (numberOf(lib.items[k]) >= n) n = numberOf(lib.items[k]) + 1;
-    if (n >= kTakes) n = freeNumber(lib, i, 1);   // takeSome goes on from there
     saveError_ = 0;
     gTake = TakeJob{};
     gTake.step = TakeJob::Open;
     gTake.lib = &lib;
     gTake.item = i;
     gTake.restarts = restarts_;
-    memcpy(gTake.was, it.name, kTakeName);
+    memcpy(gTake.was, it.name, kLateName);
     gTake.path = pathRoom(sizeof(gTake.own));
     if (!gTake.path) gTake.path = gTake.own;
-    numberTake(it, gTake.path, n);
+    numberTake(lib, i, gTake.path);
     it.path = gTake.path;
     return true;
 }
@@ -746,13 +738,14 @@ void Card::letGoTake(int why) {
     SampleItem& it = gTake.lib->items[gTake.item];
     if (gTake.volume == gVolume && mounted()) {
         if (gTake.open) f_close(&gExport);
-        char path[32];
+        char path[40];
         takeFile(path);
         if (gTake.step != TakeJob::Open) f_unlink(path);
     }
     gTake.step = TakeJob::Idle;
     it.path = nullptr;
-    memcpy(it.name, gTake.was, kTakeName);
+    memset(it.name, 0, sizeof it.name);
+    memcpy(it.name, gTake.was, kLateName);
     lateTriedAt_ = gTake.restarts;
     saveError_ = why;
 }
@@ -766,7 +759,7 @@ Card::Keep Card::takeSome(bool now) {
     };
     if (!mounted() || readOnly_ || !it.data || (gTake.step != TakeJob::Open && gTake.volume != gVolume))
         return fails(-1);
-    char path[32];
+    char path[40];
     const uint32_t bytes = (uint32_t)storage::kWavHeader + it.length * 2;
     const uint32_t left = bytes - gTake.done;
     const UINT n = left < sizeof(gBuf) ? (UINT)left : (UINT)sizeof(gBuf);
@@ -783,9 +776,7 @@ Card::Keep Card::takeSome(bool now) {
             takeFile(path);
             const FRESULT r = openWrite(gExport, path, FA_CREATE_NEW | FA_WRITE);
             if (r == FR_EXIST) {   // not in the list
-                const int next = freeNumber(*gTake.lib, gTake.item, numberOf(it) + 1);
-                if (next >= kTakes) return fails(102);   // too many
-                numberTake(it, gTake.path, next);
+                if (!numberTake(*gTake.lib, gTake.item, gTake.path)) return fails(102);   // too many
                 return Keep::More;
             }
             if (r != FR_OK) return fails((int)r);
@@ -844,9 +835,10 @@ bool Card::finishTake() {
     return k != Keep::Failed;
 }
 
-int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate) {
+int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate, const char* song) {
     if (lib.count >= kMaxSamples || !frames) return -1;
     finishTake();   // the one before
+    strncpy(gTakesSong, song, sizeof(gTakesSong) - 1);
     const int i = lib.count;
     SampleItem& it = lib.items[i];
     memset(&it, 0, sizeof(it));
@@ -856,7 +848,7 @@ int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate) {
     // Its name in memory only, until keepLateTakes. Numbered, as a project finds a sample by its name.
     static int unsaved = 0;
     unsaved = unsaved % 99 + 1;
-    memcpy(it.name, kLate, kTakeName);
+    memcpy(it.name, kLate, kLateName);
     it.name[5] = (char)('0' + unsaved / 10);
     it.name[6] = (char)('0' + unsaved % 10);
     it.cat = (uint8_t)lib.addCategory("REC");
@@ -2180,7 +2172,7 @@ struct SlotFile {
 // false: the card could not say, which is not the same as no file
 bool lookAt(int slot, int which, SlotFile& s) {
     s = SlotFile{};
-    char path[32];
+    char path[40];
     slotPath(path, slot, kSlotExt[which]);
     const FRESULT r = f_open(&gFile, path, FA_READ);
     if (r == FR_NO_FILE || r == FR_NO_PATH) return true;
@@ -2248,7 +2240,7 @@ bool songIn(int slot, SlotInfo& out, bool before) {
     const int now = newest(f), which = before && now >= 0 ? 1 - now : now;
     out.other = someoneElses(f);
     if (which < 0 || !f[which].whole) return false;
-    char path[32];
+    char path[40];
     slotPath(path, slot, kSlotExt[which]);
     if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
     FileSource src(gFile);
@@ -2275,7 +2267,7 @@ int Card::samplesMissing(int slot, bool left, const SampleLib& lib) {
     if (left) slot += kLeftSlots;
     const int which = mounted() && lookBoth(slot, f) ? newest(f) : -1;
     if (which < 0) return 0;
-    char path[32];
+    char path[40];
     slotPath(path, slot, kSlotExt[which]);
     if (f_open(&gFile, path, FA_READ) != FR_OK) return 0;
     FileSource src(gFile);
@@ -2586,7 +2578,7 @@ Card::Keep Card::leftIs(app::Left how) {
 static int newestRead(int slot, SlotFile f[2]) {
     const int i = newest(f);
     if (i < 0 || !f[i].marked) return i;
-    char path[32];
+    char path[40];
     slotPath(path, slot, kSlotExt[i]);
     f[i].whole = fileHolds(path, f[i].projectBytes + sizeof(SlotMark), f[i].crc, f[i].projectBytes);
     return newest(f);
@@ -2624,7 +2616,7 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
     if (at && current >= 0 && !(f[current].marked && workSeen_.is(f[current].generation, f[current].crc)) &&
         !keepEarlierWork(current))
         return false;
-    char path[32];
+    char path[40];
     slotPath(path, slot, kSlotExt[current == 0 ? 1 : 0]);
     if (openWrite(gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     const SlotMark m = markFor(latest + 1, bytes, crc);
@@ -2672,7 +2664,7 @@ app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first
     }
     const SongRead failed = s.spoilt ? SongRead::Spoilt : SongRead::Failed;
     if (s.which < 0 || !mounted()) return failed;
-    char path[32];
+    char path[40];
     slotPath(path, s.slot, kSlotExt[s.which]);
     if (f_open(&gFile, path, FA_READ) != FR_OK) return mounted() && ++s.misses < 3 ? SongRead::More : failed;
     using Part = app::ProjectReader::Part;
@@ -2733,7 +2725,7 @@ Card::Work Card::loadWork(Project& pj, Project& scratch, SampleLib& lib, WorkPla
         return Work::Loaded;
     }
     FILINFO fi;
-    char path[32];
+    char path[40];
     for (const char* ext : kSlotExt) {
         slotPath(path, kWorkSlot, ext);
         if (mounted() && f_stat(path, &fi) == FR_OK && fi.fsize != 0) return Work::Damaged;   // 0: cut as it began
@@ -2847,7 +2839,7 @@ bool Card::copyWorkAside() {
 // (app::SongLoads::goes). True: no more is lost than a load would lose, or no slot is free.
 bool Card::keepEarlierWork(int which) {
     dropRead();
-    char path[32];
+    char path[40];
     slotPath(path, kWorkSlot, kSlotExt[which]);
     SlotFile work;
     if (!gKeepBytes || !lookAt(kWorkSlot, which, work) || f_open(&gFile, path, FA_READ) != FR_OK) return false;
@@ -2905,7 +2897,7 @@ bool Card::deleteSlot(int slot) {
     SlotFile f[2];
     if (!lookBoth(slot, f)) return false;
     const int older = newestRead(slot, f) == 0 ? 1 : 0;   // what stays longest has to be the one that loads
-    char path[32];
+    char path[40];
     for (const int which : {older, 1 - older}) {
         slotPath(path, slot, kSlotExt[which]);
         const FRESULT r = f_unlink(path);

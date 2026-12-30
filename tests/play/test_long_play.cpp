@@ -247,7 +247,7 @@ struct PlayServices : HostServices {
         o.whole = recorder.whole();
     }
     SpreadRoom* recSpread() override { return spreadRoom.get(); }
-    int recKeep() override {
+    int recKeep(const char*) override {
         const HeapOpen files;
         if (recorder.state() != audio::Recorder::Done) return -1;
         size_t room = 0;

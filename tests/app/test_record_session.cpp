@@ -48,7 +48,7 @@ struct FakeRec : Recorder, CardStore {
         st.state = st.state == REC_ARMED ? REC_IDLE : REC_DONE;
     }
     void recStatus(RecStatus& out) override { out = st; }
-    int recKeep() override {
+    int recKeep(const char*) override {
         ++keeps;
         st.state = REC_IDLE;
         return keepResult;

@@ -275,11 +275,11 @@ class BoardServices : public app::Services {
         o.from = (uint8_t)recorder.windowFrom();
     }
     app::SpreadRoom* recSpread() override { return spreadRoom; }
-    int recKeep() override {
+    int recKeep(const char* song) override {
         if (recorder.state() != audio::Recorder::Done) return -1;
         size_t room = 0;
         recorder.fromTheTop(board::card.lendPool(room));
-        const int n = board::card.keepRecording(*samples, recorder.frames(), (uint32_t)AUDIO_SAMPLE_RATE);
+        const int n = board::card.keepRecording(*samples, recorder.frames(), (uint32_t)AUDIO_SAMPLE_RATE, song);
         recorder.clear();
         board::card.endLend();
         return n;
