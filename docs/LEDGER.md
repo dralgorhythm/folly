@@ -317,7 +317,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.bend | 4003 | sampler.voice bent a semitone |
 | sampler.noteon | 6611 | four sampled lanes' notes starting in one block |
 | engine.string | 4231 | PIPE, one lane struck every 8 blocks |
-| engine.string.amp | 19359 | the hit's block: a low PLUCK its ENVELOPE has brought down, struck again |
+| engine.string.amp | 19359 | the hit's block: a low PLUCK its ENVELOPE has brought down, struck again. Not the most: a second hit within its first period (31 ms at TUNE 240) lowers the rest of the line at once, about 13 % of a block |
 | engine.prism.va | 4868 | VA: SAW BASS, one lane struck every 8 blocks |
 | engine.prism.va.hicut | 5922 | the same with HI CUT 9500 Hz |
 | engine.prism.va.grit | 10113 | the same through GRIT |
