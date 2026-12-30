@@ -83,6 +83,7 @@ class CardStore {
     // The save before the newest. The two take turns, so the next save writes over it.
     virtual bool slotBefore(int slot, SlotInfo& out) { return false; }
     virtual const Project* peekBefore(int slot, int& missing) { return nullptr; }
+    virtual bool forgetLeft(int slot) { return true; }   // the song keepLeft put beside it goes
     virtual bool slotHas(int slot, const Project& pj) { return false; }
     // The card is looked through before its first write, a piece a pass. True: not done yet, and a write now would hold
     // the panel until it is.

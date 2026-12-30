@@ -2491,6 +2491,10 @@ void Ui::saveSlot() {
     }
     const int i = slot_;
     if (saveWaits_ == i) return;   // tick says so
+    if (songs_.bringsBefore(i)) {
+        say(Toast::LastSaveComing);
+        return;
+    }
     saveGoes();
     SlotInfo there;
     const bool waits = card_.checking() && !songs_.coming();   // a song on its way would be the one saved
@@ -2504,12 +2508,16 @@ void Ui::saveSlot() {
         return;
     saveWaits_ = (int8_t)i;
     savePicks_ = pick;
-    if (waits) say(Toast::ChecksThenSaves);
-    else saveGoes();
+    if (waits) {
+        say(Toast::ChecksThenSaves);
+        return;
+    }
+    justSaved_ = true;
+    savedAt_ = clock_.nowMs();
+    saveGoes();
 }
 
 // Saves what plays by now. Call at once before anything that takes the song away, or the slot.
-
 void Ui::saveGoes() {
     if (saveWaits_ < 0) return;
     int i = saveWaits_;
@@ -2518,11 +2526,18 @@ void Ui::saveGoes() {
     writeTake();
     SlotInfo prev;
     const bool had = cardSlots_.info(i, prev), own = had && i == undo_.beside.slot && onItsTape();
-    before_ = -1;
+    if (before_ == i) before_ = -1;
     // written again, the save before would be lost for nothing
     if (own && !edited() && card_.slotHas(i, clean())) {
-        justSaved_ = true;
-        savedAt_ = clock_.nowMs();
+        if (prev.left) {   // it would come in place of the song just saved
+            const bool gone = card_.forgetLeft(i);
+            cardSlots_.refresh(i);
+            if (!gone) {
+                justSaved_ = false;
+                say(cardFailure());
+                return;
+            }
+        }
         say(Toast::SavedName, pj_.name);
         return;
     }
@@ -2543,6 +2558,7 @@ void Ui::saveGoes() {
         while (i < kCardSlots && cardSlots_.has(i));
         if (!savePicks_ || why != Toast::SlotNotOurs || i >= kCardSlots) {
             memcpy(pj_.name, was, sizeof(was));
+            justSaved_ = false;
             say(why);
             return;
         }
@@ -2554,8 +2570,6 @@ void Ui::saveGoes() {
     undo_.beside.apart = false;
     markSaved();
     undo_.saved(i);
-    justSaved_ = true;
-    savedAt_ = clock_.nowMs();
     say(Toast::SavedName, pj_.name);
     if (!own || saidBefore_) return;
     saidBefore_ = true;

@@ -301,6 +301,11 @@ class HostServices : public app::Services {
     bool leftLate = false;
     int leftWrites = 0;
     uint32_t saveOf(int slot) const { return core::crc32(card[slot].data(), card[slot].size()) | 1; }
+    bool forgetLeft(int slot) override {
+        if (pulled || saveFails) return false;
+        left[slot].clear();
+        return true;
+    }
     bool slotHas(int slot, const app::Project& pj) override {
         const HeapOpen own;
         MemSink sink;
@@ -350,10 +355,17 @@ class HostServices : public app::Services {
         if (leftHow == app::Left::OnItsWay && (now || !leftLate)) storeLeft();
         return leftHow;
     }
+    // the save before, only listened to: the card has it
+    bool isBefore(int slot) const {
+        return !before[slot].empty() && leftBytes.size() == before[slot].size() + 4 &&
+            !memcmp(leftBytes.data() + 4, before[slot].data(), before[slot].size());
+    }
     virtual void storeLeft() {
         const HeapOpen own;
         std::vector<uint8_t>& to = leftFresh ? card[leftTo] : left[leftTo];
-        leftHow = pulled || saveFails ? app::Left::Failed : to == leftBytes ? app::Left::Same : app::Left::Kept;
+        leftHow = pulled || saveFails                             ? app::Left::Failed
+            : to == leftBytes || (!leftFresh && isBefore(leftTo)) ? app::Left::Same
+                                                                  : app::Left::Kept;
         if (leftHow != app::Left::Kept) return;
         to = leftBytes;
         if (leftFresh) left[leftTo].clear();
