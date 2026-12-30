@@ -397,6 +397,7 @@ void BrowseMode::loadAlt() {
 }
 
 int BrowseMode::count() const {
+    if (files_) return dig_.count();
     if (alts_) {
         const HotSet* h = p_.card().hotSet();
         return h && altRole() ? h->count(altRole()) : 0;
@@ -406,12 +407,13 @@ int BrowseMode::count() const {
 }
 
 int BrowseMode::item(int row) const {
+    if (files_) return -1;
     if (kits_ || alts_) return row >= 0 && row < count() ? row : -1;
     const int at = rows().at(row);
     return p_.isSamplerPart(p_.curSound()) ? at : presetIdAt(at);
 }
 
-bool BrowseMode::sounds() const { return !kits_ && !alts_ && !p_.isSamplerPart(p_.curSound()); }
+bool BrowseMode::sounds() const { return list() && !p_.isSamplerPart(p_.curSound()); }
 
 void BrowseMode::hears(int id, uint32_t now) {
     heardAt_ = now;
@@ -450,7 +452,7 @@ uint32_t BrowseMode::typeStamp() const {
 uint32_t BrowseMode::visit(const Bind& b) const { return b.id == Instrument && p_.ps.knobKey ? type_.visit() : 0; }
 
 bool BrowseMode::typeHere() const {
-    if (p_.ps.mode != Mode::Sound) return p_.ps.mode == Mode::Browse && !kits_ && !alts_;
+    if (p_.ps.mode != Mode::Sound) return p_.ps.mode == Mode::Browse && list();
     return SoundMode::onExcite(p_) && !p_.ps.lockOn;   // a step has no engine of its own
 }
 
@@ -551,7 +553,7 @@ DBOY_COLD void BrowseMode::rest() {
 
 void BrowseMode::fix() {
     choosing();
-    if ((vary_ || varyOn_) && (p_.ps.mode != Mode::Browse || kits_ || alts_ || lane_ != p_.curSound())) {
+    if ((vary_ || varyOn_) && (p_.ps.mode != Mode::Browse || !list() || lane_ != p_.curSound())) {
         if (variesOwn()) p_.say(Toast::VaryNotKept);
         varyOver();
     }
@@ -563,9 +565,15 @@ void BrowseMode::fix() {
         if (alts_) {
             altOn_ = -1;
             idx_ = 0;
-        } else if (!kits_) open();
+        } else if (list()) open();
     }
-    const bool smp = p_.isSamplerPart(p_.curSound()), other = smp != smp_ && !kits_ && !alts_;
+    if (files_) {
+        if (p_.ps.mode == Mode::Browse) dig_.open();
+        else dig_.shut();
+        dig_.tick();
+        return;
+    }
+    const bool smp = p_.isSamplerPart(p_.curSound()), other = smp != smp_ && list();
     // counting reads the whole library, and every pass of the main loop comes here
     if (!other && p_.ps.mode != Mode::Browse) return;
     if (other) open();
@@ -596,6 +604,8 @@ void BrowseMode::open(bool kits) {
     srole_ = 0;
     kits_ = false;
     alts_ = false;
+    if (files_) dig_.shut();
+    files_ = false;
     heardN_ = 0;
     fieldOf_[2] = -1;   // the hand starts on the sound, not where it left the field
     if (!smp_) {
@@ -630,6 +640,10 @@ void BrowseMode::catMove(int dir) {
 }
 
 void BrowseMode::move(int dir) {
+    if (files_) {
+        dig_.move(dir);
+        return;
+    }
     const int to = idx_ + dir;
     if (to < 0 || to >= count()) {
         p_.say(to < 0 ? Toast::LineStart : Toast::LineEnd);
@@ -788,10 +802,20 @@ void BrowseMode::load() {
     heardN_ = 0;
 }
 
+int BrowseMode::bankNow() const {
+    return files_ ? -3 : kits_ ? -2 : alts_ ? -1 : p_.isSamplerPart(p_.curSound()) ? srole_ : eng_;
+}
+
 void BrowseMode::setBank(int to) {
     const bool smp = p_.isSamplerPart(p_.curSound());
+    if (files_ && to != -3) dig_.shut();
+    files_ = to == -3;
     kits_ = to == -2;
     alts_ = to == -1;
+    if (files_) {
+        dig_.open();
+        return;
+    }
     if (alts_) {
         altOn_ = -1;
         idx_ = 0;
@@ -813,6 +837,11 @@ void BrowseMode::bindings(Bind b[8]) const {
     setBind(b, 0, Bank);
     setBind(b, 1, Category);
     setBind(b, 2, BrowseLane);
+    if (files_) {
+        setBind(b, 1, FileFolder);
+        for (int i = 0; i < 5; ++i) setBind(b, 3 + i, FileLetter + i);
+        return;
+    }
     setBind(b, 3, Instrument);
     setBind(b, 4, Scroll);
     setBind(b, 5, Scroll3);
@@ -822,6 +851,15 @@ void BrowseMode::bindings(Bind b[8]) const {
 
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
     const int part = p_.curSound();
+    if (isFile(bd)) {
+        dig_.cell(fileKnob(bd), c);
+        return true;
+    }
+    if (files_ && bd.id == Bank) {
+        c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE");
+        c.value.add("FILES");
+        return true;
+    }
     if (alts_) switch (bd.id) {
             case Bank:
                 c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE");
@@ -989,11 +1027,15 @@ bool BrowseMode::typeTurn(int way) {
 
 bool BrowseMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
+    if (isFile(bd)) {
+        dig_.turn(fileKnob(bd), sg);
+        return true;
+    }
     switch (bd.id) {
         case Bank: {
-            const bool smp = p_.isSamplerPart(p_.curSound());
-            const int was = kits_ ? -2 : alts_ ? -1 : smp ? srole_ : eng_;
-            const int to = clampi(was + sg, -2, smp ? soundRoleCount() : presetEngineCount());
+            const int was = bankNow();
+            const int to =
+                clampi(was + sg, -3, p_.isSamplerPart(p_.curSound()) ? soundRoleCount() : presetEngineCount());
             if (to != was) setBank(to);
             return true;
         }
@@ -1057,9 +1099,11 @@ bool BrowseMode::apply(const Bind& bd, int d) {
 
 bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
+        case FileScroll:
+        case FileScroll3: return dig_.place(value, lo, hi);
         case Bank:
-            value = kits_ ? -2 : alts_ ? -1 : p_.isSamplerPart(p_.curSound()) ? srole_ : eng_;
-            lo = -2;
+            value = bankNow();
+            lo = -3;
             hi = p_.isSamplerPart(p_.curSound()) ? soundRoleCount() : presetEngineCount();
             return true;
         case Category:
@@ -1117,7 +1161,8 @@ bool BrowseMode::key(Key k) {
         case Key::Left: move(-1); return true;
         case Key::Right: move(1); return true;
         case Key::Ok:
-            if (alts_) loadAlt();
+            if (files_) dig_.press();
+            else if (alts_) loadAlt();
             else if (kits_) loadKit();
             else load();
             return true;

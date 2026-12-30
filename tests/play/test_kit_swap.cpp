@@ -267,7 +267,7 @@ void browseKits() {
             memcpy(before, rr.pj->sounds, sizeof before);
             fxBefore = rr.pj->fx;
             key(rr, app::Key::PartK);
-            for (int i = 0; i < 30; ++i) rr.ui->turn(0, -1);
+            for (int i = 0; i < 30 && !rr.ui->browseKits(); ++i) rr.ui->turn(0, -1);
             CHECK(rr.ui->browseKits(), "ENGINE turned left lists KITS");
             // KITS stand by group
             for (int i = 0; i < app::kFactoryKitCount && rr.ui->browse().kitAt(rr.ui->browseIdx()) != 1; ++i)

@@ -15,6 +15,8 @@ namespace app {
 constexpr int kMaxSamples = 4096;   // one costs 48 B of SDRAM
 constexpr int kCardSamples = kMaxSamples - 128;   // the card's files stop here: the rest is for takes and missing ones
 constexpr int kTakePlaces = 16;   // of those, the last ones are only a take's
+constexpr int kShownSamples = 2;   // past the list: a file only looked at (FILES), and the one before it
+constexpr int kSamplePathMax = 256;   // a song's file holds no longer key
 constexpr int kMaxSampleCats = 128;   // past the end the folders share MORE; the last place is REC's
 constexpr int kSampleNameLen = 24;
 
@@ -43,7 +45,7 @@ struct SampleLib {
     int count = 0;
     // later ones (takes) are in no order. 0: all sorted
     int sortedEnd = 0;
-    SampleItem items[kMaxSamples];
+    SampleItem items[kMaxSamples + kShownSamples];
     int catCount = 0;   // cats[0] is "ALL"
     char cats[kMaxSampleCats][12];
 
@@ -51,11 +53,24 @@ struct SampleLib {
     int addCategory(const char* name);
     void sortCategories(int from);
     int foldersInMore() const { return inMore_; }
-    // For a project file: its path on the card, or "@" + a built-in one's name.
+    // For a project file: its path in Sample or FOLLY/SAMPLES, or from the card's root with a "/" first, or "@" + a
+    // built-in one's name.
     void keyOf(int i, char* out, int size) const;
     void keyWithin(int i, char* out, int size) const;   // no room: "*" (no file name has one) + the key's end
     int find(const char* key) const;   // -1: none. Ignores case
     int whole(const char* path) const;   // exact case
+    bool plays(int i) const { return i >= 0 && (i < count || (i >= kMaxSamples && i < kMaxSamples + kShownSamples)); }
+    // A file by its path from the card's root, which begins with no "/": its place in the list. One not listed joins it
+    // with `stay`, else it takes a shown place until the call after next. -1: no room, or the path is too long.
+    int fileAt(const char* path, bool stay);
+    static bool keyOfFile(const char* path, char (&key)[kSamplePathMax]);   // false: too long
+    uint32_t shows = 0;   // counts the shown ones
+    // Whether the card has a key that begins with "/": those are never in the list by themselves. Unset: no
+    bool (*onCard)(const char* key) = nullptr;
+    bool lacks(const char* key) const {   // the card, as far as is known
+        const int i = find(key);
+        return i < 0 ? !elsewhere(key) : items[i].gone;
+    }
     // Lists a path the card lacks, with no audio, so a save names it again. -1: a built-in one's name, or no room.
     int addMissing(const char* path);
     // Memory for a listed path; nullptr: full. Below 0: the last bytes back. Unset: nothing missing is listed.
@@ -91,6 +106,8 @@ struct SampleLib {
     float seconds(int i) const { return items[i].rate ? (float)items[i].length / (float)items[i].rate : 0.0f; }
 
    private:
+    bool elsewhere(const char* key) const { return key[0] == '/' && onCard && onCard(key); }
+    char shown_[kShownSamples][kSamplePathMax] = {};
     uint32_t whole_[kMaxSampleCats] = {};   // the whole name's hash: `cats` cuts it
     int inMore_ = 0;
     // Found in one walk when the list has grown. A sample's category must never change once it is in the list.

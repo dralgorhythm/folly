@@ -3,7 +3,10 @@
 #include <math.h>
 #include <stdlib.h>
 
+#include <strings.h>
+
 #include <array>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -399,6 +402,69 @@ class HostServices : public app::Services {
     std::vector<uint8_t> work;
     app::WorkPlace workAt;
     int keeps = 0;
+    // The card as folders and files: the library's own, under FOLLY/SAMPLES, and what a test adds (a path that ends in
+    // "/": an empty folder)
+    std::vector<std::string> moreFiles;
+    int64_t cardLeft = -1;
+    uint32_t cardStarts = 1;
+    std::string folderAt;
+    bool folderOpen = false;
+    template <class F>
+    void eachFile(F f) {
+        for (int i = 0; lib && i < lib->count; ++i)
+            if (lib->items[i].path && lib->items[i].path[0] != '/' && !lib->items[i].gone)
+                f("FOLLY/SAMPLES/" + std::string(lib->items[i].path));
+        for (const std::string& s : moreFiles) f(s);
+    }
+    uint32_t cardNow() override { return pulled ? 0 : cardStarts; }
+    bool openFolder(const char* path) override {
+        const HeapOpen own;
+        folderOpen = false;
+        if (!path || pulled) return false;
+        folderAt = path;
+        if (*path) folderAt += '/';
+        folderOpen = !*path;
+        eachFile(
+            [&](const std::string& s) { folderOpen |= !strncasecmp(s.c_str(), folderAt.c_str(), folderAt.size()); });
+        return folderOpen;
+    }
+    app::FilesRead readFolder(app::FileRows& rows) override {
+        const HeapOpen own;
+        if (!folderOpen || pulled) return app::FilesRead::Failed;
+        folderOpen = false;
+        std::set<std::string> had;
+        eachFile([&](const std::string& s) {
+            if (s.size() <= folderAt.size() || strncasecmp(s.c_str(), folderAt.c_str(), folderAt.size())) return;
+            const size_t slash = s.find('/', folderAt.size());
+            const std::string name = s.substr(folderAt.size(), slash - folderAt.size());
+            if (name[0] == '.' || !had.insert(name).second) return;
+            const bool wav = name.size() > 4 && !strcasecmp(name.c_str() + name.size() - 4, ".wav");
+            rows.add(name.c_str(),
+                     slash != std::string::npos ? app::FileKind::Folder
+                         : wav                  ? app::FileKind::Wav
+                                                : app::FileKind::Other);
+        });
+        return app::FilesRead::Whole;
+    }
+    int looks = 0;
+    bool lookAt(const char* path, app::FileLook& out) override {
+        ++looks;
+        out = {};
+        if (pulled) return false;
+        char key[app::kSamplePathMax];
+        const size_t n = strlen(path);
+        if (n < 5 || strcasecmp(path + n - 4, ".wav")) return true;
+        const int i = lib && app::SampleLib::keyOfFile(path, key) ? lib->find(key) : -1;
+        const bool known = i >= 0 && lib->items[i].length;
+        out.frames = known ? lib->items[i].length : 22050;
+        out.rate = known ? lib->items[i].rate : 44100;
+        out.bits = 16;
+        out.channels = 1;
+        out.bytes = 44 + 2 * out.frames;
+        return true;
+    }
+    int sampleAt(const char* path, bool stay) override { return lib && !pulled ? lib->fileAt(path, stay) : -1; }
+    int64_t bytesLeft() override { return cardLeft; }
     app::Toast cardFault = app::Toast::None;
     app::Toast cardProblem() override { return cardFault; }
     bool readsWork = true;   // false: thousands of keeps make no file

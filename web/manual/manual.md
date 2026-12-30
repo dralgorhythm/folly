@@ -80,7 +80,7 @@ You can't break anything. To start again, load `DEMO` from {{key:PROJECTS}}, or 
 
 ## first | Make a first beat
 
-1. Open {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} to `EMPTY SONG`, one step before the new songs, and press {{key:OK}}. Press {{key:HOME}}, then {{key:PLAY}}. There are no notes yet, so you hear nothing.
+1. Open {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} to `EMPTY SONG`, one step before the new songs, and press {{key:OK}}. Press {{key:HOME}}, then {{key:PLAY}}. It has no notes yet.
 2. Tap lane key 1, the kick, and press {{key:STEPS}}. {{key:SHIFT}} + {{key:STEPS}} turns the lane keys into its steps: press 1 and 5. {{key:FACE ON}} goes to the next eight: 1 and 5 again, and the kick is on every beat.
 3. {{key:SHIFT}} + lane key 3 picks the hat. Turn {{knob:STEPS/HITS}} to 7 to get seven hits, spread evenly.
 4. {{key:SHIFT}} + lane key 2 picks the clap. Give it two hits, and turn {{knob:STEPS/ROTATE}} until they answer the kick.
@@ -168,7 +168,7 @@ The ten keys under the screen are the **lanes**, one sound each. The keys on the
 
 ### Pages
 - A page key opens its page, for the lane you picked, the way you left it. The same key again goes back to the page before, and {{key:HOME}} always goes home.
-- If you only need a page for a moment, hold its key, turn a knob, and let go. This works with {{key:MIX}}, {{key:WORLD}}, {{key:STEPS}}, {{key:NOTES}}, {{key:EXCITE}}, {{key:BODY}} and {{key:COLOUR}}.
+- For a moment on a page, hold its key, turn a knob, and let go. This works with {{key:MIX}}, {{key:WORLD}}, {{key:STEPS}}, {{key:NOTES}}, {{key:EXCITE}}, {{key:BODY}} and {{key:COLOUR}}.
 - {{key:FACE BACK}} and {{key:FACE ON}} move along what a page has: the Grounds on HOME, eight steps on {{key:STEPS}}, the hits on {{key:NOTES}}, the chords on {{key:HARMONY}}, the worlds on {{key:WORLD}}, the cards on {{key:HAND}}, the slots of a song, and the shelves of {{key:SOUNDS}} and {{key:PROJECTS}}. Other pages have several **faces**, one for each dot at the bottom, and they go round those.
 - {{key:LANE UP}} and {{key:LANE DOWN}} change the lane, and the page stays.
 - {{key:OK}} says yes to whatever is marked. It never takes you to another kind of page.
@@ -183,9 +183,9 @@ The ten keys under the screen are the **lanes**, one sound each. The keys on the
 - To use {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} on just the one thing the page marks, hold it and press {{key:OK}}. That can be a step, a chord, an effect, a card, a slot of the song or a saved song.
 
 ### Knobs
-The eight knobs are the eight names on the screen. Turn slowly to go click by click, or quickly to go from end to end. A dim name does nothing right now; turn it and the screen says why.
+The eight knobs are the eight names on the screen. Turn slowly for each click, quickly for end to end. A dim name does nothing right now; turn it and the screen says why.
 
-To put a knob of a sound, an effect, the mix or a world back to its plain setting, hold {{key:CLEAR}} and turn it a little.
+{{key:CLEAR}} held while you turn puts a knob of a sound, an effect, the mix or a world back to plain.
 
 Most pages have more knobs **behind** these. Hold {{key:KNOBS}} to reach them, or tap it and they stay until you tap it again or open another page.
 
@@ -209,7 +209,7 @@ A key on its own works on the lane you picked. Hold {{key:SHIFT}} first and it w
 - {{key:COLOUR}}, {{key:MOD}}, {{key:FX}} and {{key:MIX}}: the same page for the **whole mix**, in gold.
 - {{key:HOME}}, {{key:SOUNDS}}, {{key:HAND}} and {{key:PROJECTS}}: the pages `SONG`, `KITS`, `FINDS` and `MIDI`.
 
-Some keys have another second job, or none. {{ref:sheet}} has them all. Or tap {{key:SHIFT}}, and the screen shows what every key does:
+{{ref:sheet}} has the rest. Or tap {{key:SHIFT}}, and the screen shows what every key does:
 
 {{shot:shift_map|Each key's name, and its second job under it.}}
 
@@ -234,7 +234,7 @@ The bar on the left is the volume. The bar on the right counts the bar and shows
 
 Home is where you play. Each row is a lane, with its hits from left to right.
 
-The four knobs along the top are the whole band's. The four along the bottom belong to the lane you picked and carry its number. Each one shows on the screen what it does: `ENERGY` stokes the embers, `LEVEL` lights the row, `THIN` dims the hits it rests.
+The four knobs along the top are the whole band's. The four along the bottom belong to the lane you picked and carry its number. The screen shows what each does: `ENERGY` stokes the embers, `LEVEL` lights the row, `THIN` dims the hits it rests.
 
 {{knobs:HOME}}
 
@@ -245,7 +245,7 @@ The four knobs along the top are the whole band's. The four along the bottom bel
 ### Thin a lane
 {{knob:HOME/THIN}} rests the lane's weakest hits, one more with each click: the soft ones, and those off the beat. The strongest always play.
 
-It works on steps, phrases and worlds alike. Each Ground has its own setting, so a break can be thin and the lift full. {{key:PRINT}} keeps what you hear. A lane that follows another has no `THIN` of its own: thin the lane it follows. A sample loop in `SYNC` ({{ref:sampler}}) has no hits to rest.
+It works on steps, phrases and worlds alike, and each Ground has its own setting. {{key:PRINT}} keeps what you hear. A lane that follows another has no `THIN` of its own: thin the lane it follows. A loop in `SYNC` ({{ref:sampler}}) has none to rest.
 
 ### Swing
 `SWING`, behind {{knob:HOME/TEMPO}}, pushes every second step late. {{key:HAND}} has it too.
@@ -259,7 +259,7 @@ A **Ground** is a pattern: the steps of all ten lanes, up to four worlds, and it
 - **Take it to another song**: load that song and press {{key:SHIFT}} + {{key:PASTE}} there. The Ground plays on that song's sounds, and brings its own for lanes that have none.
 - **Empty it**: {{key:SHIFT}} + {{key:CLEAR}}, twice. The sounds stay.
 
-In some Starters, Ground 2 lifts the song and Ground 3 breaks it down. Go to the break, hold {{key:FILL}} for its last bar, and go back to the lift.
+In some Starters, Ground 2 lifts the song and Ground 3 breaks it down. Hold {{key:FILL}} for the break's last bar, and go back to the lift.
 
 ## step | Steps
 
@@ -295,7 +295,7 @@ Let go and it stays picked: {{key:OK}} turns it on or off, and {{key:COPY}}, {{k
 1. Press {{key:PLAY}}, then {{key:REC}}, and tap the lanes on {{key:HOME}}. Your timing is kept.
 2. Press {{key:REC}} or {{key:STOP}} to end.
 
-For just a few hits, hold {{key:REC}} instead, and add {{key:PLAY}} to stay recording. Pressed while stopped, {{key:REC}} waits for {{key:PLAY}}. A step you play over loses its `PROB`, `ENERGY` and `RATCHET`. While the whole song plays, {{key:REC}} records your performance: {{ref:song}}.
+For a few hits, hold {{key:REC}} instead; add {{key:PLAY}} to stay recording. Pressed while stopped, {{key:REC}} waits for {{key:PLAY}}. A step you play over loses its `PROB`, `ENERGY` and `RATCHET`. While the whole song plays, {{key:REC}} records your performance: {{ref:song}}.
 
 > If you can't hear your steps: Something else plays the lane, and the screen says what. {{key:PRINT}} turns it into steps. For a phrase or another lane, {{knob:STEPS/PATTERN}} on `YOUR STEPS` brings yours back. In a world they wait underneath: {{ref:worlds}}.
 
@@ -467,17 +467,20 @@ On a synth lane you can also look by ear: {{knob:SOUNDS/BRIGHT}} goes to the nex
 
 {{shot:browse-trial|Every sound at its place: dark to bright, short to long. The numbers are your lanes.}}
 
-The big one is the sound you hear. An amber ring means it is only on trial.
+The big one is what you hear, ringed in amber while on trial.
 
 **Nearly right?** Hold {{key:KNOBS}} and turn {{knob:SOUNDS KNOBS/VARY}}: the sound you hear drifts from home, still in tune. Back to 0 and up again goes another way. {{key:OK}} keeps it.
 
 {{knobs:SOUNDS}}
 
 ### Kits and alternates
-{{key:SHIFT}} + {{key:SOUNDS}} goes to the kits. On the shelf, turn the first knob left past `ALL` for `ALTERNATES`, then `KITS`. You don't hear these as you scroll: {{key:OK}} puts one on.
+{{key:SHIFT}} + {{key:SOUNDS}} goes to the kits. On the shelf, turn the first knob left past `ALL` for `ALTERNATES`, then `KITS`. {{key:OK}} puts one on; scrolling is silent here.
 
 - `KITS` changes all ten sounds on the next bar, with the effects that go with them. Your rhythms stay, and a small kit leaves alone the lanes it has no sound for. `GROUP` goes from `CLUB` to `BEATS`, `POP`, `TAPE`, `HANDS`, and your own in `YOURS`.
 - `ALTERNATES` offers other sounds for the same job, picked to suit the kit.
+
+### Any file on the card
+Turn the first knob left past `KITS` for `FILES`: the card's folders, as a computer shows them. Stop on a WAV to hear it. {{key:OK}} opens a folder, or puts the WAV on the lane, a synth lane too. `FOLDER` goes up to the left and in to the right, and `LETTER` to the next letter. The song plays the file from where it is, so don't move it.
 
 ### Save your own
 - **A sound**: on {{key:SOUNDS}} or any sound page, hold {{key:PRINT}} and press {{key:OK}}. {{key:OK}} again saves it as `Paper Bass`, after the song. Yours is replaced, after another press; `SAVE AS` makes a new one.
@@ -569,14 +572,14 @@ The sample tells the lane its job. A bass follows the chords; a snare, a break o
 ### Slices
 {{shot:slice|A drum loop, cut at its hits.}}
 
-Put a loop on the lane. {{key:EXCITE}} has a page `SLICE`: turn {{knob:SAMPLER/MODE}} there to `STEP`. Folly cuts at the hits, and each step plays the slice in its own place. Move the steps to make a new beat out of the old one. `SYNC` leaves the loop whole, at the song's tempo.
+Put a loop on the lane. {{key:EXCITE}} has a page `SLICE`: turn {{knob:SAMPLER/MODE}} there to `STEP`. Folly cuts at the hits, and each step plays the slice in its own place. Move the steps for a new beat. `SYNC` leaves the loop whole, at the song's tempo.
 
 {{key:OK}} opens the slices one by one, and closes them. Slices belong to the sample, so every lane that plays it shares them.
 
 {{screen:SLICE EDIT|One slice}}
 
 ### Loops
-On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}} and {{knob:SAMPLER/END}} around the part to repeat. If the join clicks, turn up {{knob:SAMPLER/XFADE}}, or let {{knob:SAMPLER/AUTO}} find a better place. {{knob:SAMPLER/LOOP IN}} plays what comes before the loop once, so an endless note keeps its real attack.
+On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}} and {{knob:SAMPLER/END}} around the part to repeat. If it clicks, turn up {{knob:SAMPLER/XFADE}}, or let {{knob:SAMPLER/AUTO}} find a better place. {{knob:SAMPLER/LOOP IN}} plays what comes before the loop once, so an endless note keeps its real attack.
 
 ## recording | Recording
 
@@ -1030,9 +1033,9 @@ These work on every channel, with nothing to teach. The exception is a program c
 The card must be FAT32, with a Master Boot Record. A card of 32 GB or less is sold that way. One of 64 GB or more has to be formatted first, which erases it:
 
 - **On a Mac**: open Disk Utility, choose Show All Devices in the View menu, and pick the card itself, not the name below it. Erase it with the format MS-DOS (FAT) and the scheme Master Boot Record.
-- **On Windows**: right-click the card, choose Format, and pick FAT32. If FAT32 is not in the list, as with a bigger card, use a smaller one.
+- **On Windows**: right-click the card, choose Format, and pick FAT32. If it is not in the list, use a smaller card.
 
-With a card it cannot use, Folly starts, plays the demo and says what is wrong. You can take the card out and put it back while the music plays.
+With a card it cannot use, Folly starts, plays the demo and says what is wrong. You can take the card out while the music plays.
 
 ### What is on it
 - `FOLLY`: everything that came with Folly. An update replaces this folder, so keep nothing of your own in it.
@@ -1044,14 +1047,14 @@ With a card it cannot use, Folly starts, plays the demo and says what is wrong. 
 Folly writes only in `MY FOLLY`, `Sample/REC` and `Export`, and checks every save. Make a backup all the same.
 
 ### Your own samples
-Folly lists them when it starts, and when you put the card back with nothing playing. Folders inside folders are read too. Folders of the same name show as one, and files in no folder are under `NO FOLDER`.
+Folly lists them when it starts, and when you put the card back with nothing playing, folders inside folders too. Folders of one name show as one; files in no folder are under `NO FOLDER`.
 
 There is room for {{n:samples}} samples in {{n:sample folders}} folders, Folly's own among them. Folly says at the start what it left out.
 
 ### Your own phrases
 Folly reads them when it starts and each time you load a song, and fits them to that song's key.
 
-A MIDI file of chords brings its chords too. Pick it on {{key:STEPS}} to see them on the screen, and press {{key:OK}} to make them this Ground's chords.
+A MIDI file of chords brings its chords too: pick it on {{key:STEPS}} to see them, and {{key:OK}} makes them this Ground's.
 
 ### The first save
 {{install:THE FIRST SAVE}}

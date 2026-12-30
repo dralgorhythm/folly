@@ -4046,7 +4046,7 @@ void Ui::tick() {
         CardDef own;
         if (const CardDef* d = cardOf(pj_, tp_.cardRefused, own)) say(Toast::NameDoesNothing, d->name);
     }
-    const bool shelf = ps.mode == Mode::Browse && !browseMode_.kits() && !browseMode_.alts();
+    const bool shelf = ps.mode == Mode::Browse && !browseMode_.kits() && !browseMode_.alts() && !browseMode_.files();
     if (!shelf) previewPending_ = -1;
     // the shelf is left, or another lane is on it: the lane gets its own sound back
     if (trying_ >= 0 && (!shelf || trying_ != curSound() || browseMode_.heard(0) < 0)) {

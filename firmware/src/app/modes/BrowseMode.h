@@ -10,11 +10,13 @@
 #include "app/PanelState.h"
 #include "app/Picker.h"
 #include "app/Roles.h"
+#include "app/modes/Dig.h"
 #include "app/modes/ModeController.h"
 
 namespace app {
 
-// SOUNDS: presets (a synth lane) or samples (a sampler lane). Left of ALL on the ENGINE knob: ALTERNATES, then KITS.
+// SOUNDS: presets (a synth lane) or samples (a sampler lane). Left of ALL on the ENGINE knob: ALTERNATES, KITS, then
+// FILES (app/modes/Dig.h).
 // ALTERNATES: the project's kit's sounds for the lane's role, held in RAM (app/HotSet.h); OK puts one on the lane on
 // the bar. KITS: the factory's, then the card's; OK swaps every lane's sound and the effects (app/KitSwap.h). The last
 // row, KEEP AS KIT, writes the song's to the card. The small ring twice deletes a kept kit; UNDO straight after puts it
@@ -43,11 +45,17 @@ class BrowseMode final : public ModeController {
         Bright,
         Length,
         LaneRole,
-        Vary
+        Vary,
+        FileFolder,   // FILES' knobs, in Dig::Knob's order
+        FileLetter,
+        FileScroll,
+        FileScroll3,
+        FileOk,
+        FileRoom
     };
 
     static constexpr uint32_t kAskMs = 4000;   // a second press answers within this
-    explicit BrowseMode(Panel& p) : p_(p) {}
+    explicit BrowseMode(Panel& p) : dig_(p), p_(p) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
@@ -55,7 +63,9 @@ class BrowseMode final : public ModeController {
     bool toKeep();   // to KITS' last row, with a name; false: not on KITS, or no card
     bool naming() const { return kits_ && keepRow(idx_); }
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
-    bool clicks(const Bind& b) const override { return b.id == Scroll || b.id == Scroll3; }
+    bool clicks(const Bind& b) const override {
+        return b.id == Scroll || b.id == Scroll3 || b.id == FileScroll || b.id == FileScroll3;
+    }
     bool key(Key k) override;
     uint32_t visit(const Bind& b) const override;
     void rest() override;
@@ -67,9 +77,11 @@ class BrowseMode final : public ModeController {
     int role() const {
         return smp_ ? (srole_ <= 0 ? 0 : (int)soundRoleAt(srole_ - 1)) : cat_ <= 0 ? 0 : (int)soundRoleAt(cat_ - 1);
     }
-    int idx() const { return idx_; }
+    int idx() const { return files_ ? dig_.row() : idx_; }
     bool kits() const { return kits_; }
     bool alts() const { return alts_; }
+    bool files() const { return files_; }
+    const Dig& dig() const { return dig_; }
     int altRole() const;   // 0: none
     const HotSound* alt(int row) const;
     int altOn() const { return altOn_; }   // -1: none
@@ -139,7 +151,11 @@ class BrowseMode final : public ModeController {
     bool kitBack();
     void keepNamed();
     void loadAlt();
-    void setBank(int to);   // -2 KITS, -1 ALTERNATES, 0 ALL, then each engine (or role)
+    void setBank(int to);   // -3 FILES, -2 KITS, -1 ALTERNATES, 0 ALL, then each engine (or role)
+    int bankNow() const;
+    bool list() const { return !files_ && !kits_ && !alts_; }   // the lane's own shelf
+    static bool isFile(const Bind& b) { return b.id >= FileFolder && b.id <= FileRoom; }
+    static Dig::Knob fileKnob(const Bind& b) { return (Dig::Knob)(b.id - FileFolder); }
     int factoryKits() const;
     int allKits() const;
     int groupOf(int kit) const;
@@ -155,6 +171,8 @@ class BrowseMode final : public ModeController {
     const SampleRows& rows() const;
     int sampleRow(int i) const;   // 0 also when it is not in the list
 
+    Dig dig_;
+    bool files_ = false;
     Panel& p_;
     int16_t heard_[kHeard] = {};
     uint8_t heardN_ = 0;

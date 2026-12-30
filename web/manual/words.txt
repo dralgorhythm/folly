@@ -395,8 +395,8 @@ LOW CUT: Keeps low notes out of it.
 DIFFUSION: The model's own knob, under its own name: EARLY on ROOM, SHIMMER on CLOUD.
 
 [SOUNDS]
-ENGINE: One engine's sounds, or ALL. Left past ALL are KITS and ALTERNATES.
-ROLE: One kind of sound: kicks, basses, pads and so on. On a sampler lane it also reaches KITS and ALTERNATES.
+ENGINE: One engine's sounds, or ALL. Left past ALL are ALTERNATES, KITS and FILES.
+ROLE: One kind of sound: kicks, basses, pads and so on. On a sampler lane it also reaches ALTERNATES, KITS and FILES.
 CATEGORY: One folder of samples.
 LANE: The lane that gets the sound.
 TYPE: Hold KNOBS and turn it to change the lane to samples, or to another engine.

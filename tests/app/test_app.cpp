@@ -7338,6 +7338,97 @@ static void testRecord() {
 }
 
 // A card's 2,500 samples in two moves
+// FILES on SOUNDS
+static void testFiles() {
+    Rig r;
+    static std::vector<std::string> room;
+    room.reserve(8);
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 ? room.emplace_back((size_t)bytes, 0).data() : nullptr; };
+    r.sv.lib = r.lib;
+    r.sv.moreFiles = {"A/one.wav", "A/Two.wav", "A/more.txt", "b/deep/x.wav", "Sample/Mine/Own.wav", "zed.wav"};
+    const Dig& d = r.ui->browse().dig();
+    const auto pass = [&](int n) {
+        for (; n > 0; --n) {
+            r.sv.now += 20;
+            r.ui->tick();
+        }
+    };
+    const auto at = [&] { return d.count() ? std::string(d.name(d.row())) : std::string("-"); };
+    r.ui->layerDown(2);
+    r.ui->layerUp(2);
+    r.key(Key::PartK);
+    for (int i = 0; i < 40; ++i) r.turn(0, -1);
+    pass(3);
+    ok(d.count() == 4 && at() == "A" && r.val(0) == "FILES" && r.val(1) == "THE CARD",
+       "FILES is the last stop left: the card's root");
+    r.key(Key::Right);
+    r.key(Key::Right);
+    r.key(Key::Right);
+    ok(at() == "zed.wav", "folders come first");
+    r.turn(1, 1);
+    pass(20);
+    ok(has(r.toast(), "NOT A FOLDER") && r.sv.auditions.size() == 1, "a file is no folder, and is heard");
+    r.turn(4, -9);
+    pass(20);
+    r.turn(1, 1);
+    pass(20);
+    ok(at() == "more.txt" && r.val(1) == "A" && d.kind(0) == FileKind::Folder, "FOLDER to the right opens it");
+    const size_t heard = r.sv.auditions.size();
+    r.key(Key::Ok);
+    ok(has(r.toast(), "NOT A WAV") && r.sv.auditions.size() == heard, "what is no WAV does nothing");
+    r.key(Key::Right);
+    r.key(Key::Right);
+    pass(10);
+    ok(at() == "Two.wav" && r.sv.auditions.size() > heard, "a file rested on is heard");
+    const int listed = r.lib->count;
+    r.key(Key::Right);
+    ok(has(r.toast(), "LAST"), "the end says so");
+    const std::unique_ptr<Project> was(new Project(*r.pj));
+    const UnitId engine = r.pj->sounds[2].engine;
+    r.key(Key::Ok);
+    char key[64];
+    r.lib->keyOf(r.pj->sounds[2].params[0], key, sizeof key);
+    ok(engine != core::unit::Sampler && r.pj->sounds[2].engine == core::unit::Sampler && !strcmp(key, "/A/Two.wav") &&
+           r.lib->count == listed + 1 && at() == "Two.wav",
+       "three bars puts it on a synth lane, and the page stays");
+    pass(3);
+    r.key(Key::SongK);
+    ok(!memcmp((const void*)r.pj, (const void*)was.get(), sizeof(Project)), "one UNDO takes it all back");
+    r.key(Key::Ok);
+    pass(3);
+    ok(r.lib->count == listed + 1, "a second time lists nothing");
+    r.turn(1, -1);
+    pass(20);
+    ok(at() == "A" && r.val(1) == "THE CARD", "FOLDER to the left goes up, onto the folder it left");
+    r.turn(1, -1);
+    ok(has(r.toast(), "NO FOLDER ABOVE"), "the root is the top");
+    r.turn(3, 1);
+    pass(3);
+    ok(at() == "b", "LETTER goes to the next one");
+    r.key(Key::Ok);
+    pass(20);
+    ok(at() == "deep", "three bars opens a folder");
+    r.home();
+    pass(3);
+    ok(d.state() == Dig::State::Shut, "gone from the page, the rows go");
+    r.sv.pulled = true;
+    r.key(Key::PartK);
+    for (int i = 0; i < 40; ++i) r.turn(0, -1);
+    pass(3);
+    ok(d.state() == Dig::State::NoCard, "no card");
+    r.key(Key::Ok);
+    r.sv.pulled = false;
+    ++r.sv.cardStarts;
+    pass(3);
+    ok(at() == "deep" && r.val(1) == "b", "the card is back: the same folder, the same row");
+    r.sv.moreFiles = {"zed.wav"};
+    ++r.sv.cardStarts;
+    pass(3);
+    ok(at() == "zed.wav" && r.val(1) == "THE CARD", "another card opens at its root");
+    r.turn(0, 1);
+    ok(r.ui->browseKits(), "KITS is the next stop");
+}
+
 static void testSampleBrowser() {
     struct Card : Rig {
         std::deque<std::string> paths;
@@ -7853,7 +7944,7 @@ static void testSampleBrowser() {
         for (int c = 1; c < r.lib->catCount; ++c) {
             if (r.lib->catFirst(c) < 0) continue;
             r.turn(0, -40);
-            r.turn(0, 2);
+            r.turn(0, 3);
             r.turn(1, -40);
             while (r.ui->browseCat() < c) r.turn(1, 1);
             for (int d : {1, -1})
@@ -8598,6 +8689,7 @@ static void testTypeOnExcite() {
         r.home();
         r.key(Key::PartK);
         r.turn(0, -40);
+        r.turn(0, 1);
         pass(r, 300);
         ok(r.ui->browseKits(), "(KITS)");
         r.key(Key::Flt1);
@@ -12593,7 +12685,7 @@ static void testKeepKit() {
     r.home();
     const Ground before = r.pj->grounds[r.tp.pat];
     r.key(Key::PartK);
-    for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);
+    for (int i = 0; i < 30 && !r.ui->browseKits(); ++i) r.ui->turn(0, -1);
     ok(r.ui->browseKits() && r.ui->browseCount() == kFactoryKitCount + 2,
        "KITS lists the factory's, the card's one, and a last row");
     for (int i = 0; i < 40; ++i) r.key(Key::Right);
@@ -12688,7 +12780,7 @@ static void testKeepKit() {
     ok(b.count() == n && !has(r.toast(), "KEPT"), "a failed write keeps nothing and says so: " + r.toast());
     Rig w;
     w.key(Key::PartK);
-    for (int i = 0; i < 30; ++i) w.ui->turn(0, -1);
+    for (int i = 0; i < 30 && !w.ui->browseKits(); ++i) w.ui->turn(0, -1);
     ok(w.ui->browseKits() && w.ui->browseCount() == kFactoryKitCount,
        "with no card's bank there is nothing to keep to, and no row");
 }
@@ -12699,7 +12791,7 @@ static void testKeptNamesTheSong() {
     r.sv.withKits();
     strcpy(r.pj->name, "NEW SONG");
     r.key(Key::PartK);
-    for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);
+    for (int i = 0; i < 30 && !r.ui->browseKits(); ++i) r.ui->turn(0, -1);
     r.marked(Key::Add);
     const std::string kit = r.ui->browseKitName(r.ui->browseIdx());
     ok(kit != "NEW SONG" && kit.size() > 4 && !strcmp(r.pj->name, "NEW SONG"),
@@ -12725,7 +12817,7 @@ static void testKitGroups() {
     card("FROM LATER", 200);
     r.home();
     r.key(Key::PartK);
-    for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);
+    for (int i = 0; i < 30 && !r.ui->browseKits(); ++i) r.ui->turn(0, -1);
     const BrowseMode& b = r.ui->browse();
     const auto name = [&] { return std::string(r.ui->browseKitName(r.ui->browseIdx())); };
     const auto value = [&](int i) {
@@ -13573,6 +13665,7 @@ int main() {
     testRecord();
     testKeptBesideATake();
     testSampleBrowser();
+    testFiles();
     testRecordFixes();
     testNames();
     testTypes();

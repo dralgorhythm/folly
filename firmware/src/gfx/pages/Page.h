@@ -168,6 +168,7 @@ void drawStepMode(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 const Backdrop* houseBackdrop();
 void drawSound(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawFiles(Canvas&, const Ui&, uint32_t acc);   // drawBrowse, on FILES
 void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawInfo(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);

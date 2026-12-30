@@ -32,6 +32,18 @@ the first 3 seconds of a long sample are read.
 SOUNDS on a sampler lane is the same list, where only OK (three bars) loads. It keeps a folder for each lane, apart from the knob's. Where CATEGORY's
 folder has no sample of the chosen ROLE it goes to ALL by itself, and back at the next role that has one there.
 
+## FILES
+
+The leftmost stop of SOUNDS' first knob, on any lane: the card's own folders (`app/modes/Dig.h`, `app/roles/CardFiles.h`). Folders come first, then
+files, A to Z; hidden files stay out. A row rested on is heard, from the audition buffer, without joining the list (`SampleLib::fileAt`).
+Three bars opens a folder, or puts a WAV on the lane: a synth lane becomes a sampler lane, in one UNDO. The file joins the list then, and stays until
+the next start.
+
+- A file in `Sample` or `FOLLY/SAMPLES` has the key it always had. One from elsewhere is stored with a `/` and its path from the card's root. An older
+  release keeps that name and plays nothing for it.
+- A folder is read a few ms a pass, into the workroom behind the card check's part: about 3,400 names. What doesn't fit is left out: ONLY # FILES FIT.
+- CARD ROOM is known once the card's check has counted it.
+
 ## Roles
 
 A sample's role comes from its folder's `TAGS.TXT`, else from the last word of the folder's name (`KICK`, `ATTIC SNARE`, `Hats`). `TAGS.TXT` has one

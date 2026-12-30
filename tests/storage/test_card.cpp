@@ -4875,6 +4875,111 @@ static void testFullStart() {
 
 // A song whose samples are not on the card keeps their paths, slices, loop points and locks through SAVE, a copy, the
 // kept work and a kit; with the folder back it plays them.
+// FILES: the card as it is, and a sample from outside /Sample in a song
+static void testFiles() {
+    baseCard();
+    CHECK(boot());
+    for (const char* d : {"MUSIC", "MUSIC/kicks", "MUSIC/Zither", "MUSIC/.Trash", "Sample/Mine"})
+        CHECK(f_mkdir(d) == FR_OK);
+    wav("MUSIC/kicks/Deep.wav", 1000, 5000);
+    wav("MUSIC/kicks/deaf.WAV", 2000, 200000);
+    wav("MUSIC/kicks/Third.wav", 3000, 700);
+    wav("MUSIC/top.wav", 500, 700);
+    wav("MUSIC/._top.wav", 500, 700);
+    wav("Sample/Mine/Own.wav", 700, 700);
+    putFile("MUSIC/kicks/broken.wav", {1, 2, 3, 4});
+    putFile("MUSIC/Notes.txt", {65, 66, 67});
+    const std::string tags = "Deep.wav\tKICK\t-\t-\t-\t-\t-6.0\n";
+    putFile("MUSIC/kicks/TAGS.TXT", {tags.begin(), tags.end()});
+    const auto start = [] {
+        CHECK(boot());
+        new (lib) SampleLib;
+        static std::vector<int16_t> built(kFactoryFrames);
+        buildFactorySamples(*lib, built.data(), built.size());
+        board::card.indexSamples(*lib);
+    };
+    start();
+    alignas(8) static uint8_t room[1024];
+    app::FileRows rows;
+    const auto read = [&](const char* folder, size_t bytes = sizeof room) {
+        rows.begin(room, bytes);
+        std::string all;
+        if (!board::card.openFolder(folder)) return std::string("shut");
+        app::FilesRead r;
+        while ((r = board::card.readFolder(rows)) == app::FilesRead::More) {}
+        if (r == app::FilesRead::Failed) return std::string("failed");
+        for (int i = 0; i < rows.count(); ++i)
+            all += std::string(i ? " " : "") + "dwo"[(int)rows.kind(i)] + ":" + rows.name(i);
+        return all;
+    };
+    CHECK(read("MUSIC") == "d:kicks d:Zither o:Notes.txt w:top.wav" && !rows.cut());
+    CHECK(read("MUSIC/kicks") == "w:broken.wav w:deaf.WAV w:Deep.wav o:TAGS.TXT w:Third.wav");
+    CHECK(read("MUSIC/Zither").empty() && read("MUSIC/none") == "shut");
+    CHECK(read("MUSIC", 32) == "d:kicks d:Zither" && rows.cut());
+    CHECK(read("").find("d:MUSIC") != std::string::npos);
+
+    app::FileLook look;
+    CHECK(board::card.fileLook("MUSIC/kicks/Deep.wav", look) && look.frames == 5000 && look.bits == 16 &&
+          look.channels == 1);
+    CHECK(board::card.fileLook("MUSIC/kicks/broken.wav", look) && !look.frames && look.bytes == 4);
+    CHECK(!board::card.fileLook("MUSIC/kicks/none.wav", look));
+
+    // looked at, not listed
+    const int listed = lib->count;
+    const auto hear = [&](int i) {
+        board::Card::Load r;
+        do r = board::card.auditionSome(*lib, i);
+        while (r == board::Card::Load::More);
+        return r == board::Card::Load::Ok ? (int)lib->items[i].data[10] : -1;
+    };
+    const int deep = lib->fileAt("MUSIC/kicks/Deep.wav", false);
+    CHECK(hear(deep) == 1000 && lib->count == listed && lib->plays(deep) && !strcmp(lib->items[deep].name, "Deep"));
+    const int16_t* const sounds = lib->items[deep].data;
+    // two more before it is read: the newest is heard, and what still sounds is not written over
+    const int deaf = lib->fileAt("MUSIC/kicks/deaf.WAV", false);
+    CHECK(deaf != deep && board::card.auditionSome(*lib, deaf) == board::Card::Load::More);
+    lib->fileAt("MUSIC/kicks/broken.wav", false);
+    const int third = lib->fileAt("MUSIC/kicks/Third.wav", false);
+    CHECK(third == deaf && hear(third) == 3000 && lib->items[third].length == 700 && sounds[10] == 1000);
+    CHECK(hear(lib->fileAt("MUSIC/kicks/broken.wav", false)) == -1);
+    CHECK(hear(lib->fileAt("MUSIC/kicks/deaf.WAV", false)) == 2000);
+    CHECK(lib->fileAt("sample/mine/own.wav", false) == lib->find("Mine/Own.wav"));
+
+    // a folder half read, and the card is written to
+    rows.begin(room, sizeof room);
+    CHECK(board::card.bytesLeft() == -1 && board::card.openFolder("MUSIC/kicks"));
+    makeDefaultProject(*pj);
+    pj->sounds[1].engine = core::unit::Sampler;
+    const int own = lib->fileAt("MUSIC/kicks/Deep.wav", true);
+    CHECK(own == listed && lib->count == listed + 1 && lib->fileAt("MUSIC/kicks/Deep.wav", false) == own);
+    CHECK(!lib->items[own].gone && board::card.ensureLoaded(*lib, own) == board::Card::Load::Ok);
+    CHECK(lib->items[own].level == -12 && lib->items[own].role == (uint8_t)app::Role::Kick);
+    pj->sounds[1].params[0] = (int16_t)own;
+    CHECK(board::card.saveSlot(1, *pj, *lib));
+    app::FilesRead rest;
+    do rest = board::card.readFolder(rows);
+    while (rest == app::FilesRead::More);
+    CHECK(rest == app::FilesRead::Whole && rows.count() == 5);
+    DWORD clusters = 0;
+    FATFS* fat = nullptr;
+    CHECK(f_getfree("", &clusters, &fat) == FR_OK && board::card.bytesLeft() == (int64_t)clusters * fat->csize * 512);
+
+    int missing = -1;
+    start();
+    CHECK(board::card.samplesMissing(1, false, *lib) == 0);
+    CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 0);
+    char key[64];
+    lib->keyOf(pj->sounds[1].params[0], key, sizeof key);
+    CHECK(!strcmp(key, "/MUSIC/kicks/Deep.wav"));
+    CHECK(board::card.ensureLoaded(*lib, pj->sounds[1].params[0]) == board::Card::Load::Ok);
+    CHECK(f_unlink("MUSIC/kicks/Deep.wav") == FR_OK);
+    start();
+    CHECK(board::card.samplesMissing(1, false, *lib) == 1);
+    CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 1);
+    lib->keyOf(pj->sounds[1].params[0], key, sizeof key);
+    CHECK(!strcmp(key, "/MUSIC/kicks/Deep.wav"));
+}
+
 static void testMissingSamples() {
     baseCard();
     CHECK(boot());
@@ -5152,6 +5257,7 @@ void testCard() {
     testTakes();
     testFullCache();
     testMissingSamples();
+    testFiles();
     testSongInParts();
     testStripRoom();
     testPowerCuts();

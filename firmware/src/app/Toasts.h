@@ -329,6 +329,11 @@
     X(FileUnreadable, "FILE UNREADABLE") \
     X(PickedSample, "#/# @") \
     X(TooLongForWeb, "TOO LONG FOR WEB") \
+    X(NotAFolder, "NOT A FOLDER") \
+    X(NoFolderAbove, "NO FOLDER ABOVE") \
+    X(NotAWav, "NOT A WAV") \
+    X(PathTooLong, "PATH TOO LONG") \
+    X(FilesFit, "ONLY # FILES FIT") \
     /* effects, filters, the CPU governor */ \
     X(FxReset, "@ RESET") \
     X(NoEffectInPlace, "NO EFFECT HERE YET") \

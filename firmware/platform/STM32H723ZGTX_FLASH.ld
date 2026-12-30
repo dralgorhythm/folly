@@ -282,7 +282,7 @@ SECTIONS
     . += 32;   /* (nobody's: the SDRAM's own first address is a number the sound's code compares with) */
     */src/gfx/*(.bss .bss.*)
     */src/board/Diag.cpp.*(.bss.*13writeDiagFile*)
-    */src/board/Card.cpp.*(.bss.*gCheckE .bss.*7gPlayedE .bss.*19finishPresetReplace* .bss.*11readFolders*
+    */src/board/Card.cpp.*(.bss.*gCheckE .bss.*7gPlayedE .bss.*19finishPresetReplace* .bss.*11readFolders* .bss.*10readFolder* .bss.*7gFolderE
                            .bss.*11CardPresets9writeFile* .bss.*7hasLeft*3dir .bss.*13loadBackdrops*3dir
                            .bss.*11listPhrases*3sub .bss.*11listPhrases*3dir .bss.*9beginKits*3dir)
     */src/board/Card.cpp.*(.bss.*L5gFileE .bss.*5gSongE .bss.*L7gSampleE .bss.*L7gExportE .bss.*L5gPackE .bss.*L9gKeepFileE .bss.*11gExportPathE .bss.*7ownPath*4path .bss.*8folderAt*)

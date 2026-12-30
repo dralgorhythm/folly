@@ -1486,8 +1486,8 @@ int samplesMissing(ByteSource& src, const SampleLib& lib) {
         int missing = 0;
         char key[256];
         for (int e = 0; e < n && c.left && in.ok && missing < kMissingMost; ++e) {
-            const int old = getSample(c, key), at = old < 0 || old >= kMaxSamples ? 0 : lib.find(key);
-            missing += at < 0 || lib.items[at].gone;
+            const int old = getSample(c, key);
+            missing += old >= 0 && old < kMaxSamples && lib.lacks(key);
         }
         return in.ok ? missing : 0;
     }

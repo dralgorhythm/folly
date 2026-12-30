@@ -64,6 +64,12 @@ class Card {
     Load loadSome(app::SampleLib& lib, int i);
     // As loadSome, into the audition buffer unless it is in the cache; the next one overwrites it.
     Load auditionSome(app::SampleLib& lib, int i);
+    // app::CardFiles
+    uint32_t now();
+    bool openFolder(const char* path);
+    app::FilesRead readFolder(app::FileRows& rows);
+    bool fileLook(const char* path, app::FileLook& out);
+    int64_t bytesLeft();
     bool reading() const;   // ask again on the next pass
     // Every sample a project uses, in a cache with nothing else but takes no card has. Call with the sound stopped.
     void loadProjectSamples(app::SampleLib& lib, const app::Project& pj);

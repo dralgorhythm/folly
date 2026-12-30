@@ -107,7 +107,7 @@ template <class Run>
 void chooseKit(Run&& run) {   // from SOUNDS: it comes on its bar
     Rig& r = *gR;
     r.key(Key::PartK);
-    for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);   // PAGE: KITS
+    for (int i = 0; i < 30 && !r.ui->browseKits(); ++i) r.ui->turn(0, -1);   // PAGE: KITS
     for (int i = 0; i < kFactoryKitCount && r.ui->browse().kitAt(r.ui->browseIdx()) != 2; ++i) r.key(Key::Right);
     run(60);
     r.ui->keyDown(Key::Ok);

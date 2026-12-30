@@ -12,7 +12,7 @@ static_assert(kSampleBars <= kWaveCols, "a sample's bars fit one kept wave");
 constexpr uint32_t kLooks = 64;
 
 const app::SampleItem* loaded(const app::SampleLib* lib, int i) {   // the audio may load after the page is opened
-    return lib && i >= 0 && i < lib->count && lib->items[i].data && lib->items[i].length > 1 ? &lib->items[i] : nullptr;
+    return lib && lib->plays(i) && lib->items[i].data && lib->items[i].length > 1 ? &lib->items[i] : nullptr;
 }
 
 }   // namespace
