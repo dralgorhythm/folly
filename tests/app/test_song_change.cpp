@@ -993,6 +993,36 @@ static void testStopMeanwhile() {
     r.to(8);
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
+// STOP loads the song that waits, another one is loaded after it, and later the first is chosen again.
+static void testChosenAgainAfterStop() {
+    for (const int wait : {0, 1, 40}) {
+        Rig r;
+        const auto stop = [&] {
+            r.ui->keyDown(Key::Stop);
+            r.ui->keyUp(Key::Stop);
+            for (int b = 0; b < 8; ++b) r.block();
+        };
+        makeSong(*r.made, kNew);
+        strcpy(r.made->name, "THIRD ONE");
+        r.sv.saveSlot(4, *r.made);
+        rowSlotInsert(*r.pj, 0, 0);
+        r.pj->row[0].times = 4;
+        r.tp.songPlaying = 1;
+        r.play();
+        r.to(5);
+        r.load(3);
+        for (int b = 0; b < wait; ++b) r.block();
+        stop();
+        ok(r.ui->loadedSlot() == 3, "(STOP loads it)");
+        r.load(4);
+        ok(r.ui->loadedSlot() == 4, "(another one after it)");
+        r.play();
+        r.to(5);
+        r.load(3);
+        r.to(5 + 16 * 9);
+        ok(r.ui->loadedSlot() == 3, "chosen again, it comes: " + r.toast());
+    }
+}
 
 // What the hand posts after PLAY is the new song's, and what waited in the old one goes with it.
 static void testTapePlays() {
@@ -3090,6 +3120,7 @@ static void everything() {
     testPulled();
     testCardOutAgain();
     testStopMeanwhile();
+    testChosenAgainAfterStop();
     testTapePlays();
 }
 

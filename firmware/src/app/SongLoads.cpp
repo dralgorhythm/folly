@@ -399,8 +399,10 @@ void SongLoads::tick() {
             host_.undoNow(again);
             return;
         }
+        const bool wire = n.wire;
         p.slot_ = n.slot;
-        load(n.wire);
+        n = Next();
+        load(wire);
         return;
     }
     if (n.posted) return;

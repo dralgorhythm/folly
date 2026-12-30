@@ -2671,6 +2671,7 @@ app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first
         s.reader = app::ProjectReader();
         s.fell = true;
     }
+    s.reader.pauses();
     return SongRead::More;
 }
 app::SongRead Card::readSong(int slot, bool left, Project& into, SampleLib& lib, int& missing, bool first) {

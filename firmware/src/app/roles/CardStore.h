@@ -42,8 +42,8 @@ struct WorkPlace {
 // Same: the card had just that already.
 enum class Left : uint8_t { OnItsWay, Kept, Same, Failed };
 
-// Whole: `into` is the song. Failed: it can't be read, and `into` is as it was. Spoilt: the same, and `into` is
-// nothing.
+// Whole: `into` is the song. Failed: it can't be read, and since the read last began (it does again after
+// another song's) `into` was not written. Spoilt: the same, and `into` is nothing.
 enum class SongRead : uint8_t { More, Whole, Failed, Spoilt };
 
 // Taken: a kit from the release or a computer has the name.

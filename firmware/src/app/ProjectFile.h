@@ -104,6 +104,9 @@ class ProjectReader {
     uint32_t at() const { return at_; }
     int missing() const { return missing_; }
 
+    // Call before anything else may read a song or a kit: it may name what this file put in the list.
+    void pauses() { added_ = 0; }
+
    private:
     void table(void* section, Project& into, SampleLib* lib);
     Part bad(SampleLib* lib);
