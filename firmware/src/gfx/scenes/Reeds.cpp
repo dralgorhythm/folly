@@ -116,6 +116,7 @@ void reeds(Canvas& cv, const Crop& c, const Stand& s, const Moves& m, uint32_t l
             const int d = open || i < n - 1 - i ? i : n - 1 - i, up = d > 6 ? 2 : d > 2 ? 1 : 0;
             lo[i] = (int16_t)(kFoot - (box ? 0 : up - (int)(scatter((from + i) / 6) & 1u)) * kPx);
             hi[i] = (int16_t)(kFoot + (box ? 5 : 3) * kPx);
+            gColumns.pick[i] = 0;   // one colour, but it is in the command's signature
         }
         cv.columns(from * kPx, lo, hi, gColumns.pick, n, c.ground, c.ground, kPx);
         for (int i = 0; i < n; ++i) {
