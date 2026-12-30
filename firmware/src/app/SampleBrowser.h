@@ -147,8 +147,12 @@ class SampleBrowser {
 
     // ---- the audition: the first detent is heard at once, a fast turn only where it stops, as each can read the card
     // (tens of ms) while the main loop waits. Both return why it stayed silent.
-    ToastMsg auditionSoon(int sample) {
+    // `lane` >= 0: it plays there in place of its own sample, until tryOver (SamplePreview::trySample).
+    ToastMsg auditionSoon(int sample, int lane = -1, int preset = -1) {
         const uint32_t now = clock_.nowMs();
+        if (lane != tryLane_) tryOver();
+        tryLane_ = (int8_t)lane;
+        tryPreset_ = (int16_t)preset;
         if (auditionWait_ < 0 && (int32_t)(now - auditionLast_) >= (int32_t)kPreviewDelayMs) return auditionGo(sample);
         auditionWait_ = sample;
         auditionAt_ = now + kPreviewDelayMs;
@@ -160,6 +164,13 @@ class SampleBrowser {
         return ToastMsg{};
     }
     int auditionWaiting() const { return auditionWait_; }
+    int tries() const { return tryLane_; }   // the lane that tries a sample, or waits for one; -1: none
+    void tryOver() {
+        if (tryLane_ < 0) return;
+        tryLane_ = -1;
+        auditionWait_ = -1;
+        preview_.previewOver();
+    }
 
    private:
     Turn put(int sample) {
@@ -171,7 +182,8 @@ class SampleBrowser {
     ToastMsg auditionGo(int sample) {
         auditionWait_ = -1;
         auditionLast_ = clock_.nowMs();
-        preview_.auditionSample(sample);
+        if (tryLane_ >= 0) preview_.trySample(tryLane_, sample, tryPreset_);
+        else preview_.auditionSample(sample);
         return ToastMsg{preview_.auditionProblem()};
     }
 
@@ -179,6 +191,8 @@ class SampleBrowser {
     Clock& clock_;
     SamplePreview& preview_;
     int auditionWait_ = -1;
+    int8_t tryLane_ = -1;
+    int16_t tryPreset_ = -1;
     uint32_t auditionAt_ = 0, auditionLast_ = 0;
     uint8_t laneFolder_[kLanes] = {};   // 0: the sample's own folder
     uint8_t soundsFolder_[kLanes] = {};   // 0: its sample's own folder

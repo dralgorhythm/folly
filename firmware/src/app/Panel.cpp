@@ -303,6 +303,7 @@ bool Panel::setLaneSample(int li, int sample) {
         if (mode == SLICE_SYNC && oneShot(sample) && !oneShot(v)) mode = SLICE_OFF;
         v = (int16_t)sample;
     }
+    browser_.tryOver();   // the lane has it now, and plays on
     browser_.lanePicked(li, sample);
     loopKnobAt_ = clock_.nowMs();
     return true;
@@ -338,6 +339,22 @@ void Panel::sampleRests() {
     if (!isSamplerPart(li) || laneSample(li) == roleWas_) return;   // UNDO, or TEMP let go, brought the one before back
     undo_.follows();   // UNDO of the turn takes the role back too
     sampleGivesRole(li, roleWas_);
+}
+
+void Panel::hearSoon(int sample, int preset) {
+    const int lane = curSound();
+    tryIn_ = tp_.soundsLanded();
+    if (const ToastMsg why = browser_.auditionSoon(sample, tp_.playing && isSamplerPart(lane) ? lane : -1, preset))
+        say(why);
+}
+
+void Panel::triedSample() {
+    const int lane = browser_.tries();
+    if (lane < 0 ||
+        (tp_.playing && ps.mode == Mode::Browse && lane == curSound() && isSamplerPart(lane) &&
+         tryIn_ == tp_.soundsLanded() && onTried()))
+        return;
+    browser_.tryOver();
 }
 
 // `sample` < 0: a step with no lock of its own

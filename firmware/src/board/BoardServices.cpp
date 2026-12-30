@@ -168,6 +168,10 @@ class BoardServices : public app::Services {
         auditionStart(s, true);
         auditionPump();
     }
+    void trySample(int part, int s, int preset) override {
+        auditionTry(s, part, preset);
+        auditionPump();
+    }
     app::Toast auditionProblem() override { return board::auditionProblem(); }
     bool recAvailable() override { return true; }
     void recListen(const app::RecSettings& s, app::RecFrom from, bool on) override {
@@ -312,6 +316,7 @@ class BoardServices : public app::Services {
         instrument.trySound(part, so, fx);
     }
     void previewOver() override {
+        auditionUntried();
         previewBanks(nullptr);
         const app::AudioHold hold(*this);
         instrument.endTrial();

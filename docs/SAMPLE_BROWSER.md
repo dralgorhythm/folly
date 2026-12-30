@@ -32,6 +32,15 @@ the first 3 seconds of a long sample are read.
 SOUNDS on a sampler lane is the same list, where only OK (three bars) loads. It keeps a folder for each lane, apart from the knob's. Where CATEGORY's
 folder has no sample of the chosen ROLE it goes to ALL by itself, and back at the next role that has one there.
 
+While the lane plays, the sample rested on in SOUNDS, FILES or YOURS plays on it, in the beat, until OK keeps it (`Panel::hearSoon`,
+`SampleFeed`, `Instrument::trySample`). It takes the synth trial's place in memory, and no song, UNDO or kept work ever holds it.
+
+- STOP, UNDO, leaving the page, another lane and a song that lands bring the lane's own sample back. UNDO then takes back nothing else.
+- Only the sample is tried: the lane keeps its levels, locks and slices, and gets the new sample's role with OK. YOURS brings the whole sound.
+- One that can't be read leaves the lane its own. If the card is pulled, one that is in memory plays on.
+- The buffer has two halves, and the next preview is read into the one not on trial. Hits that still read it fade first, for 8 ms, and the
+  interrupt gives it up before anything is written. A lane's own sample that lies there is loaded into the cache first.
+
 ## FILES
 
 The leftmost stop of SOUNDS' first knob, on any lane: the card's own folders (`app/modes/Dig.h`, `app/roles/CardFiles.h`). Folders come first, then

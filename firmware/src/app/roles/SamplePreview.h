@@ -19,6 +19,9 @@ class SamplePreview {
     virtual void previewPreset(int part, int preset) {}
     // the lane's own sound or the preset on trial, a little changed: what it reads is in memory
     virtual void trySound(int part, const Sound& so, const FxSettings& fx) {}
+    // the sampler lane plays this sample, once it is read, until previewOver; `preset` >= 0: with all of that sound's
+    // values. One that can't be read gives the lane its own back
+    virtual void trySample(int part, int sample, int preset) {}
     virtual void previewOver() {}
 };
 

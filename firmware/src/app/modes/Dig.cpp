@@ -98,7 +98,7 @@ void Dig::rested() {
     if (!look_.frames || !puts()) return;
     heard_ = p_.files().sampleAt(at, false);
     if (heard_ < 0) return;
-    if (const ToastMsg why = p_.browser().auditionSoon(heard_)) p_.say(why);
+    p_.hearSoon(heard_);
 }
 
 void Dig::move(int by) {

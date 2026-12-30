@@ -64,6 +64,10 @@ class Card {
     Load loadSome(app::SampleLib& lib, int i);
     // As loadSome, into the audition buffer unless it is in the cache; the next one overwrites it.
     Load auditionSome(app::SampleLib& lib, int i);
+    // After More: the part of the buffer the next call writes to, told once. No hit may read it by then.
+    bool auditionTook(const int16_t*& lo, const int16_t*& hi);
+    // the sample a lane of `pj` plays from the part that is written next: it must be loaded first. -1: none
+    int auditionHolds(const app::SampleLib& lib, const app::Project& pj) const;
     // app::CardFiles
     uint32_t now();
     bool openFolder(const char* path);
@@ -294,6 +298,8 @@ class Card {
     int16_t* audition_ = nullptr;
     size_t auditionFrames_ = 0;
     int auditionItem_ = -1;
+    uint8_t auditionHalf_ = 0;   // the next one's: never the one heard last, which a lane may play
+    bool auditionTook_ = false;
     char* paths_ = nullptr;
     // below shippedPaths_: in /FOLLY/SAMPLES; the rest in /Sample
     size_t pathsCap_ = 0, pathsUsed_ = 0, shippedPaths_ = 0;

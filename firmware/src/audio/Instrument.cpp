@@ -113,15 +113,17 @@ void Instrument::stopSamplers() {
     stopsAsked_ = stopsAsked_ + 1;
     if (!push({ReqStopSamplers, 0, 0})) stopsAsked_ = stopsAsked_ - 1;
 }
-void Instrument::stopReading(const int16_t* lo, const int16_t* hi) {
+void Instrument::stopReading(const int16_t* lo, const int16_t* hi, bool engines) {
     readLo_ = lo;
     readHi_ = hi;
     stopsAsked_ = stopsAsked_ + 1;
-    if (!push({ReqStopReading, 0, 0})) stopsAsked_ = stopsAsked_ - 1;
+    if (!push({ReqStopReading, engines, 0})) stopsAsked_ = stopsAsked_ - 1;
 }
 void Instrument::trySound(int part, const Sound& so, const FxSettings& fx) {
-    // an engine this build lacks
-    if (part < 0 || part >= kSounds || snd::sampler(*pj_, part) || !engines::find(so.engine)) return;
+    if (part < 0 || part >= kSounds) return;
+    const bool smp = so.engine == core::unit::Sampler;
+    // else an engine this build lacks
+    if (smp != snd::sampler(*pj_, part) || (!smp && !engines::find(so.engine))) return;
     Trial& t = trial_[trialAt_ ^ 1];
     t.sound = so;
     t.fx = fx;
@@ -133,6 +135,18 @@ void Instrument::previewPreset(int part, int preset) {
     FxSettings fx;
     if (part >= 0 && part < kSounds && presetReady(preset) && presetSound(*pj_, part, preset, so, fx))
         trySound(part, so, fx);
+}
+void Instrument::trySample(int part, int sample) {
+    if (part < 0 || part >= kSounds || !snd::sampler(*pj_, part) || !lib_->plays(sample) || !lib_->items[sample].data) {
+        endTrial();
+        return;
+    }
+    Trial& t = trial_[trialAt_ ^ 1];
+    t.sound = pj_->sounds[part];
+    t.sound.params[0] = (int16_t)sample;
+    t.fx = pj_->fx;
+    trialNext_ = (int8_t)part;
+    trialStep_ = kTrialAsked;
 }
 void Instrument::endTrial() {
     if (trialOn_ < 0 && trialStep_ == kTrialRests) return;
@@ -257,9 +271,39 @@ DBOY_COLD void Instrument::takeTrial() {
         preview_[k].midi = (int8_t)(drum ? root : scaleNote(root + up[k], pj_->key, pj_->scale));
         preview_[k].at = from + (uint64_t)(k * 0.18 * sr_);
         preview_[k].off = preview_[k].at + (uint64_t)(0.16 * sr_);
-        preview_[k].state = 0;
+        preview_[k].state = k && t.sound.engine == core::unit::Sampler ? 2 : 0;   // the sample is heard once
         preview_[k].slot = -1;
     }
+}
+
+DBOY_COLD void Instrument::hear(int sample, int slice) {
+    if (!lib_->plays(sample)) return;
+    const SampleItem& it = lib_->items[sample];
+    if (!it.data || it.length < 2 || !it.rate) return;
+    SampleHit h;
+    h.smp = &it;
+    h.data = it.data;
+    h.length = it.length;
+    h.start = 0;
+    h.end = it.length - 1;
+    h.step = (double)it.rate / sr_;
+    h.attack = 0.001f;
+    h.decayTau = 1.0f;
+    h.sustain = 1.0f;
+    h.releaseTau = 0.01f;
+    h.level = kAuditionLevel * fileGain(it);
+    h.cutoff = h.peak = 18000.0f;
+    if (slice >= 0) {
+        const SliceMap* sm = findSlices(*pj_, sample);
+        if (!sm || slice >= sm->count || sm->frames != it.length) return;
+        h.start = sm->s[slice].start;
+        h.end = slice + 1 < sm->count ? sm->s[slice + 1].start : it.length - 1;
+        h.reverse = (sm->s[slice].flags & SLICE_REVERSE) != 0;
+        h.step *= pow(2.0, sm->s[slice].pitch / 12.0);
+        h.level *= sm->s[slice].level / 127.0f;
+    }
+    audition_.stopAll();
+    audition_.start(h, 2, 0);
 }
 
 void Instrument::stopSamples() {
@@ -280,37 +324,8 @@ DBOY_COLD void Instrument::takeRequests() {
         __atomic_signal_fence(__ATOMIC_SEQ_CST);
         qTail_ = qTail_ + 1;
         switch (r.type) {
-            case ReqAudition:
-            case ReqAuditionSlice: {
-                if (!lib_->plays(r.a)) break;
-                const SampleItem& it = lib_->items[r.a];
-                if (!it.data || it.length < 2 || !it.rate) break;
-                SampleHit h;
-                h.smp = &it;
-                h.data = it.data;
-                h.length = it.length;
-                h.start = 0;
-                h.end = it.length - 1;
-                h.step = (double)it.rate / sr_;
-                h.attack = 0.001f;
-                h.decayTau = 1.0f;
-                h.sustain = 1.0f;
-                h.releaseTau = 0.01f;
-                h.level = kAuditionLevel * fileGain(it);
-                h.cutoff = h.peak = 18000.0f;
-                if (r.type == ReqAuditionSlice) {
-                    const SliceMap* sm = findSlices(*pj_, r.a);
-                    if (!sm || r.part >= sm->count || sm->frames != it.length) break;
-                    h.start = sm->s[r.part].start;
-                    h.end = r.part + 1 < sm->count ? sm->s[r.part + 1].start : it.length - 1;
-                    h.reverse = (sm->s[r.part].flags & SLICE_REVERSE) != 0;
-                    h.step *= pow(2.0, sm->s[r.part].pitch / 12.0);
-                    h.level *= sm->s[r.part].level / 127.0f;
-                }
-                audition_.stopAll();
-                audition_.start(h, 2, 0);
-                break;
-            }
+            case ReqAudition: hear(r.a, -1); break;
+            case ReqAuditionSlice: hear(r.a, r.part); break;
             case ReqStop:
                 sendAllOff();
                 for (MidiHeld& m : held_) {
@@ -337,7 +352,7 @@ DBOY_COLD void Instrument::takeRequests() {
             case ReqStopReading:
                 for (int p = 0; p < kSounds; ++p) sampler_[p].stopReading(readLo_, readHi_);
                 audition_.stopReading(readLo_, readHi_);
-                endSampleEngines();   // only they know which memory their notes read, so all end
+                if (r.part) endSampleEngines();   // only they know which memory their notes read, so all end
                 stopsTaken_ = stopsTaken_ + 1;
                 break;
             default: break;
@@ -716,9 +731,15 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         SampleHit hit;
         const SliceMap* sm =
             snd::smp(smp, PG_SLC, SLC_MODE) != SLICE_OFF ? findSlices(*pj_, snd::smp(smp, PG_SMP, 0)) : nullptr;
+        NoteStart key{};
+        key.lane = (uint8_t)part;
+        key.vel01 = (float)vel / 127.0f;
+        key.slice = -1;
+        const bool tried = part == trialOn_ && trialHit(key, nullptr, 0, sm ? 0 : pitch, hit);
         // keys play the slices from the lane's own note up
-        if (!makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, *lib_, sr_, hit, pj_->key)) return;
-        if (sm) {
+        if (!tried && !makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, *lib_, sr_, hit, pj_->key)) return;
+        if (tried) {
+        } else if (sm) {
             const int k = ((pitch % sm->count) + sm->count) % sm->count;
             if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, 0, bpm(), r.lane)) return;
             tp_->hitSlice[r.lane] = (uint8_t)k;
@@ -1701,6 +1722,10 @@ __attribute__((noinline)) void Instrument::previewNotes(int frames) {
     const uint64_t end = clock_ + (uint64_t)frames;
     bool live = false;
     for (PreviewNote& pn : preview_) {
+        if (pn.state == 0 && pn.at < end && snd::sampler(*pj_, previewPart_)) {
+            hear(sound(previewPart_).params[0], -1);
+            pn.state = 2;
+        }
         if (pn.state == 0 && pn.at < end) {
             const int k = allocNote(previewPart_, pn.midi, true);
             Ev e;
@@ -1825,6 +1850,34 @@ DBOY_COLD bool Instrument::guides(int p) const {
     return onlyLane_ >= 0 && (loudLanes(sound(onlyLane_).movers) | loudLanes(pj_->mixMovers)) >> p & 1;
 }
 
+// The lane's hit with the sound on trial. False: its sample has no audio (any more), and the lane plays its own.
+__attribute__((noinline)) bool Instrument::trialHit(const NoteStart& ns, const Lock* locks, int nLocks, int pitch,
+                                                    SampleHit& h) {
+    const Sound& so = trial_[trialAt_].sound;
+    const snd::Pages* pg = snd::pagesOf(so);
+    if (so.engine != core::unit::Sampler ||
+        !makeHit(pg, locks, nLocks, pitch, ns.vel01 * 127.0f, *lib_, sr_, h, pj_->key))
+        return false;
+    if (ns.slice < 0) {
+        loopHit(ns.lane, pg, h);
+        return true;
+    }
+    if (const SliceMap* m = findSlices(*pj_, (int)(h.smp - lib_->items));
+        m && applySlice(h, pg, *m, ns.slice, ns.sliceRev, bpm(), ns.lane, ns.sliceAt))
+        return true;
+    // Not cut into slices yet: a hit plays whole, a loop the same share of itself as the lane's own would. The next
+    // slice ends it.
+    h.mode = 0;
+    h.cutLane = (uint8_t)(ns.lane + 1);
+    const SliceMap* own = findSlices(*pj_, pj_->sounds[ns.lane].params[0]);
+    if (h.smp->role || !own || ns.slice >= own->count || !own->frames) return true;
+    const double share = (double)(h.length - 1) / own->frames;
+    h.start = own->s[ns.slice].start * share;
+    if (ns.slice + 1 < own->count) h.end = own->s[ns.slice + 1].start * share;
+    else h.end = h.length - 1;
+    return true;
+}
+
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     app::Lock locks[app::kLocksPerStep];   // let go of the handle first, whatever happens to the note
     const int nLocks = reserved_.take(ns.ahead, locks);
@@ -1848,12 +1901,15 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     }
     // the part changed type since the step was read
     if (snd::sampler(*pj_, p) != (ns.sampler != 0)) return sent ? (sentBits | kNoInternal) : -1;
+    if (p == previewPart_ && preview_[0].state == 0) endPreview();
     if (snd::sampler(*pj_, p)) {
         const snd::Pages* ln = snd::samplerPages(*pj_, ns.pattern, ns.lane);
         SampleHit hit;
         int32_t h = -1;
-        bool played = makeHit(ln, locks, nLocks, pitch, ns.vel01 * 127.0f, *lib_, sr_, hit, pj_->key);
-        if (played && ns.slice >= 0) {   // the slices may have changed since: then nothing, not the whole sample
+        const bool tried = p == trialOn_ && trialHit(ns, locks, nLocks, pitch, hit);
+        bool played = tried || makeHit(ln, locks, nLocks, pitch, ns.vel01 * 127.0f, *lib_, sr_, hit, pj_->key);
+        if (tried) {
+        } else if (played && ns.slice >= 0) {   // the slices may have changed since: then nothing, not the whole sample
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev, bpm(), ns.lane, ns.sliceAt);
             tp_->hitSlice[ns.lane] = (uint8_t)(ns.slice | (hit.reverse ? 0x80 : 0));
@@ -1878,7 +1934,6 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
-    if (p == previewPart_ && preview_[0].state == 0) endPreview();
     const int k = nev_ < kChordNotes - 1 ? allocNote(p, pitch, false) : -1;   // leaves room for an end
     if (k < 0) return sent ? (sentBits | kNoInternal) : -1;
     moverHit(p, ns);
@@ -2266,7 +2321,12 @@ __attribute__((noinline)) void Instrument::laySwitches() {
 }
 
 // The next block binds the new engine: this block has the old one's last output.
-DBOY_COLD uint32_t Instrument::enginesGoing() const {
+// Sounds have landed. A trial on a lane that went from a sampler to a synth, or back, ends with them.
+DBOY_COLD uint32_t Instrument::enginesGoing() {
+    if (trialOn_ >= 0 && snd::sampler(*pj_, trialOn_) != (sound(trialOn_).engine == core::unit::Sampler)) {
+        trialNext_ = -1;
+        trialStep_ = kTrialAsked;
+    }
     uint32_t m = 0;
     for (int p = 0; p < kSounds; ++p)
         if (type_[p] != sound(p).engine && type_[p] != core::unit::Sampler) m |= 1u << p;
