@@ -2300,6 +2300,11 @@ void readHarmony() {
     r.at("**Add one**");
     r.press("FACE ON");
     r.is(r.ui->harmonyCursor() == 2, "the berth past the last chord");
+    r.turn("CHORD", 1);
+    r.is(p.length == 3 && p.slots[2].degree == p.slots[1].degree + 1 && r.ui->harmonyCursor() == 2 && r.ui->harmonySlot() == 2,
+         "CHORD turned there ties up a chord, one on from the last, and you stand on it");
+    r.press("UNDO");
+    r.is(p.length == 2 && r.ui->harmonyCursor() == 2, "UNDO takes it away, and you are at the berth again");
     r.press("REC");
     r.hold("HARMONY");
     r.lane(4);

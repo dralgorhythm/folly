@@ -203,7 +203,9 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     cv.text(F::kMono400_16, kX + keyW + 4, 67, t.c_str(), kDim, Align::Left, 0, room);
     cv.text(F::kMono400_16, kX + kW, 67, hint.c_str(), ui.harmonyUpper() ? kInk : kDim, Align::Right);
     hint.clear();
-    hint.add(GLYPH_OK " BORROW" GLYPH_DOT "HELD + " GLYPH_OK ": C COPY, P TIE UP, " GLYPH_RING " UNTIE");
+    // how a chord is set, where you stand: at the NEXT berth the CHORD knob ties one up
+    if (cur == len) hint.add("TURN THE CHORD KNOB: A NEW CHORD TIES UP HERE");
+    else hint.add("CHORD KNOB SETS IT" GLYPH_DOT GLYPH_OK " BORROW" GLYPH_DOT "HELD + " GLYPH_OK ": C COPY, P TIE UP, " GLYPH_RING " UNTIE");
     cv.text(F::kMono400_16, kX, 89, hint.c_str(), kDim);
 
     const int pos =
@@ -291,8 +293,6 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const bool differs = on && (tp.chordDegree != c.degree || ((tp.chordFlags & kChordBorrow) != 0) != c.borrow);
         const bool waits = differs && ui.harmonyWaits() == i;
         const bool other = differs && !waits;
-        // from the NEXT berth the knobs turn the last boat: its rim says so
-        const bool last = cur == len && i == len - 1;
         const uint32_t ink = mine ? kCardInk : c.borrow && !other ? kBorrow : kInk;
         {
             const int px = art::snap(xOf(c.at)) + kA, from = px < xa ? px : xa, to = px < xa ? xa : px;
@@ -330,7 +330,6 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         drawHull(cv, cast, xa, xb, mine ? kPaleWood : kHull,
                  on && !waits ? kWarm
                      : mine   ? kPaleRim
-                     : last   ? kCardStock
                               : kRim,
                  art::snap(wide ? numX - kA : mid - half), art::snap(mid + half) + kA);
         if (c.borrow && mine)

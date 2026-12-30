@@ -602,13 +602,15 @@ struct House {
         if (!steps) return;
         if (ui.stepSub()) {
             const bool notes = ui.keysAre() == app::KeysAre::Notes;
+            // (with no hit picked the page shows the way to a note's chord; a sampler lane says why it has none)
             say(kCols / 2,
                 ui.stepMode().picked() ? (notes ? "A KEY GIVES THIS STEP ITS NOTE. " GLYPH_FORK " THE WHOLE LANE"
                                                 : "HOLD " GLYPH_FORK ": A KEY GIVES THIS STEP ITS NOTE")
-                    : !notes ? "HOLD " GLYPH_FORK ": KEYS ARE NOTES. " GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT"
+                    : smp ? GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT. A SAMPLE PLAYS NO CHORD"
+                    : !notes ? "HOLD " GLYPH_FORK ": KEYS ARE NOTES. " GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT FOR ITS CHORD"
                     : own.rests && playsOwnSteps(own) ? "HOME'S THIN DIMS SOME"
                                                       : GLYPH_LEFT " " GLYPH_RIGHT
-                                                                   " PICK A HIT. KEYS PLAY, REC WRITES");
+                                                                   " PICK A HIT FOR ITS CHORD. KEYS PLAY, REC WRITES");
             return;
         }
         const bool keys = ui.keysAre() == app::KeysAre::Steps;
@@ -764,7 +766,7 @@ struct House {
         else if (smp) t.sgn(st.notch);
         else if (const int m = stepPitch(pj, g, sel, st.note); m >= 0) noteName(t, m, pj);
         else stepDegree(pj, g, sel, st.note, t);
-        if (rootAlone(i, st)) t.add(" ROOT ONLY");
+        if (rootAlone(i, st)) t.add(" ROOT ONLY: VOICES ON MIDI");   // (where the lane gets more of them: MIDI's LANES page)
         else if (st.chord && !smp) {
             Str<16> c;
             stepChordName(pj, g, sel, st.note, st.chord, c);

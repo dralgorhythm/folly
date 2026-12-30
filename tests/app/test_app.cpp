@@ -3728,7 +3728,24 @@ static void testHarmony() {
     r.key(Key::Right);
     r.key(Key::Right);
     ok(r.ui->harmonyCursor() == 3 && r.ui->harmonySlot() == 2,
-       "past the last chord, the NEXT berth: the knobs stay on the last chord");
+       "past the last chord, the NEXT berth");
+    {   // no chord there yet: CHORD ties one up, as the last one is, and turns it; no other knob changes the boat before (1.2: they all did, silently)
+        const Progression before = pg;
+        r.sv.now += 2000;
+        r.turn(1, 1);
+        r.turn(4, 1);
+        ok(memcmp(&before, &pg, sizeof pg) == 0 && has(r.toast(), "TURN CHORD FIRST") && r.val(0) == "NEW CHORD",
+           "at NEXT the other knobs turn nothing and say TURN CHORD FIRST: " + r.toast() + " / " + r.val(0));
+        r.sv.now += 2000;
+        r.turn(0, 1);
+        ok(pg.length == 4 && pg.slots[3].degree == before.slots[2].degree + 1 && pg.slots[2].degree == before.slots[2].degree &&
+               r.ui->harmonyCursor() == 3 && r.ui->harmonySlot() == 3 && has(r.toast(), "CHORD 4 TIED UP"),
+           "CHORD turned at NEXT ties up a chord there, one up from the last, and you stand on it: " + r.toast());
+        r.turn(0, 1);
+        ok(pg.length == 4 && pg.slots[3].degree == before.slots[2].degree + 2, "and turns it on from there");
+        r.key(Key::SongK);
+        ok(memcmp(&before, &pg, sizeof pg) == 0 && r.ui->harmonyCursor() == 3, "one UNDO takes the new chord away again");
+    }
     r.chordKeys();
     r.tap(4);
     ok(pg.length == 3, "a chord key is heard, and without REC nothing is written");
