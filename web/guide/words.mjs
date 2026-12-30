@@ -37,7 +37,7 @@ export const rooms = { HALL: "large, smooth", PLATE: "dense, bright", ROOM: "sma
 // What a lane can hold on FX
 export const laneEffects = {
   DELAY: "its own echo", ROOM: "a small room", CHORUS: "thickens, or combs", CRUSH: "bitcrusher", AMP: "a driven amp",
-  PHASER: "a slow sweep", STUTTER: "beat repeat", RESONATOR: "rings in key", "BAD LINE": "drops out", ICE: "a frozen lake", LAMP: "rotary speaker", CREASE: "wavefolder", SINGER: "gives it a voice", SHORTWAVE: "vocoder",
+  PHASER: "a slow sweep", STUTTER: "beat repeat", RESONATOR: "rings in key", "BAD LINE": "drops out", ICE: "a frozen lake", LAMP: "rotary speaker", CREASE: "wavefolder", SINGER: "gives it a voice", SHORTWAVE: "vocoder", "VOICE TUNE": "pitch correction",
 };
 
 // The pages whose eight knobs are on the page: the screen between them, or none (the names are docs/CONTROLS.md's: a face, or a page and its face)
