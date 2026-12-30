@@ -98,16 +98,39 @@ uint32_t CardTable::step(Project& pj, uint32_t place, const CardCtx& c) {
     return lifted;
 }
 
-void CardTable::rebase(Project& pj) {
+// always_inline, and no Spot: UNDO walks a table four times while the audio waits
+__attribute__((always_inline)) inline int16_t& CardTable::kitAt(Sound* sounds, FxSettings& fx, const CardMove& m,
+                                                                int& lo, int& hi) {
+    if (m.what == CardDo::Duck) {
+        lo = 0;
+        hi = fxMax(fxDef(FX_COMP, kFxDuckDepth));
+        return fx.comp[kFxDuckDepth];
+    }
+    const core::ParamDef& p = engines::colour::kParamDefs[m.index];
+    lo = p.lo;
+    hi = p.hi;
+    return sounds[m.at].colour[m.index];
+}
+
+__attribute__((always_inline)) inline int16_t CardTable::addInKit(Sound* sounds, FxSettings& fx, const CardMove& m,
+                                                                  int d) {
+    int lo, hi;
+    int16_t& v = kitAt(sounds, fx, m, lo, hi);
+    const int was = v, now = clampTo(was + d, lo, hi);
+    v = (int16_t)now;
+    return (int16_t)(now - was);
+}
+
+void CardTable::rebase(const Project& pj, Sound* sounds, FxSettings& fx) {
     for (CardOnTable& t : t_) {
         CardDef own;
         const CardDef* d = cardOf(pj, t.id, own);
-        for (int i = 0; i < t.n; ++i) {
-            CardMove& m = t.moves[i];
-            if (m.what != CardDo::Offset && m.what != CardDo::Duck) continue;
-            const int by = d ? want(d->fx(m.fx), t.steps) : m.did;
-            m.did = 0;
-            add(pj, pj.grounds[t.ground], m, by, nullptr);
+        int of = -1, by = 0;   // a move's effect is mostly the last one's, on the next lane
+        for (CardMove *m = t.moves, *end = m + t.n; m != end; ++m) {
+            if (!inKit(m->what)) continue;
+            if (!d) by = m->did;
+            else if (of != m->fx) by = want(d->fx(of = m->fx), t.steps);
+            m->did = addInKit(sounds, fx, *m, by);
         }
     }
     moved = (uint8_t)(moved + 1);
@@ -129,15 +152,10 @@ DBOY_COLD void CardTable::setUnder(Project& pj, void* at, int wide, int v, int l
     moved = (uint8_t)(moved + 1);
 }
 
-DBOY_COLD void CardTable::unbase(Project& pj) {
-    for (CardOnTable& t : t_)
-        for (int i = t.n - 1; i >= 0; --i) {
-            CardMove& m = t.moves[i];
-            if (m.what != CardDo::Offset && m.what != CardDo::Duck) continue;
-            const int16_t d = m.did;
-            add(pj, pj.grounds[t.ground], m, -d, nullptr);
-            m.did = d;
-        }
+void CardTable::unbase(Sound* sounds, FxSettings& fx) {
+    for (const CardOnTable& t : t_)
+        for (int i = t.n - 1; i >= 0; --i)
+            if (inKit(t.moves[i].what)) addInKit(sounds, fx, t.moves[i], -t.moves[i].did);
 }
 
 DBOY_COLD void CardTable::leaveLane(int l) {
@@ -426,10 +444,10 @@ uint32_t CardTable::slots(const Ground& g, const CardFx& f) {
 }
 
 CardTable::Spot CardTable::spotOf(Project& pj, Ground& g, const CardMove& m) {
-    if (m.what == CardDo::Duck) return {&pj.fx.comp[kFxDuckDepth], 2, 0, fxMax(fxDef(FX_COMP, kFxDuckDepth))};
-    if (m.what == CardDo::Offset) {
-        const core::ParamDef& p = engines::colour::kParamDefs[m.index];
-        return {&pj.sounds[m.at].colour[m.index], 2, p.lo, p.hi};
+    if (inKit(m.what)) {
+        int lo, hi;
+        int16_t& v = kitAt(pj.sounds, pj.fx, m, lo, hi);
+        return {&v, 2, lo, hi};
     }
     // A Ground set to follow while the card was down holds nothing of the card's, and must go on following
     if (m.what == CardDo::Swing) {

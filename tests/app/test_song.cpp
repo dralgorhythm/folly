@@ -1173,6 +1173,94 @@ static void testSongKit() {
         r.stop();
         if (now <= edits && !r.tp.cards.any()) ok(same(*r.pj, after[(size_t)now]), who + ": and so it is after STOP");
     }
+    // The same with cards that add to the sounds, put down and changed between the edits, values at their ends
+    // included, and one more put down over the kit. Each time the player's own sounds with what the cards add are as
+    // they were.
+    std::vector<uint16_t> adds;
+    for (const CardDef& d : kDeck)
+        for (int i = 0; i < d.nFx; ++i)
+            if ((d.fx(i).what == CardDo::Offset || d.fx(i).what == CardDo::Duck) && !d.life && !d.fx(i).ramp &&
+                (adds.empty() || adds.back() != d.id))
+                adds.push_back(d.id);
+    ok(adds.size() >= 8, "(cards that add to the sounds)");
+    int walked = 0, under = 0;
+    for (uint32_t seed = 1; seed <= 60; ++seed) {
+        uint32_t x = seed * 2654435761u;
+        const auto rnd = [&](int n) {
+            x = x * 1664525u + 1013904223u;
+            return (int)((x >> 8) % (uint32_t)n);
+        };
+        const std::string who = "cards, seed " + std::to_string(seed);
+        KitRig r;
+        const std::unique_ptr<CardTable> table(new CardTable);
+        const auto put = [&] {
+            r.ui->undoing().lands("a card");
+            r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, adds[(size_t)rnd((int)adds.size())]});
+            r.go(200);
+        };
+        std::vector<Project> after;
+        const auto keep = [&] {
+            after.resize((size_t)r.ui->undoing().undos());
+            after.push_back(*r.pj);
+        };
+        keep();
+        for (int e = 0; e < 7; ++e) {
+            r.sv.now += 5000;
+            if (rnd(2)) put();
+            else {
+                r.ui->undoing().begin(r.sv.now);
+                r.ui->undoing().wide();
+                r.tp.cards.unbase(*r.pj);
+                for (int k = 1 + rnd(6); k > 0; --k) {
+                    const int i = rnd(engines::colour::kParams);
+                    const core::ParamDef& p = engines::colour::kParamDefs[i];
+                    const int v[] = {p.lo, p.hi, p.lo + rnd(p.hi - p.lo + 1)};
+                    r.pj->sounds[rnd(cap::kLanes)].colour[i] = (int16_t)v[rnd(3)];
+                }
+                if (rnd(2)) r.pj->fx.comp[kFxDuckDepth] = (int16_t)rnd(100);
+                r.tp.cards.rebase(*r.pj);
+                r.go(200);
+            }
+            keep();
+        }
+        r.play(1);
+        r.to(2);
+        const bool over = seed % 3 == 0;
+        if (over) put();
+        under += over;
+        const int edits = (int)after.size() - 1;
+        for (int k = 0; k < 24; ++k) {
+            r.sv.now += 5000;
+            const int at = r.ui->undoing().undos();
+            const bool again = r.ui->undoing().redos() && (!at || rnd(2));
+            if (!again && !at) continue;
+            if (again) r.ui->keyDown(Key::Shift);
+            r.key(Key::SongK);
+            r.ui->keyUp(Key::Shift);
+            r.go(20);
+            ok(r.tp.songKit.on == 2, who + ": the song's kit stays on");
+            ok(same(r.ui->undoing().before(), *r.pj), who + ": UNDO knows the song as it is");
+            const int now = r.ui->undoing().undos();
+            if (now > edits || (over && now == edits)) continue;
+            ++walked;
+            *copy = *r.pj;
+            *table = r.tp.cards;
+            table->unbase(*copy);
+            Kit kit;
+            takeKitPart(*copy, kit);
+            const Kit* slots = factoryKitInto(kFactoryKitCount ? r.tp.songKit.on - 1 : 0, kit) ? &kit : nullptr;
+            bool bare = slots != nullptr;
+            for (int l = 0; bare && l < cap::kLanes; ++l)
+                bare = !kitHas(kit, l) ||
+                    !memcmp(copy->sounds[l].colour, kit.sounds[l].colour, sizeof kit.sounds[l].colour);
+            ok(bare, who + ": less the cards, the kit that sounds is the slot's");
+            putKitPart(*copy, *r.home);
+            table->rebase(*copy);
+            ok(same(*copy, after[(size_t)now]), who + ": the player's own as after " + std::to_string(now) + " edits");
+        }
+        r.stop();
+    }
+    ok(walked > 500 && under > 10, "(so many looks)");
     // A card that moves COLOUR lifts by itself while the song's kit is on, after a gesture on the player's own sounds.
     int lives = 0;
     for (const CardDef& d : kDeck) {
