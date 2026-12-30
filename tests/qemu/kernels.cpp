@@ -1312,7 +1312,8 @@ void holdPrepare() {
     holdUi = new (holdUiAt) app::Ui(holdPj, holdTp, stressLib, *holds);
     holdUi->startedOn({(int16_t)app::kNoSlot, false});
 }
-// UNDO of a kit on the player's own sounds while the song plays on its slot's kit. Leaves the song's page on.
+// UNDO of a kit on the player's own sounds while the song plays on its slot's kit, with a card down that adds to a
+// sound. Leaves the song's page on.
 uint32_t holdUnderKit() {
     static app::Kit home __attribute__((section(".sdram")));
     const auto tap = [](app::Key k) {
@@ -1326,6 +1327,9 @@ uint32_t holdUnderKit() {
     holdUi->keyDown(app::Key::Shift);
     tap(app::Key::Lane);
     holdUi->keyUp(app::Key::Shift);
+    const uint32_t bare = app::projectMark(holdPj);
+    const app::CardCtx on{holdTp.pat, 0, nullptr};
+    holdTp.cards.land(holdPj, app::cardId("M02"), on);
     holdUi->undoing().start();
     const uint32_t was = app::projectMark(holdPj);
     holds->now += 5000;
@@ -1348,7 +1352,9 @@ uint32_t holdUnderKit() {
     const uint32_t longest = holds->longest;
     tap(app::Key::Stop);
     app::songKitHome(holdPj, holdTp);
-    ok = ok && app::projectMark(holdPj) == was;
+    ok = ok && was != bare && app::projectMark(holdPj) == was;
+    holdTp.cards.lift(holdPj, app::CardSlot::Where, on);
+    ok = ok && app::projectMark(holdPj) == bare;
     holdPj.row[0].kit = 0;
     holdTp.songKit.home = nullptr;
     return ok ? longest : 0xFFFFFF;

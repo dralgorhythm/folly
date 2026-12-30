@@ -396,6 +396,7 @@ class Undo {
     // The song that came plays on its first slot's kit: its own sounds, waiting at home, go in the gesture.
     DBOY_COLD void songOnOwn();
     void leftAsOwn(Project& left);
+    CardTable& shadowCards() { return *reinterpret_cast<CardTable*>(shadow_ + kCards); }
     DBOY_COLD void cardsOnOwn();
     template <class Fn>
     void cardTable(Fn&& part) const {
@@ -407,7 +408,6 @@ class Undo {
     }
     static bool ofKit(size_t from, size_t to) { return parts::ofKit(from, to); }
     void absorbKit(bool home = false);
-    bool cardsInKit() const;
     template <class Fn>
     static void kitBytes(Fn&& absorbs) {
         static_assert(kMute < offsetof(Sound, midiCh) && offsetof(Sound, midiCh) < kAfter && kAfter - kMute == 3,
@@ -463,12 +463,13 @@ class Undo {
     // Grounds, a bit each: what this look has besides ground_, and where the cards were at the last one
     uint32_t far_ = 0, cardsOn_ = 0;
     bool levelled_ = false;
+    enum class Based : uint8_t { No, Kit, Own } based_ = Based::No;   // `level` has the cards' part to do: see step
     bool turned_ = false;   // a gesture went back and the journal is not levelled yet
     uint32_t later_ = 0;   // still to bring back
     bool songTurns_ = false;
     size_t at_ = kDone;
     const std::unique_ptr<Project> gone_;   // taken at start-up, before the heap is sealed
-    const std::unique_ptr<Kit> aside_;   // what sounds, while a gesture made on other sounds is undone
+    const std::unique_ptr<Kit> aside_;   // the shadow of *songKit.home while a gesture on those sounds is undone
     uint32_t asideOf_ = 0;   // the epoch at which *aside_ is *songKit.home; 0: it is not
     alignas(8) uint8_t shadow_[kAllBytes];
     uint8_t ring_[cap::kUndoRing];
