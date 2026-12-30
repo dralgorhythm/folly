@@ -33,6 +33,8 @@ struct SampleItem {
     uint8_t root;   // MIDI note; 0: none
     uint8_t chord : 1;   // a whole chord (app/ChordSound.h)
     uint8_t partial : 1;   // data holds only the start
+    uint8_t gone : 1;   // a song or kit names it and it was not on the card (SampleLib::addMissing)
+    uint8_t untagged : 1;   // its folder's TAGS.TXT is still to be read
 };
 
 struct SampleLib {
@@ -52,6 +54,11 @@ struct SampleLib {
     void keyWithin(int i, char* out, int size) const;   // no room: "*" (no file name has one) + the key's end
     int find(const char* key) const;   // -1: none. Ignores case
     int whole(const char* path) const;   // exact case
+    // Lists a path the card lacks, with no audio, so a save names it again. -1: a built-in one's name, or no room.
+    int addMissing(const char* path);
+    // Memory for a listed path; nullptr: full. Below 0: the last bytes back. Unset: nothing missing is listed.
+    char* (*pathRoom)(int bytes) = nullptr;
+    static const char* folderName(const char* folder);   // a category's name from a folder's whole path
     static void nameOf(const char* file, char (&out)[kSampleNameLen]);   // without .wav; a long one loses its middle
     // A category's samples need not sit together. Main loop only.
     int catSize(int c) const;

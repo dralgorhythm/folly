@@ -276,7 +276,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
 }
 
 float cost(const int16_t* v) {
-    return 0.6f + (v[SPREAD] > 0 ? 0.2f : 0.0f) + (v[MODEL] == DIGITAL && v[SMEAR] > 0 ? 0.42f : 0.0f);
+    return 0.6f + (v[SPREAD] > 0 ? 0.2f : 0.0f) + (v[MODEL] == DIGITAL && v[SMEAR] > 0 ? 0.36f : 0.0f);
 }
 
 const Preset kPresets[] = {
