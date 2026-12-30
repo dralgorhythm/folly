@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include <algorithm>
 
@@ -25,7 +26,11 @@ static int fuzzOne(const uint8_t* data, size_t n) {
     makeProject(got, nullptr);
     memset(got.name, 0x5A, sizeof(got.name) - 1);   // a canary no file can produce
     memcpy(&canary, &got, sizeof(got));
-    MemSource src(data, n);
+    MemSource src(data, n), row(data, n);
+    static const app::SampleLib none{};
+    const app::SongTold told = app::songTells(row, none);
+    if (told.known && (told.lanes >> cap::kLanes || told.worlds > cap::kWorldSlots))
+        fail("a file tells of lanes or Worlds there are not");
     if (!readProject(src, scratch, got, registryParams)) {
         if (memcmp(&got, &canary, sizeof(got))) fail("a refused file changed the project");
         return 0;
@@ -140,6 +145,32 @@ static void namesOf(const std::vector<uint8_t>& good, bool kit) {
     }
 }
 
+// The most a small file can ask of a row on PROJECTS: Grounds that claim 65,535 steps of no bytes.
+static void emptySteps(const std::vector<uint8_t>& good) {
+    const std::vector<size_t> at = sections(good);
+    size_t ground = 0;
+    while (ground < at.size() && memcmp(&good[at[ground]], "GRND", 4)) ++ground;
+    if (ground == at.size()) fail("a song has no Ground");
+    std::vector<uint8_t> f(good.begin(), good.begin() + (long)at[ground]);
+    std::vector<uint8_t> body = {0, 0, 0, (uint8_t)cap::kLanes};
+    body.resize(body.size() + 2 * cap::kLanes + 1);   // a head of no bytes a lane, and no World
+    body.insert(body.end(), {0xFF, 0xFF, 0});
+    constexpr int kGrounds = 200;
+    for (int i = 0; i < kGrounds; ++i) {
+        f.insert(f.end(), good.begin() + (long)at[ground], good.begin() + (long)at[ground] + 8);
+        const uint32_t len = (uint32_t)body.size();
+        f.insert(f.end(), (const uint8_t*)&len, (const uint8_t*)&len + 4);
+        f.insert(f.end(), body.begin(), body.end());
+    }
+    f[6] = (uint8_t)(ground + kGrounds);
+    f[7] = (uint8_t)((ground + kGrounds) >> 8);
+    restamp(f);
+    MemSource src(f);
+    const clock_t from = clock();
+    app::songTells(src, app::SampleLib());
+    if (clock() - from > CLOCKS_PER_SEC / 10) fail("empty steps are counted one by one");
+}
+
 int main() {
     const char* env = getenv("DBOY_FUZZ_ITERS");
     const long iters = env ? atol(env) : 5000;
@@ -196,6 +227,7 @@ int main() {
         f.resize(encodeKit(kit, f.data(), (uint32_t)f.size(), registryParams, &two));
         namesOf(f, true);
     }
+    emptySteps(seeds[1]);
     long accepted = 0;
     for (const std::vector<uint8_t>& s : seeds) accepted += fuzzOne(s.data(), s.size());
     if (accepted != (long)seeds.size()) fail("a seed does not load");

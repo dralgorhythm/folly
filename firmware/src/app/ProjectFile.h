@@ -123,8 +123,8 @@ bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, Samp
              int* missing = nullptr);
 bool readHeader(ByteSource& in, FileHeader& h);   // checks magic, version, size
 void headerInfo(const FileHeader& h, SlotInfo& out);
-// What ProjectReader::missing() will say, from the file's start. Reads SMPL alone and checks no CRC. 0: no song too.
-int samplesMissing(ByteSource& in, const SampleLib& lib);
+// From the file's start; checks no CRC. `missing` is what ProjectReader::missing() will say.
+SongTold songTells(ByteSource& in, const SampleLib& lib);
 // Whether a song's file, from its start, names a sample by one of these keys. False in `whole`: it does not read
 bool namesSample(ByteSource& in, const char* key, const char* orKey, char (&name)[16], bool& whole);
 

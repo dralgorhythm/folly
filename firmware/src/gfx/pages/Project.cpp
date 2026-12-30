@@ -1,9 +1,11 @@
 #include "app/LaneTrack.h"
 #include "app/Row.h"
 #include "app/Starters.h"
+#include "app/Theory.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
 #include "gfx/scenes/Shapes.h"
+#include "worlds/World.h"
 
 namespace gfx::page {
 
@@ -236,7 +238,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         Text line;
         uint32_t col, lineC = kCardLine;
         bool has = true, left = false;
-        int missing = 0;
+        app::SongTold told;
     };
     auto placeOf = [&](int i, Place& p) {
         if (i < 0) {
@@ -256,9 +258,9 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             SlotInfo si;
             p.has = ui.slotInfo(i, si);
             p.left = p.has && si.left;
-            p.missing = p.has ? si.missing : 0;
             const SlotInfo* const before = i == ui.slot() ? ui.saveBefore() : nullptr;
             if (before) si = *before;
+            else if (p.has) p.told = si.told;
             p.kind.add("SLOT ").num(i + 1);
             if (p.has) {
                 p.name.add(ui.rowLoaded(i) && !before ? ui.project().name : si.name);
@@ -267,6 +269,11 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
                     .add(GLYPH_DOT)
                     .num(si.bpm)
                     .add(" BPM");
+                if (p.told.scale)
+                    p.line.add(GLYPH_DOT)
+                        .add(app::spelt(p.told.key, p.told.key, p.told.scale))
+                        .ch(' ')
+                        .add(app::kScales[p.told.scale].name);
             } else {
                 p.name.add("EMPTY");
             }
@@ -288,6 +295,20 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(),
              cur.lineC, !cur.has, loaded ? fabsf(back - f.tp.through(kTurnSteps)) : 0.0f,
              loaded ? scenes::nearest((float)kGoesOver * fabsf(back - f.tp.through(f.tp.groundSteps))) : 0);
+    if (cur.told.known) {   // the lanes that play in it, and its first World
+        constexpr int kLamp = 10, kPitch = 19, kEdge = 20, kLampY = kTapeY + kTapeH - 41, kSide = cap::kLanes / 2;
+        for (int l = 0; l < cap::kLanes; ++l) {   // half each side of the reels
+            const int x = l < kSide ? kEdge + l * kPitch : kTapeW - kEdge - kLamp - (cap::kLanes - 1 - l) * kPitch;
+            cv.fill(kTapeX + x, kLampY, kLamp, kLamp, cur.told.lanes >> l & 1 ? kPartHex[l] : 0x4a3d30, 255, kLamp / 2);
+        }
+        const worlds::WorldDesc* const w = worlds::find(cur.told.world);
+        if (w && ui.deleteAsked() != sel) {
+            Text t;
+            t.add(w->name);
+            if (cur.told.worlds > 1) t.add(" +").num(cur.told.worlds - 1);
+            cv.text(F::kMono400_16, kTapeX + kTapeW / 2, kTapeY + 98, t.c_str(), kCardLine, Align::Center);
+        }
+    }
     if (ui.nameCursor() >= 0 && cur.has) {
         Str<24> upTo;
         for (int k = 0; k < ui.nameCursor(); ++k) upTo.ch(k < cur.name.size() ? cur.name.c_str()[k] : ' ');
@@ -312,9 +333,9 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
                                   : "LOADED";
         sticker(kTapeX + kTapeW + 10, true, tag, warn);
     }
-    if (cur.missing && !ui.saveBefore()) {
+    if (cur.told.missing) {
         Text t;
-        t.num(cur.missing).add(cur.missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
+        t.num(cur.told.missing).add(cur.told.missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
         sticker(kTapeX - 10, false, t.c_str(), true);
     }
     const int total = -kDemoRow + kCardSlots;
