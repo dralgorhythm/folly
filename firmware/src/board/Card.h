@@ -150,7 +150,7 @@ class Card {
 
     // ---- project slots (app::Services)
     bool slotInfo(int slot, app::SlotInfo& out, app::Which which = app::Which::Saved);   // not Left
-    int samplesMissing(int slot, bool left, const app::SampleLib& lib);   // app::samplesMissing, of its newest save
+    app::SongTold songTells(int slot, bool left, const app::SampleLib& lib);   // app::songTells, of its newest save
     bool saveSlot(int slot, const app::Project& pj, const app::SampleLib& lib);
     // of the file a save would write
     uint32_t songCrc(const app::Project& pj, const app::SampleLib& lib, uint32_t* bytes);

@@ -57,14 +57,12 @@ class CardSlots {
         info_[i] = SlotInfo();
     }
 
-    // Asks the card once for a slot's `missing`, until the slot or the list of samples changes. True: it has changed.
-    bool countMissing(int i) {
+    // Asks the card once what a slot's song tells, until the slot or the list of samples changes. True: it asked.
+    bool listen(int i) {
         if (!has_[i] || coming_ == i || !(toCount_ >> i & 1)) return false;
         toCount_ &= ~(1u << i);
-        const int n = card_.samplesMissing(i, info_[i].left);
-        const uint8_t was = info_[i].missing;
-        info_[i].missing = (uint8_t)(n < 255 ? n : 255);
-        return info_[i].missing != was;
+        info_[i].told = card_.songTells(i, info_[i].left);
+        return true;
     }
     void samplesChanged() { toCount_ = kAll; }
 
