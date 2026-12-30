@@ -161,6 +161,8 @@ class Panel {
     int16_t& pageValue(int page, int param);
     void sampleKnobTurned(int lane, int page, int param);
     int pageValue(int page, int param) const { return const_cast<Panel*>(this)->pageValue(page, param); }
+    // What a knob of the sampler's AMP waits for before it is heard, for its page to say; null: it works.
+    const char* ampWaits(int param) const;
     int shownValue(int page, int param) const;   // the open step lock's if it has one, else the sound's
     int paramMax(int page, int param) const;
     int paramMin(int page, int param) const;

@@ -308,6 +308,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             if (c.dis) c.why = Toast::NotOnThisPage;
             c.lock = locked;
             if (p.unit == Unit::Sample) p_.browser().cell(p_.pickFor(Panel::PickPage), c);
+            if (page == PG_SAMP) c.idle = p_.ampWaits(arg);
             if (page == PG_LOOP) {
                 const int li = p_.curLaneIndex();
                 if (arg == LP_XFADE) {

@@ -95,6 +95,10 @@ template <class Def>
 inline int16_t held(const Def& d, int16_t v) {
     return v < d.lo ? d.lo : v > d.hi ? d.hi : v;
 }
+// EngineDesc::needs for an envelope: with SUSTAIN at 0 the sound is over by itself and RELEASE has nothing to end; at
+// 100% it never falls and DECAY has nowhere to go.
+inline const char* releaseNeeds(int sustain) { return sustain <= 0 ? "SUSTAIN" : nullptr; }
+inline const char* decayNeeds(int sustain) { return sustain >= 1000 ? "LESS SUSTAIN" : nullptr; }
 // Tenths of a MIDI semitone (690 = A4, 440 Hz) to Hz. compile() only.
 inline float hzOfTune(int16_t t) { return 440.0f * powf(2.0f, ((float)t * 0.1f - 69.0f) / 12.0f); }
 
