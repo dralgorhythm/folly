@@ -444,7 +444,7 @@ Hold {{key:HARMONY}} on any page, and lane keys 1 to 7 are the chords of the key
 - `FOLLOWS CHORD`: they move with the chords.
 - `AUTO`: by the kind of sound. A bass follows the chords, a kick does not.
 
-Your notes aren't rewritten. Turn it back and the lane plays as it did.
+Your notes aren't rewritten: turn it back and all is as before.
 
 On a lane that a world plays, only `FOLLOWS KEY` and `FOLLOWS CHORD` make a tune; the others put every hit on one note. If a lane that follows drops most of an octave when the key moves, turn its `OCTAVE` up.
 
@@ -459,36 +459,38 @@ The scales are {{list:SCALE}}.
 {{key:SOUNDS}} is one long shelf: sounds on a synth lane, samples on a sampler lane.
 
 1. Turn {{knob:SOUNDS/SCROLL}} and stop: you hear it.
-2. Press {{key:OK}} to keep it. Leave without it and the lane's own sound is back.
+2. Press {{key:OK}} to keep it. Leave, and the lane's own sound is back.
 
-A synth lane's shelf opens on sounds for its job, such as basses on a bass lane. Turn {{knob:SOUNDS/ROLE}} to `ALL` for the whole shelf. {{key:FACE BACK}} and {{key:FACE ON}} go one sound at a time, {{key:LANE UP}} and {{key:LANE DOWN}} go to another lane's shelf, and {{key:UNDO}} brings an old sound back.
+A synth lane's shelf opens on sounds for its job: basses on a bass lane. Turn {{knob:SOUNDS/ROLE}} to `ALL` for the whole shelf. {{key:FACE BACK}} and {{key:FACE ON}} go one sound at a time, {{key:LANE UP}} and {{key:LANE DOWN}} go to another lane's shelf, and {{key:UNDO}} brings an old sound back.
 
-On a synth lane, {{knob:SOUNDS/BRIGHT}} goes to the next darker or brighter sound, {{knob:SOUNDS/LENGTH}} to the next shorter or longer one.
+On a synth lane, {{knob:SOUNDS/BRIGHT}} and {{knob:SOUNDS/LENGTH}} go to the next darker, brighter, shorter or longer sound.
 
 {{shot:browse-trial|Every sound at its place: dark to bright, short to long. The numbers are your lanes.}}
 
-The big one is what you hear, ringed in amber while on trial.
+The big one is what you hear, ringed amber on trial.
 
 **Nearly right?** Hold {{key:KNOBS}} and turn {{knob:SOUNDS KNOBS/VARY}}: the sound you hear drifts from home, still in tune. Back to 0 and up again goes another way. {{key:OK}} keeps it.
 
 {{knobs:SOUNDS}}
 
 ### Kits and alternates
-{{key:SHIFT}} + {{key:SOUNDS}} goes to the kits. On the shelf, turn the first knob left past `ALL` for `YOURS`, `ALTERNATES`, then `KITS`. {{key:OK}} puts one on; scrolling is silent here.
+{{key:SHIFT}} + {{key:SOUNDS}} goes to the kits. Turn the first knob left past `ALL` for `YOURS`, `ALTERNATES`, then `KITS`. {{key:OK}} puts one on; scrolling is silent here.
 
-- `KITS` changes all ten sounds on the next bar, with their effects. Your rhythms stay, and a small kit leaves alone the lanes it has no sound for. `GROUP` goes from `CLUB` to `HANDS`, then `YOURS`.
+- `KITS` changes all ten sounds on the next bar, with their effects. Your rhythms stay, and a small kit leaves the other lanes alone. `GROUP` goes from `CLUB` to `HANDS`, then `YOURS`.
 - `ALTERNATES` offers other sounds for the same job, picked to suit the kit.
 
 ### Any file on the card
-Turn the first knob left past `KITS` for `FILES`: the card's own folders. Stop on a WAV to hear it. {{key:OK}} opens a folder, or puts the WAV on the lane, a synth lane too. `FOLDER` goes up to the left and in to the right, and `LETTER` to the next letter. The song plays the file from where it is, so leave it there.
+Turn the first knob left past `KITS` for `FILES`: the card's own folders. Stop on a WAV to hear it. {{key:OK}} opens a folder, or puts the WAV on the lane, a synth lane too. `FOLDER` goes up to the left and in to the right, `LETTER` to the next letter.
 
-To delete a WAV, hold {{key:CLEAR}} and press {{key:OK}}. Folly looks for what else plays it; {{key:OK}} again deletes it. {{key:UNDO}} brings it back until you leave `FILES`.
+To move or rename a WAV: {{key:COPY}} + {{key:OK}} takes it, {{key:PASTE}} + {{key:OK}} in any folder asks its name, {{key:OK}} moves it. The old one stays if a song plays it.
+
+To delete a WAV: {{key:CLEAR}} + {{key:OK}}. Folly looks for what else plays it; {{key:OK}} again deletes it. {{key:UNDO}} brings it back until you leave `FILES`.
 
 ### Save your own
-- **A sound**, or a sample as you trimmed it, without slices: on {{key:SOUNDS}}, `FILES` or any sound page, hold {{key:PRINT}} and press {{key:OK}}. {{key:OK}} again saves it as `Paper Bass`, after the song. Yours is replaced, after another press; `SAVE AS` makes a new one. All are in `YOURS`, for any lane.
+- **A sound**, or a sample as you trimmed it, without slices: on {{key:SOUNDS}}, `FILES` or any sound page, {{key:PRINT}} + {{key:OK}}. {{key:OK}} again saves it as `Paper Bass`, after the song. Yours is replaced, after another press; `SAVE AS` makes a new one. All are in `YOURS`, for any lane.
 - **All ten as a kit**: {{key:PRINT}} + {{key:OK}} on `KITS`, then {{key:OK}}. Effects go too.
 - `NAME` makes up another; `CURSOR` and `CHARACTER` type yours.
-- **Delete a kit or a sound of yours**: go to it, hold {{key:CLEAR}} and press {{key:OK}}, twice. {{key:UNDO}} straight after brings it back.
+- **Delete a kit or a sound of yours**: {{key:CLEAR}} + {{key:OK}} on it, twice. {{key:UNDO}} straight after brings it back.
 
 ### Three keys for one sound
 {{key:EXCITE}} is the sound source: a PRISM's oscillators, FM's ratio and depth, the sample, or the stick that strikes a bell. {{key:BODY}} is the envelope, with the filter on a PRISM or a sampler lane, and on MODAL and STRING the bar or string that rings. {{key:COLOUR}} is a filter, drive and a bitcrusher, the same on every lane.
@@ -857,7 +859,7 @@ If something still waits for the bar line, {{key:UNDO}} calls that off first. If
 
 {{shot:project|The shelf. The demo and new songs at the left, yours at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, room for {{n:song slots}} of yours, and `EXPORT`. It opens on the song you loaded last. A tape of yours shows its tempo, key and worlds, and lamps for the lanes that play.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, room for {{n:song slots}} of yours, and `EXPORT`. It opens on the song you loaded last. A tape of yours shows its tempo, key and worlds, and a lamp per playing lane.
 
 {{knobs:PROJECTS}}
 
@@ -866,8 +868,8 @@ If something still waits for the bar line, {{key:UNDO}} calls that off first. If
 - **Save**: {{key:SHIFT}} + {{key:OK}}, on the tape you stand at. Elsewhere it saves where the song lives. It asks before it saves over another song.
 - **Go back to the last save**: turn {{knob:PROJECTS/VERSION}} left on its tape, then {{key:OK}}. Each tape keeps two saves.
 - **Keep both versions**: turn {{knob:PROJECTS/ROW}} to an empty tape and save there. The new one gets the next number in its name.
-- **Copy a saved song**: hold {{key:COPY}} and press {{key:OK}} on it, then hold {{key:PASTE}} and press {{key:OK}} on an empty tape. Unsaved changes are not copied.
-- **Delete one of yours**: hold {{key:CLEAR}} and press {{key:OK}}. The same again deletes it.
+- **Copy a saved song**: {{key:COPY}} + {{key:OK}} on it, then {{key:PASTE}} + {{key:OK}} on an empty tape. Unsaved changes are not copied.
+- **Delete one of yours**: {{key:CLEAR}} + {{key:OK}}, twice.
 
 ### Load while the music plays
 The next song comes in on the bar line, without a stop, and as loud as the old one. (Folly learns the level of your own song as it plays: give it ten seconds before you save.) In its last slot the old song plays to its end first; press {{key:OK}} again for the next bar line. {{key:UNDO}} changes back the same way.
@@ -1046,7 +1048,7 @@ With a card it cannot use, Folly starts, plays the demo and says what is wrong. 
 - `PHRASES`: your own phrases, as short MIDI files.
 - `Export`: what you export.
 
-Folly writes only in `MY FOLLY`, `Sample/REC` and `Export`, deletes a file elsewhere only in `FILES`, and checks every save. Make a backup all the same.
+Folly writes only in `MY FOLLY`, `Sample/REC` and `Export`, moves or deletes other files only in `FILES`, and checks every save. Make a backup anyway.
 
 ### Your own samples
 Folly lists them when it starts, and when you put the card back with nothing playing, folders inside folders too. Folders of one name show as one; files in no folder are under `NO FOLDER`.

@@ -72,6 +72,7 @@ class Card {
     bool readLefts();
     bool songUse(int at, const char* key, const char* orKey, app::SongUse& out);
     app::FilesRead dropFile(const char* path, bool now);
+    app::FilesRead copySome(const char* from, const char* to, int& done);   // CardFiles::copySome
     int64_t bytesLeft();
     bool reading() const;   // ask again on the next pass
     // Every sample a project uses, in a cache with nothing else but takes no card has. Call with the sound stopped.

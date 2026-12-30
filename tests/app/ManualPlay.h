@@ -2420,7 +2420,7 @@ void readSounds() {
     }
     r.press("HOME");
     r.press("SOUNDS");
-    r.at("Leave without it");
+    r.at("Leave, and the lane");
     r.turnTo("ROLE", "ALL", -1);
     const int all = r.ui->browseCount();
     r.press("PLAY");
@@ -2568,6 +2568,22 @@ void readSounds() {
     r.is(r.ui->isSamplerPart(r.ui->curSound()), "a WAV on a synth lane");
     r.press("UNDO");
     r.press("SOUNDS");
+    r.at("To move or rename a WAV");
+    r.press("HOME");
+    r.press("SOUNDS");
+    r.turnTo("ENGINE", "FILES", -1);
+    r.wait(400);
+    r.is(findKind(FileKind::Wav), "the WAV to move");
+    r.marked("COPY");
+    r.is(*files.inHand(), "C takes it");
+    r.turn("FOLDER", -1);
+    r.wait(400);
+    r.marked("PASTE");
+    r.is(files.naming(), "P asks its name in another folder");
+    r.turn("CHARACTER", 1);
+    r.press("OK");
+    for (int i = 0; i < 30; ++i) r.wait(100);
+    r.is(files.moving() < 0 && !*files.folder() && findKind(FileKind::Wav), "OK moves it");
     r.at("To delete a WAV");
     r.press("HOME");
     r.press("SOUNDS");

@@ -218,14 +218,19 @@ int SampleLib::whole(const char* key) const {
     const int run = sortedEnd > 0 ? sortedEnd : count;
     int hi = run - 1;
     while (lo <= hi) {
-        const int mid = (lo + hi) / 2;
+        int mid = (lo + hi) / 2;
+        while (mid < hi && items[mid].moved) ++mid;
+        if (items[mid].moved) {
+            hi = (lo + hi) / 2 - 1;
+            continue;
+        }
         const int c = items[mid].path ? strcmp(items[mid].path, key) : -1;
         if (c == 0) return mid;
         if (c < 0) lo = mid + 1;
         else hi = mid - 1;
     }
-    for (int i = run; i < count; ++i)
-        if (items[i].path && strcmp(items[i].path, key) == 0) return i;
+    for (int i = 0; i < count; ++i)
+        if ((i >= run || items[i].moved) && items[i].path && strcmp(items[i].path, key) == 0) return i;
     return -1;
 }
 
@@ -233,6 +238,17 @@ const char* SampleLib::folderName(const char* folder) {
     const char* const slash = strrchr(folder, '/');
     if (!slash) return *folder ? folder : "NO FOLDER";
     return sameWord(slash + 1, strlen(slash + 1), "REC") ? "REC IN PACK" : slash + 1;   // REC is the takes'
+}
+
+void SampleLib::placed(SampleItem& it, char* p) {
+    char* const slash = strrchr(p, '/');
+    nameOf(slash ? slash + 1 : p, it.name);
+    if (slash) *slash = 0;
+    const char* const folder = folderName(slash ? p : "");
+    it.cat = (uint8_t)addCategory(folder);
+    it.role = roleOfFolder(folder);
+    if (slash) *slash = '/';
+    it.path = p;
 }
 
 int SampleLib::addMissing(const char* path) {
@@ -243,14 +259,7 @@ int SampleLib::addMissing(const char* path) {
     strcpy(p, path);
     SampleItem& it = items[count];
     memset(&it, 0, sizeof it);
-    char* const slash = strrchr(p, '/');
-    nameOf(slash ? slash + 1 : p, it.name);
-    if (slash) *slash = 0;
-    const char* const folder = folderName(slash ? p : "");
-    it.cat = (uint8_t)addCategory(folder);
-    it.role = roleOfFolder(folder);
-    if (slash) *slash = '/';
-    it.path = p;
+    placed(it, p);
     it.gone = !elsewhere(path);
     it.untagged = 1;
     return count++;
@@ -291,6 +300,24 @@ bool SampleLib::keyAt(const char* path, char (&key)[kSamplePathMax]) const {
         }
     }
     return true;
+}
+
+void SampleLib::moved(const char* from, const char* to) {
+    char key[kSamplePathMax];
+    if (!keyAt(from, key)) return;
+    const int i = find(key);
+    if (!keyAt(to, key)) return;
+    if (const int there = find(key); there >= 0) {   // a song had missed it there
+        items[there].gone = items[there].bad = 0;
+        return;
+    }
+    char* const p = i >= 0 && pathRoom ? pathRoom((int)strlen(key) + 1) : nullptr;
+    if (p) {
+        placed(items[i], strcpy(p, key));
+        items[i].moved = 1;
+        items[i].untagged = 0;
+        foundOf_ = -1;
+    } else if (sameWord(to, 7, "Sample/")) fileAt(to, true);
 }
 
 void SampleLib::hide(const char* path, bool on) {

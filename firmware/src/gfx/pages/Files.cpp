@@ -37,6 +37,37 @@ static void say(Canvas& cv, int y, const char* line, uint32_t c) {
     cv.text(F::kMono400_16, kLookMid, y, line, c, Align::Center, 0, kLookW - 16);
 }
 
+// The new name, a letter a cell.
+static void drawNaming(Canvas& cv, const Dig& d, uint32_t acc) {
+    constexpr int kCell = 11, kPerLine = 27, kLines = 5, kLineH = 34, kX = kLookMid - kCell * kPerLine / 2;
+    const char* const name = d.newName();
+    const int n = (int)strlen(name), at = d.cursor(), line = at / kPerLine,
+              from = line >= kLines ? line - kLines + 1 : 0;
+    cv.text(F::kDisplay700_22, kLookMid, kTopY + 44, "NAME IT", acc, Align::Center, kLs02);
+    for (int i = from * kPerLine; i <= n && i < (from + kLines) * kPerLine; ++i) {
+        const int x = kX + i % kPerLine * kCell, y = kTopY + 92 + (i / kPerLine - from) * kLineH;
+        const bool on = i == at;
+        if (on) cv.fill(x, y - 2, kCell, 26, acc, 255, 3);
+        else cv.fill(x + 1, y + 22, kCell - 2, 2, kLine);
+        if (i < n)
+            cv.text(F::kMono400_16, x + kCell / 2, y, Str<2>().ch(name[i]).c_str(), on ? kDark : kInk, Align::Center);
+    }
+    say(cv, kTopY + 274, "WAS", kDim);
+    say(cv, kTopY + 296, d.inHand(), kDim);
+    cv.text(F::kDisplay600_16, kLookMid, kTopY + kBoxH - 30, GLYPH_OK " MOVES IT HERE", kInk, Align::Center);
+}
+
+// The file in hand, or on its way: over what the cursor is on.
+static void drawInHand(Canvas& cv, const Dig& d, uint32_t acc) {
+    const char* const slash = strrchr(d.inHand(), '/');
+    Text t;
+    if (d.moving() >= 0) t.add("MOVING IT  ").num(d.moving()).ch('%');
+    else if (*d.inHand()) t.add("IN HAND  ").add(slash ? slash + 1 : d.inHand());
+    if (t.empty()) return;
+    cv.text(F::kDisplay600_16, kLookMid, kTopY + 7, t.c_str(), acc, Align::Center, 0, kLookW - 24);
+    if (d.moving() > 0) cv.fill(kLookX + 12, kTopY + 30, (kLookW - 24) * d.moving() / 100, 3, acc);
+}
+
 static void drawLook(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Dig& d = ui.browse().dig();
     const int row = d.row(), mid = kTopY + 78;
@@ -100,6 +131,7 @@ void drawFiles(Canvas& cv, const Ui& ui, uint32_t acc) {
             : d.state() == Dig::State::Ready                    ? "NOTHING IN THIS FOLDER"
                                                                 : "READING";
         cv.text(F::kDisplay700_22, kListX + kListW / 2, kTopY + 170, why, kInk, Align::Center, kLs02);
+        if (d.naming()) drawNaming(cv, d, acc);
         return;
     }
     int from = d.row() - kRows / 2;
@@ -121,6 +153,11 @@ void drawFiles(Canvas& cv, const Ui& ui, uint32_t acc) {
         cv.fill(kListX + kListW - 11, kTopY + kHeadH, 4, kTrack, kLine, 255, 2);
         cv.fill(kListX + kListW - 11, kTopY + kHeadH + (kTrack - h) * from / (n - kRows), 4, h, kDim, 255, 2);
     }
+    if (d.naming()) {
+        drawNaming(cv, d, acc);
+        return;
+    }
+    drawInHand(cv, d, acc);
     drawLook(cv, ui, acc);
 }
 

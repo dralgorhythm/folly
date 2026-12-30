@@ -62,7 +62,7 @@ The slot has no known switch for the slider on a card's side: a card with the sl
   and a save there is refused. A file that does not read beside one that does is a damaged save of ours, and the next save replaces it. Takes, exports and new
   presets only get a free name. The other names inside `MY FOLLY` (`PRESETS/INDEX.PIX`, `PRESET.JNL`, `CRASH.DBP`, `KEPT.DBP`, the `.TXT` files below) are the
   firmware's.
-- **A file of the player's is deleted only by the player**, in FILES on SOUNDS, one WAV at a time (`Card::dropFile`), and never before the card's check.
+- **A file of the player's is deleted only by the player**, in FILES on SOUNDS, one WAV at a time (`Card::dropFile`), and never before the card's check. Moving one deletes the old file only once the copy has read back the same (`Card::copySome`).
 - **What a computer leaves for itself is not read:** names that begin with a dot, and hidden and system files. A Mac puts a `._NAME.KIT` beside each
   `NAME.KIT`, and they sort first.
 - **A release is all in `/FOLLY`, and nothing of the player's is ever written there** (`shipped()` in `Card.cpp`, `tools/make_sd_content.py`), so an update

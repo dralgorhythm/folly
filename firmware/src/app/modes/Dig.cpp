@@ -4,8 +4,10 @@
 
 #include "app/Panel.h"
 #include "app/PresetFile.h"
+#include "app/ProjectMark.h"
 #include "app/Workroom.h"
 #include "app/modes/BrowseMode.h"
+#include "app/modes/SaveMode.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -22,13 +24,15 @@ void Dig::shut() {
     if (state_ == State::Ready && row_ < count()) strcpy(on_, name(row_));
     p_.files().openFolder(nullptr);
     state_ = State::Shut;
-    ask_ = Ask::No;
+    naming_ = false;
+    if (step_ == Step::No) ask_ = Ask::No;
     rests_ = looked_ = false;
     heard_ = -1;
 }
 
 void Dig::read() {
-    ask_ = Ask::No;
+    if (step_ == Step::No) ask_ = Ask::No;
+    naming_ = false;
     rests_ = looked_ = false;
     heard_ = -1;
     row_ = 0;
@@ -47,11 +51,12 @@ void Dig::tick() {
         hide(gone_, false);
         gone_[0] = 0;
     }
+    if (ask_ == Ask::Looks) look();
+    if (step_ != Step::No) carry();
     if (state_ == State::Shut) {
         if (gone_[0] && !p_.showing()) goes(false);
         return;
     }
-    if (ask_ == Ask::Looks) look();
     if (other) {
         if (state_ == State::Ready && row_ < count()) strcpy(on_, name(row_));
         read();
@@ -78,7 +83,8 @@ void Dig::ready() {
 void Dig::to(int row) {
     const uint32_t now = p_.clock().nowMs();
     row_ = row;
-    ask_ = Ask::No;
+    naming_ = false;
+    if (step_ == Step::No) ask_ = Ask::No;
     looked_ = false;
     heard_ = -1;
     rests_ = row < count() && kind(row) != FileKind::Folder;
@@ -103,6 +109,11 @@ void Dig::rested() {
 
 void Dig::move(int by) {
     if (state_ != State::Ready || !count()) return;
+    if (naming_) {   // not here after all
+        naming_ = false;
+        p_.dirty();
+        return;
+    }
     const int to = clampi(row_ + by, 0, count() - 1);
     if (to != row_) this->to(to);
     else p_.say(by < 0 ? Toast::LineStart : Toast::LineEnd);
@@ -143,6 +154,10 @@ void Dig::out() {
 }
 
 void Dig::press() {
+    if (naming_) {
+        go();
+        return;
+    }
     if (state_ != State::Ready || row_ >= count()) return;
     if (row_ < up()) out();
     else if (kind(row_) == FileKind::Folder) into(name(row_));
@@ -217,6 +232,12 @@ static bool playsIt(const Sound& s, int sample) {
 
 // The names a song may have for a file: its key, and its path from the root, which a key is while FOLLY/SAMPLES has one
 // of the same name.
+bool Dig::names(const char* path, Names& out) const {
+    if (strlen(path) + 2 > sizeof out.whole) return false;
+    out.whole[0] = '/';
+    strcpy(out.whole + 1, path);
+    return p_.samples().keyAt(path, out.key);
+}
 bool Dig::names(int row, Names& out) const {
     out.whole[0] = '/';
     return path(row, out.whole + 1, sizeof out.whole - 1) && p_.samples().keyAt(out.path(), out.key);
@@ -236,7 +257,22 @@ bool Dig::songPlays(const Names& n) const {
 
 void Dig::hide(const char* at, bool on) { p_.files().hideFile(at, on); }
 
+void Dig::asks() {
+    ask_ = Ask::Looks;
+    asksAt_ = uses_ = unread_ = 0;
+    lastUse_ = lastUnread_ = -1;
+    asksSounds_ = false;
+}
+
 void Dig::clear() {
+    if (naming_) {
+        move(0);
+        return;
+    }
+    if (step_ != Step::No) {
+        p_.say(Toast::FileMoving);
+        return;
+    }
     if (state_ != State::Ready || row_ >= count()) {
         p_.say(Toast::NothingToClear);
         return;
@@ -263,6 +299,7 @@ void Dig::clear() {
         if (gone_[0] && !goes(true)) return;
         strcpy(gone_, n.path());
         goneAt_ = p_.undoing().newest();
+        if (!strcasecmp(from_, gone_)) from_[0] = 0;
         hide(gone_, true);
         p_.say(Toast::KitDeleted, name(row_));
         hidden();
@@ -271,10 +308,7 @@ void Dig::clear() {
         askUntil_ = now + BrowseMode::kAskMs;
         p_.say(Toast::FileAgain);
     } else {
-        ask_ = Ask::Looks;
-        asksAt_ = uses_ = unread_ = 0;
-        lastUse_ = lastUnread_ = -1;
-        asksSounds_ = false;
+        asks();
         p_.say(Toast::LooksInSongs);
     }
     p_.dirty();
@@ -282,7 +316,7 @@ void Dig::clear() {
 
 void Dig::look() {
     Names n;
-    if (!names(row_, n)) return;
+    if (step_ == Step::No ? !names(row_, n) : !names(from_, n)) return;
     if (p_.card().leftEnds(false) == Left::OnItsWay) return;   // a song left just now is in no file yet
     const auto use = [&](const char* name) {
         if (!uses_++) {
@@ -328,13 +362,20 @@ void Dig::look() {
     ask_ = Ask::Known;
     knownAt_ = p_.clock().nowMs();
     askUntil_ = knownAt_ + BrowseMode::kAskMs;
-    p_.say(Toast::FileAgain);
+    if (step_ == Step::No) p_.say(Toast::FileAgain);
     p_.dirty();
 }
 
 void Dig::users(Str<32>& out) const {
+    if (step_ != Step::No) return;
     if (ask_ == Ask::Looks) out.add("LOOKING IN YOUR SONGS");
-    if (ask_ != Ask::Known) return;
+    else if (ask_ == Ask::Known) usersOf(out);
+    else if (stays_[0] && state_ == State::Ready && row_ < count()) {
+        char at[2 * kSamplePathMax];
+        if (path(row_, at, sizeof at) && !strcasecmp(at, to_)) out.add(stays_);
+    }
+}
+void Dig::usersOf(Str<32>& out) const {
     if (uses_ == 1) out.add("USED BY ").upper(user_);
     else if (uses_) out.add("USED IN ").num(uses_).add(" PLACES");
     else if (unread_) out.num(unread_).add(unread_ == 1 ? " SONG CAN'T BE READ" : " SONGS CAN'T BE READ");
@@ -348,17 +389,15 @@ void Dig::hidden() {
     if (const int i = rows_.find(slash ? slash + 1 : gone_); i >= 0) rows_.drop(i);
 }
 
-bool Dig::gonePlays() const {
+bool Dig::plays(const char* path) const {
     Names n;
-    n.whole[0] = '/';
-    strcpy(n.whole + 1, gone_);
-    return p_.samples().keyAt(gone_, n.key) && songPlays(n);
+    return names(path, n) && songPlays(n);
 }
 
 // False: the file stays, for now or for good.
 bool Dig::goes(bool now) {
     if (!now && p_.files().dropFile(nullptr, false) == FilesRead::More) return false;
-    if (gonePlays()) {   // a REDO, or a song since
+    if (plays(gone_)) {   // a REDO, or a song since
         hide(gone_, false);
         gone_[0] = 0;
         p_.say(Toast::SongPlaysIt);
@@ -386,6 +425,134 @@ bool Dig::back() {
     return true;
 }
 
+// The name's letters that can be typed over: all it has and one more, as far as a path goes.
+int Dig::stemMost() const {
+    const int room = (int)sizeof to_ - 1 - stem_ - 4, len = (int)strlen(newName());
+    return room < len + 1 ? room : len + 1;
+}
+
+void Dig::lift() {
+    if (step_ != Step::No) {
+        p_.say(Toast::FileMoving);
+        return;
+    }
+    Names n;
+    if (!puts() || !names(row_, n)) {
+        p_.say(Toast::NotAWav);
+        return;
+    }
+    if (!strncasecmp(n.path(), "FOLLY/", 6)) {
+        p_.say(Toast::ShippedStays);
+        return;
+    }
+    strcpy(from_, n.path());
+    naming_ = false;
+    p_.say(Toast::FileInHand, name(row_));
+    p_.dirty();
+}
+
+void Dig::paste() {
+    if (state_ != State::Ready) return;
+    if (step_ != Step::No || !from_[0]) {
+        p_.say(step_ != Step::No ? Toast::FileMoving : Toast::NoFileInHand);
+        return;
+    }
+    if (!strcasecmp(at_, "FOLLY") || !strncasecmp(at_, "FOLLY/", 6)) {
+        p_.say(Toast::FollysFolder);
+        return;
+    }
+    const char* const slash = strrchr(from_, '/');
+    const char* const file = slash ? slash + 1 : from_;
+    const size_t folder = strlen(at_);
+    if (folder + strlen(file) + 2 > sizeof to_) {
+        p_.say(Toast::PathTooLong);
+        return;
+    }
+    strcpy(to_, at_);
+    if (folder) strcat(to_, "/");
+    stem_ = (uint8_t)strlen(to_);
+    strcat(to_, file);
+    to_[strlen(to_) - 4] = 0;   // .wav
+    stays_[0] = 0;
+    cur_ = 0;
+    naming_ = true;
+    p_.dirty();
+}
+
+void Dig::go() {
+    char* const s = stem();
+    for (size_t n = strlen(s); n && s[n - 1] == ' ';) s[--n] = 0;
+    if (!s[strspn(s, " .")]) {
+        p_.say(Toast::NameNeedsALetter);
+        return;
+    }
+    if (gone_[0] && !goes(true)) return;   // its name may be the one
+    strcat(s, from_ + strlen(from_) - 4);
+    naming_ = false;
+    done_ = 0;
+    step_ = Step::Copies;
+    asks();
+    p_.say(Toast::FileMoving);
+    p_.dirty();
+}
+
+void Dig::carry() {
+    if (step_ == Step::Copies) {
+        const int was = done_;
+        const FilesRead r = p_.files().copySome(from_, to_, done_);
+        if (done_ != was) p_.dirty();
+        if (r == FilesRead::More) return;
+        if (r == FilesRead::Failed) {
+            p_.say(p_.cardFailure());
+            to_[0] = 0;
+            ends();
+            return;
+        }
+        done_ = 100;
+        step_ = Step::Looks;
+    }
+    if (step_ == Step::Looks && ask_ == Ask::Known) arrives();
+    if (step_ != Step::Drops) return;
+    const FilesRead r = p_.files().dropFile(from_, false);
+    if (r == FilesRead::More) return;
+    if (r == FilesRead::Failed) p_.say(p_.cardFailure());
+    else {
+        hide(from_, true);
+        p_.say(Toast::FileMoved, newName());
+    }
+    from_[0] = 0;
+    ends();
+}
+
+// The song in hand keeps the old one too: its saves, and the work kept in case of a power cut, still name it.
+void Dig::arrives() {
+    const bool here = plays(from_);
+    p_.files().movedFile(from_, to_);
+    if (!here && !uses_ && !unread_) {
+        step_ = Step::Drops;
+        return;
+    }
+    p_.files().sampleAt(from_, true);
+    Str<32> who;
+    if (here && !uses_) who.add("THIS SONG");
+    else usersOf(who);
+    strcpy(stays_, who.c_str());
+    p_.say(Toast::OldStays);
+    from_[0] = 0;
+    ends();
+}
+
+void Dig::ends() {
+    step_ = Step::No;
+    ask_ = Ask::No;
+    p_.dirty();
+    if (state_ != State::Ready) return;
+    const size_t folder = strlen(at_);
+    if (row_ < count()) strcpy(on_, name(row_));
+    if (to_[0] && stem_ == folder + (folder ? 1 : 0) && !strncasecmp(to_, at_, folder)) strcpy(on_, newName());
+    read();
+}
+
 // Of a name, for LETTER: digits and signs are one.
 static char letterOf(const char* name) {
     const char c = name[0] >= 'a' && name[0] <= 'z' ? (char)(name[0] - 32) : name[0];
@@ -394,6 +561,35 @@ static char letterOf(const char* name) {
 
 void Dig::turn(Knob k, int way) {
     const uint32_t now = p_.clock().nowMs();
+    if (naming_ && (k == Folder || k == Letter || k == Char)) {
+        char* const s = stem();
+        if (k == Folder) cur_ = (uint8_t)clampi(cur_ + way, 0, stemMost() - 1);
+        if (k == Char) {
+            const size_t n = strlen(s);
+            if (cur_ >= n) {
+                s[cur_] = ' ';
+                s[cur_ + 1] = 0;
+            }
+            s[cur_] = nameChar(s[cur_], way);
+        }
+        if (k == Letter) {
+            constexpr size_t kName = 24;
+            if ((size_t)stem_ + kName + 4 >= sizeof to_) return;
+            char name[kName] = "";
+            strncpy(name, s, sizeof name - 1);
+            made_.turn(name, sizeof name, projectMark(p_.clean()), way,
+                       [&](uint32_t at, int step, Str<24>& out) { return nextName(p_.cardSlots(), at, step, out); });
+            if (made_.made(name)) strcpy(s, name);
+            else {   // the way back: its own, however long
+                const char* const slash = strrchr(from_, '/');
+                strcpy(s, slash ? slash + 1 : from_);
+                s[strlen(s) - 4] = 0;
+            }
+            cur_ = 0;
+        }
+        p_.dirty();
+        return;
+    }
     switch (k) {
         case Scroll: move(way); return;
         case Scroll3: move(3 * way); return;
@@ -436,6 +632,28 @@ bool Dig::place(int& value, int& lo, int& hi) const {
 
 void Dig::cell(Knob k, Cell& c) const {
     const bool on = state_ == State::Ready && row_ < count();
+    if (naming_) switch (k) {
+            case Folder:
+                c.label.add("CURSOR");
+                c.value.num(cur_ + 1).ch('/').num(stemMost());
+                return;
+            case Char: {
+                const char ch = cur_ < strlen(newName()) ? newName()[cur_] : ' ';
+                c.label.add("CHARACTER");
+                c.value.add(ch != ' ' ? Str<2>().ch(ch).c_str() : "SPACE");
+                return;
+            }
+            case Letter:
+                c.label.add("NAME");
+                c.value.add(made_.made(newName()) ? "MADE UP" : "ITS OWN");
+                return;
+            case Ok:
+                c.label.add(GLYPH_OK);
+                c.value.add("MOVES IT");
+                c.ro = true;
+                return;
+            default: break;
+        }
     switch (k) {
         case Folder: {
             const char* const slash = strrchr(at_, '/');
@@ -470,6 +688,7 @@ void Dig::cell(Knob k, Cell& c) const {
             c.ro = true;
             return;
         }
+        case Char: return;
     }
 }
 

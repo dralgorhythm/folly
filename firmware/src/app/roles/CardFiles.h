@@ -38,6 +38,11 @@ class CardFiles {
     // Deletes a file. More: not yet, as the card is still being checked or the file is read; `now` waits for the check.
     // No path: only whether it could go now
     virtual FilesRead dropFile(const char* path, bool now) { return FilesRead::Failed; }
+    // Copies a file to a place that has none and reads it back, a few ms a call; `done` is in percent. The same two
+    // paths go on with it, others begin anew, and nullptr lets go of it: what was written goes. Failed, too, where the
+    // file's folder has a TAGS.TXT that names it: CardStore::cardProblem says why
+    virtual FilesRead copySome(const char* from, const char* to, int& done) { return FilesRead::Failed; }
+    virtual void movedFile(const char* from, const char* to) {}   // SampleLib::moved
     virtual void hideFile(const char* path, bool on) {}   // SampleLib::hide
     virtual int64_t bytesLeft() { return -1; }   // on the card; -1: not known yet
 };

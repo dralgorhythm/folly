@@ -7471,6 +7471,154 @@ static void testFiles() {
     ok(r.ui->browseKits(), "KITS is the next stop");
 }
 
+// FILES moves: C takes a file, P names it in another folder, and the old one stays while anything plays it
+static void testFilesMove() {
+    Rig r;
+    static std::vector<std::string> room;
+    room.reserve(16);
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 ? room.emplace_back((size_t)bytes, 0).data() : nullptr; };
+    r.sv.lib = r.lib;
+    setSampleLib(r.lib);
+    r.sv.withKits();
+    r.sv.moreFiles = {"A/one.wav", "A/two.wav", "B/zz.txt", "FOLLY/SAMPLES/x.wav", "top.wav"};
+    static Rig* card;
+    card = &r;
+    r.lib->onCard = [](const char* path) {
+        for (const std::string& s : card->sv.moreFiles)
+            if (!strcasecmp(s.c_str(), path + (*path == '/'))) return true;
+        return false;
+    };
+    const Dig& d = r.ui->browse().dig();
+    const auto pass = [&](int n) {
+        for (; n > 0; --n) {
+            r.sv.now += 20;
+            r.ui->tick();
+        }
+    };
+    const auto at = [&] { return d.count() ? std::string(d.name(d.row())) : std::string("-"); };
+    const auto users = [&] {
+        Str<32> s;
+        d.users(s);
+        return std::string(s.c_str());
+    };
+    const auto there = [&](const char* path) {
+        for (const std::string& s : r.sv.moreFiles)
+            if (s == path) return true;
+        return false;
+    };
+    r.ui->layerDown(2);
+    r.ui->layerUp(2);
+    r.key(Key::PartK);
+    for (int i = 0; i < 40; ++i) r.turn(0, -1);
+    pass(3);
+    r.marked(Key::Paste);
+    ok(has(r.toast(), "NO FILE IN HAND"), "nothing in hand: " + r.toast());
+    r.marked(Key::Copy);
+    ok(has(r.toast(), "NOT A WAV"), "a folder can't be moved");
+    r.key(Key::Ok);
+    pass(3);
+    r.key(Key::Right);
+    pass(20);
+    r.marked(Key::Copy);
+    ok(at() == "two.wav" && has(r.toast(), "two.wav IN HAND") && !strcmp(d.inHand(), "A/two.wav"),
+       "C and three bars takes it");
+    r.turn(1, -1);
+    pass(20);
+    r.key(Key::Right);
+    r.key(Key::Ok);
+    pass(20);
+    ok(at() == "zz.txt" && r.val(1) == "B", "in another folder");
+    r.marked(Key::Paste);
+    ok(d.naming() && r.val(1) == "1/4" && r.val(2) == "t" && r.val(3) == "ITS OWN" && r.val(6) == "MOVES IT",
+       "P and three bars asks its name: " + r.val(1) + r.val(2));
+    r.key(Key::Left);
+    ok(!d.naming() && d.inHand()[0] && at() == "zz.txt", "a row key lets go of the name, not of the file");
+    r.marked(Key::Paste);
+    r.turn(3, 1);
+    const std::string made = d.newName();
+    r.turn(3, -1);
+    ok(made.find(' ') != std::string::npos && !strcmp(d.newName(), "two"), "NAME makes one up, and goes back: " + made);
+    r.turn(2, 1);
+    r.turn(1, 9);
+    r.turn(2, 1);
+    ok(!strcmp(d.newName(), "uwoA"), std::string("CHARACTER types: ") + d.newName());
+    r.sv.copyPieces = 30;
+    r.key(Key::Ok);
+    ok(!d.naming() && d.moving() == 0 && has(r.toast(), "MOVING IT") && !there("B/uwoA.wav"), "on its way");
+    r.marked(Key::Copy);
+    ok(has(r.toast(), "MOVING IT"), "one at a time");
+    r.key(Key::Left);
+    pass(40);
+    ok(d.moving() < 0 && at() == "uwoA.wav" && has(r.toast(), "uwoA.wav MOVED") && there("B/uwoA.wav") &&
+           !there("A/two.wav") && !d.inHand()[0] && users().empty(),
+       "moved, and the old one is gone: " + r.toast());
+
+    r.sv.copyPieces = 3;
+
+    // the song plays it: it takes the new place, UNDO too, and the old file stays
+    r.key(Key::Ok);
+    pass(3);
+    const int sample = r.pj->sounds[2].params[0];
+    r.marked(Key::Copy);
+    r.marked(Key::Paste);
+    r.key(Key::Ok);
+    pass(10);
+    ok(has(r.toast(), "NAME IS TAKEN HERE") && d.moving() < 0 && !strcmp(d.inHand(), "B/uwoA.wav"),
+       "a taken name: " + r.toast());
+    r.marked(Key::Paste);
+    r.turn(2, 1);
+    r.key(Key::Ok);
+    pass(40);
+    char key[64];
+    r.lib->keyOf(r.pj->sounds[2].params[0], key, sizeof key);
+    ok(there("B/uwoA.wav") && there("B/vwoA.wav") && r.pj->sounds[2].params[0] == sample && !strcmp(key, "/B/vwoA.wav"),
+       std::string("the song has the new one: ") + key);
+    ok(has(r.toast(), "OLD ONE KEPT") && at() == "vwoA.wav" && users() == "THIS SONG",
+       "and says who keeps the old: " + users());
+    const int old = r.lib->find("/B/uwoA.wav");
+    ok(old >= 0 && old != sample && !r.lib->items[old].gone, "the old one is listed anew");
+
+    // another song names it, and the page is left meanwhile
+    r.sv.songUses.assign(3, app::SongUse());
+    strcpy(r.sv.songUses[1].name, "PAPER TRAM");
+    r.sv.songUses[1].uses = true;
+    r.key(Key::Left);
+    pass(3);
+    ok(at() == "uwoA.wav" && users().empty(), "on another row nothing is said: " + at());
+    r.marked(Key::Copy);
+    r.turn(1, -1);
+    pass(20);
+    r.marked(Key::Paste);
+    r.key(Key::Ok);
+    r.home();
+    pass(40);
+    ok(d.moving() < 0 && there("uwoA.wav") && there("B/uwoA.wav"), "it goes on without the page");
+    // the card is out half way: nothing is lost, and the file stays in hand
+    r.key(Key::PartK);
+    for (int i = 0; i < 40; ++i) r.turn(0, -1);
+    pass(20);
+    for (int i = 0; i < 9 && at() != "top.wav"; ++i) r.key(Key::Right);
+    pass(20);
+    r.marked(Key::Copy);
+    r.marked(Key::Paste);
+    r.turn(2, 1);
+    r.key(Key::Ok);
+    r.sv.pulled = true;
+    pass(5);
+    ok(d.moving() < 0 && there("top.wav") && !there("uop.wav") && !strcmp(d.inHand(), "top.wav"),
+       "the card out: it stays");
+    r.sv.pulled = false;
+    ++r.sv.cardStarts;
+    pass(5);
+    for (int i = 0; i < 9; ++i) r.key(Key::Left);
+    for (int i = 0; i < 9 && at() != "FOLLY"; ++i) r.key(Key::Right);
+    r.key(Key::Ok);
+    pass(20);
+    r.marked(Key::Paste);
+    ok(has(r.toast(), "FOLLY'S OWN FOLDER") && !d.naming(), "nothing goes into FOLLY: " + r.toast());
+    setSampleLib(nullptr);
+}
+
 // FILES deletes: it asks with who else plays the file, and UNDO has it back while the page is open
 static void testFilesDelete() {
     Rig r;
@@ -14037,6 +14185,7 @@ int main() {
     testSampleBrowser();
     testFiles();
     testFilesDelete();
+    testFilesMove();
     testRecordFixes();
     testNames();
     testTypes();

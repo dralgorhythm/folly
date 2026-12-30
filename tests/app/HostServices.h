@@ -483,6 +483,27 @@ class HostServices : public app::Services {
             if (!strcasecmp(moreFiles[i].c_str(), path)) moreFiles.erase(moreFiles.begin() + (long)i);
         return app::FilesRead::Whole;
     }
+    int copyPieces = 3, copied = -1;   // of the one on its way
+    app::Toast copyFails = app::Toast::None;
+    app::FilesRead copySome(const char* from, const char* to, int& done) override {
+        const HeapOpen own;
+        cardFault = copyFails;
+        bool taken = false;
+        eachFile([&](const std::string& s) { taken |= !strcasecmp(s.c_str(), to); });
+        if (taken) cardFault = app::Toast::FileNameTaken;
+        if (!from || pulled || cardFault != app::Toast::None) {
+            copied = -1;
+            return app::FilesRead::Failed;
+        }
+        done = ++copied * 100 / copyPieces;
+        if (copied < copyPieces) return app::FilesRead::More;
+        copied = -1;
+        moreFiles.push_back(to);
+        return app::FilesRead::Whole;
+    }
+    void movedFile(const char* from, const char* to) override {
+        if (lib) lib->moved(from, to);
+    }
     void hideFile(const char* path, bool on) override {
         if (lib) lib->hide(path, on);
     }
