@@ -10,6 +10,17 @@ namespace app {
 
 static_assert(kSampleNameLen - 1 <= kToastNameMax, "a sample's toast shows all of its name (docs/SAMPLE_BROWSER.md)");
 
+RecFrom RecordSession::from() const {
+    if (set_.folly) return REC_FOLLY;
+    return (open() ? rec_.lane >= 0 : hears_ != 0) ? REC_LANE : REC_LINE;
+}
+
+void RecordSession::listen(bool on) {
+    RecSettings s = set_;
+    if (s.laneOpen) s.monitor = 0;
+    recorder_.recListen(s, told_ = from(), on);
+}
+
 Toast RecordSession::pace(uint32_t need, float give) {
     if (rec_.state == REC_TAKING) {
         set_.bars = waits_;
@@ -50,7 +61,7 @@ Toast RecordSession::key(int sampleCount) {
     // at REC, not at OK: a take that can't be kept is not recorded at all
     if (sampleCount >= kMaxSamples) return Toast::SampleListFull;
     waits_ = set_.bars;
-    if (!recorder_.recStart(set_)) {
+    if (!recorder_.recStart(set_, from())) {
         if (set_.need && kRecBars[set_.bars] > 1) return Toast::NoRoomForBars;
         const Toast why = recorder_.recNoRoom();
         return why != kNoToast ? why : Toast::NoRoomForTakes;

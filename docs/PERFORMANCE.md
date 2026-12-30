@@ -114,5 +114,6 @@ so neither is a way out. What is left costs load:
 - **An order for the code left in flash** (`firmware/platform/code_order.ld`, `tools/board_cost.py --order`) is worth 0.2 points now, and it ages in a few merges, so the list is empty.
   Count it again if much of the sound's code goes back to flash.
 - **The ITCM list ages** as the sound's code moves: a day-old one cost 1.1 points. CI's ARM job fails when a voice's code has left it.
+- **The packer** (`tools/squeeze.cpp`) follows eight ways at once and packs in about 10 seconds. Sixteen give 0.7 KB more and take half as long again; the board notices neither.
 - **What is unpacked into SDRAM** grows by 16 KB at a time out of the samples' room (`PACKED_BYTES`, `firmware/CMakeLists.txt`). `tools/pack_image.py --check` says how much is used.
 - **DTCM under the stack** is free, and is what a stack that runs over would hit.

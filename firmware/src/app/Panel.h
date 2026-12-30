@@ -47,7 +47,7 @@ class Panel {
           lights_(sv),
           browser_(lib, sv, sv),
           cardSlots_(sv),
-          recSess_(sv, sv),
+          recSess_(sv, sv, pj.hears),
           pack_(*this, sv),
           exportSess_(pack_),
           undo_(pj, tp, sv) {}

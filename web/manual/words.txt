@@ -119,8 +119,8 @@ KICK: The lane's sample, by the name of its folder.
 
 [NOTES HELD]
 CHORD: Plays a chord here, and says which. On a lane that stays in the key, the key decides the kind.
-INVERSION: Which note of the chord is lowest.
-VOICING: The chord CLOSE together or OPEN.
+VOICING: Which note of the chord is lowest.
+SPREAD: The chord CLOSE together or OPEN.
 NOTE: This hit's note, counted from the root.
 VELOCITY: How hard it is hit.
 GATE: How long it holds, in steps.
