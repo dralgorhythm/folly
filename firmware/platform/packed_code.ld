@@ -109,8 +109,8 @@
     */src/board/SmallLibc.cpp.*(.text.qsort .text.strcasecmp .text._ZN5board5small6number* .text._ZN5board5small6append*)
     */src/fx/FxDelay.cpp.*(.text._ZNSt6vector*)
     */src/worlds/Registry.cpp.*(.text._ZN6worlds11valueAtStop* .text._ZN6worlds8lastStop*)
-    /* What a page's knobs say, and what one press or the start-up runs. Passed on K12. Not Undo.cpp, Starters.cpp or CardTable::trade:
-       nearly all of each runs while the audio is held (undo alone 5.5 KB). */
+    /* What a page's knobs say, and what one press or the start-up runs. Passed on K12. What of UNDO, a dealt Starter and a card is packed
+       stands in rare_code.ld, by function: the sound calls some of it, and most of it runs while the audio is held. */
     */src/app/Model.cpp.*(.text .text.*)
     */src/app/LedRules.cpp.*(.text .text.*)
     */src/app/Temp.cpp.*(.text .text.*)
