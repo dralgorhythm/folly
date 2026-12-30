@@ -82,7 +82,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     }
     // Main loop, after a project load: empties delay lines and reverb tails. The interrupt skips the effects meanwhile
     // (a few ms).
-    void clearFx();
+    void clearFx(bool sameSong = false);   // the same song goes on: its AMPs keep the level they learned
     const fx::FxSection& effects() const { return fx_; }
     fx::FxSection& effects() { return fx_; }   // for the browser's A/B; settings go through apply()
     bool fxFault() const { return fx_.fault(); }   // the main loop must then call clearFx()
@@ -457,8 +457,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t outRun_ = 0;
     uint32_t pulsesIn_ = 0, endsHeard_ = 0;
     bool outOn_ = false;   // START or CONTINUE sent to the next machine, no STOP since
-    bool syncHigh_ = false, socketHigh_ = false, wasPlaying_ = false, tickSeen_ = false, clockIn_ = false,
-         runOn_ = false;
+    bool syncHigh_ = false, socketHigh_ = false, wasPlaying_ = false, fxRuns_ = false, tickSeen_ = false,
+         clockIn_ = false, runOn_ = false;
     int source_ = 0;   // 0 Folly, 1 the MIDI clock, 2 the pulses
     uint32_t blockFrames_ = 32;
     void setFollowed(int bpm);

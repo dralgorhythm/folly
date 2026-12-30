@@ -27,7 +27,8 @@ class SoundMode final : public ModeController {
         SliceOn,
         SliceSplit,
         SliceMerge,
-        Type
+        Type,
+        Hears
     };
 
     SoundMode(Panel& p, BrowseMode& sounds) : p_(p), sounds_(sounds) {}
