@@ -4,7 +4,7 @@
 
 <p align="center">Free, open source custom firmware for the <a href="https://www.randomwaves.io/#drumboy-pro">Randomwaves Drumboy Pro</a> groovebox.<br>Ten tracks of drums, synths and samples, played by hand, by steps, or by worlds with rules of their own.</p>
 
-<p align="center"><b><a href="#play-it-in-your-browser">Play it</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#put-it-on-a-drumboy">Put it on a Drumboy</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-to-it">Add to it</a></b></p>
+<p align="center"><b><a href="#play-it-in-your-browser">Play it</a></b> &nbsp;&nbsp;&nbsp; <b><a href="https://www.youtube.com/watch?v=8gB-_ZrB2xg">Watch the trailer</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#put-it-on-a-drumboy">Put it on a Drumboy</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-to-it">Add to it</a></b></p>
 
 ## Worlds
 
