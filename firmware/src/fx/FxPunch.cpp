@@ -1,5 +1,6 @@
 #include "fx/FxPunch.h"
 
+#include "core/Cold.h"
 #include "fx/FxModels.h"
 
 #include <math.h>
@@ -9,7 +10,7 @@ namespace fx {
 
 namespace colour = engines::colour;
 
-void FxPunch::prepare(float sampleRate) {
+DBOY_ONCE void FxPunch::prepare(float sampleRate) {
     sr_ = sampleRate;
     amt_.setTime(kGlideMs, sampleRate, 1.0f);   // lands within one unit of the knob (-1000..1000)
     repeat_.prepare(sampleRate);

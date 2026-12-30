@@ -6,8 +6,12 @@
 // their inline helpers at -Os. Board build only: host and WASM have one level for everything.
 #if defined(__arm__) && defined(__GNUC__) && !defined(__clang__)
 #define DBOY_COLD __attribute__((noinline, optimize("Os")))
+// Runs once, at the start. It lies packed with the main loop's code, where a file as a whole lies in fast memory
+// (platform/d1_code.ld). tools/pack_image.py --check fails when an interrupt can reach one.
+#define DBOY_ONCE DBOY_COLD __attribute__((section(".once")))
 #else
 #define DBOY_COLD
+#define DBOY_ONCE
 #endif
 
 #endif
