@@ -152,10 +152,39 @@ DBOY_COLD void CardTable::setUnder(Project& pj, void* at, int wide, int v, int l
     moved = (uint8_t)(moved + 1);
 }
 
+// Two cards on one value come off in another order than they went on: on the way the value may pass its end.
 void CardTable::unbase(Sound* sounds, FxSettings& fx) {
-    for (const CardOnTable& t : t_)
-        for (int i = t.n - 1; i >= 0; --i)
-            if (inKit(t.moves[i].what)) addInKit(sounds, fx, t.moves[i], -t.moves[i].did);
+    for (const bool last : {false, true}) {
+        bool out = false;
+        for (const CardOnTable& t : t_)
+            for (int i = 0; i < t.n; ++i) {
+                if (!inKit(t.moves[i].what)) continue;
+                int lo, hi;
+                int16_t& v = kitAt(sounds, fx, t.moves[i], lo, hi);
+                const int now = last ? clampTo(v, lo, hi) : v - t.moves[i].did;
+                v = (int16_t)now;
+                out = out || now < lo || now > hi;
+            }
+        if (!out) return;
+    }
+}
+
+// Another card moves the value of `t`'s move `m` too.
+bool CardTable::shared(const CardOnTable& t, const CardMove& m) const {
+    for (const CardOnTable& u : t_)
+        for (int i = 0; &u != &t && i < u.n; ++i)
+            if (u.moves[i].at == m.at && u.moves[i].what == m.what && u.moves[i].index == m.index &&
+                (u.ground == t.ground || inKit(m.what)))
+                return true;
+    return false;
+}
+
+// `m` comes off from under the other cards' moves.
+DBOY_COLD void CardTable::takeOff(Project& pj, CardOnTable& t, CardMove& m, Overlay* over) {
+    const Spot p = spotOf(pj, pj.grounds[t.ground], m);
+    const int own = (over ? over->home(p.at, p.wide) : valueAt(p.at, p.wide)) - added(pj, p.at);
+    m.did = 0;
+    setUnder(pj, p.at, p.wide, own, p.lo, p.hi, over);
 }
 
 DBOY_COLD void CardTable::leaveLane(int l) {
@@ -769,7 +798,10 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
             case CardDo::WorldKnob:
             case CardDo::Pitch:
             case CardDo::Duck:
-            case CardDo::Swing: add(pj, g, m, -m.did, over); break;
+            case CardDo::Swing:
+                if (shared(t, m)) takeOff(pj, t, m, over);
+                else add(pj, g, m, -m.did, over);
+                break;
             case CardDo::Rest: restOff(pj, t, over); break;
             case CardDo::Length: {
                 LaneHead& h = g.lanes[m.at];
