@@ -126,6 +126,7 @@ class Manual:
         self.glyphs["grid"] = f'<g fill="currentColor" stroke="none">{dots}</g>'   # (panel.js draws the nine dots in a loop)
         self.places = [(int(k), int(x), int(y)) for k, x, y in re.findall(r"\[(\d+), (\d+), (\d+), (?:glyph|letter)\(", js)] + [(31, 309, 890)]
         self.shots, self.shot_used, self.chapters = json.loads(read("web/manual/shots.json")) if os.path.exists(f"{SRC}/shots.json") else {}, [], []
+        self.printed = []   # the envelope pages shown once for several engines
         self.page_named, self.links = set(), set()
 
     # ---- pieces of text
@@ -230,11 +231,20 @@ class Manual:
         return self.grid(title or name, knobs, name, name.split()[0], *filter(None, [also]))
 
     def engine(self, name):
-        """One engine's own pages: everything but the COLOUR page every lane shares."""
+        """One engine's own pages: everything but the COLOUR page every lane shares. `DRUM/ENVELOPE` is that one page, and an engine
+        after it with the same knobs there doesn't print them again."""
+        name, _, only = name.partition("/")
         rows = [r for r in self.controls.faces("EXCITE", name) + self.controls.faces("BODY", name) + self.controls.faces("COLOUR", name) if r[1] != "COLOUR"]
         if not rows:
             raise Wrong(f"no engine {name} in docs/CONTROLS.md")
         self.page_named.update(("EXCITE", "BODY"))
+        if only:
+            rows = [r for r in rows if r[1] == only]
+            if not rows:
+                raise Wrong(f"engine {name} has no page {only}")
+            self.printed.extend((r[1], r[3]) for r in rows)
+        else:
+            rows = [r for r in rows if (r[1], r[3]) not in self.printed]
         return "".join(self.grid(page if face == page else f"{page}, {face}", knobs, f"{name} {face}", name) for page, face, _, knobs in rows)
 
     @staticmethod

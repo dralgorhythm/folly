@@ -16,14 +16,16 @@ using namespace enginehost;
 namespace {
 
 int knobOf(const EngineDesc& d, const char* name) {
+    if (!std::strcmp(name, "DECAY") && knobOf(d, "AMP DECAY") >= 0) return knobOf(d, "AMP DECAY");
     for (int i = 0; i < d.nParams; ++i)
         if (!std::strcmp(d.params[i].name, name)) return i;
     return -1;
 }
 
-// A second of it, the note's end after a third. An open sound is opened and let go like a note.
+// A second of it, the note's end after 29 ms, while the shortest still sounds. An open sound is opened and let go like
+// a note.
 std::vector<float> play(const EngineDesc& d, const std::vector<int16_t>& v, const audio::Strip& strip) {
-    constexpr int kAll = (int)kSr, kEnd = kAll / 3 / kSeg * kSeg;
+    constexpr int kAll = (int)kSr, kEnd = 40 * kSeg;
     Lane L(d, v.data());
     L.ctx.strip = &strip;
     d.compile(v.data(), L.ctx, L.patch);
@@ -76,6 +78,7 @@ int main() {
                     std::vector<int16_t> v;
                     for (int i = 0; i < d.nParams; ++i) v.push_back(d.params[i].def);
                     v[(size_t)knobOf(d, "DECAY")] = 1500;   // still falling when the note ends
+                    v[(size_t)knobOf(d, "ATTACK")] = 0;
                     if (second >= 0) v[(size_t)second] = (int16_t)way;
                     v[(size_t)sus] = (int16_t)level;
                     const char* const waits = d.needs ? d.needs(v.data(), p) : nullptr;

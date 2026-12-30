@@ -36,6 +36,7 @@
 #include "core/Crc32.h"
 #include "engines/Bow.h"
 #include "engines/Colour.h"
+#include "engines/Amp.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
 #include "engines/Grain.h"
@@ -386,6 +387,17 @@ struct EngineLane {
     }
 };
 EngineLane lane;
+// a preset with its AMP page in use: the most the envelope costs, always on its way
+void ampPrepare(const engines::EngineDesc& d, const char* preset, int attack, int stringTune = 0) {
+    static int16_t v[cap::kSoundParams];
+    memcpy(v, engines::presetValues(d, preset), sizeof(int16_t) * d.nParams);
+    if (stringTune) v[engines::string::TUNE] = (int16_t)stringTune;
+    v[attack + engines::amp::kAttack] = 20;
+    v[attack + engines::amp::kDecay] = 400;
+    v[attack + engines::amp::kSustain] = 500;
+    v[attack + engines::amp::kRelease] = 200;
+    lane.prepare(d, v);
+}
 
 // densest: a hit every eight blocks keeps all eight grains sounding, every one stereo, an octave up, the sample in
 // SDRAM as on the board. shed: both of the governor's rungs.
@@ -1141,9 +1153,9 @@ float retuneLoad = 0.0f;
 // the interrupt's part alone: with every lane moved, prebuild (the main loop's) is a quarter of a block of its own
 uint32_t retuneTook = 0;
 uint32_t retuneSeed = 1;
-int retuneDraw(const core::ParamDef& k) {
-    retuneSeed = retuneSeed * 1664525u + 1013904223u;
-    return k.lo + (int)((retuneSeed >> 8) % (uint32_t)(k.hi - k.lo + 1));
+int retuneDraw(const core::ParamDef& k, uint32_t& seed = retuneSeed) {
+    seed = seed * 1664525u + 1013904223u;
+    return k.lo + (int)((seed >> 8) % (uint32_t)(k.hi - k.lo + 1));
 }
 void retunePrepare() {
     delete knobsInst;   // as knobsPrepare: no room for one more beside it
@@ -1162,8 +1174,11 @@ void retuneBlock() {
     if (++retuneAt % 37 == 0)   // often, and a block or two before a step line
         for (app::Sound& so : knobsPj.sounds)
             if (so.engine == core::unit::Modal)
-                for (int p = 0; p < engines::modal::kDesc.nParams; ++p)
-                    so.params[p] = (int16_t)retuneDraw(engines::modal::kDesc.params[p]);
+                for (int p = 0; p < engines::modal::kDesc.nParams; ++p) {
+                    static uint32_t ampSeed = 1;   // its own: the rest is drawn as it was before AMP
+                    so.params[p] = (int16_t)retuneDraw(engines::modal::kDesc.params[p],
+                                                       p < engines::modal::ATTACK ? retuneSeed : ampSeed);
+                }
     retuned->watch();
     retuned->prebuild();
     const uint32_t from = HoldClock::ticks();
@@ -2115,6 +2130,7 @@ const Kernel kKernels[] = {
     {"resolver.note", resolverPrepare, resolverNote},
     {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
     {"engine.drum.kick", [] { drumPrepare("KICK"); }, drumRun},
+    {"engine.drum.amp", [] { ampPrepare(engines::drum::kDesc, "KICK", engines::drum::ATTACK); }, [] { lane.block(); }},
     {"colour.busy", [] { colourBusy(0); },
      [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
     {"colour.drift", [] { colourBusy(1000); }, colourDrift},
@@ -2263,11 +2279,16 @@ const Kernel kKernels[] = {
     {"engine.modal.bend",
      [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "BELL")); },
      [] { lane.bendBlock(); }},
+    {"engine.modal.amp", [] { ampPrepare(engines::modal::kDesc, "TOM", engines::modal::ATTACK); },
+     [] { lane.block(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "TOM")); },
      [] { lane.block(); }},
     {"engine.string",
      [] { lane.prepare(engines::string::kDesc, engines::presetValues(engines::string::kDesc, "PIPE")); },
      [] { lane.block(); }},
+    // the hit's block: a low string its envelope has brought down
+    {"engine.string.amp", [] { ampPrepare(engines::string::kDesc, "PLUCK", engines::string::ATTACK, 240); },
+     [] { lane.block(); }, kRuns, true},
     {"engine.bow", [] { lane.prepare(engines::bow::kDesc, engines::presetValues(engines::bow::kDesc, "CELLO")); },
      [] { lane.block(); }},
     // a note from silence every block, the lowest the lines hold: seven lanes that start together pay it seven times

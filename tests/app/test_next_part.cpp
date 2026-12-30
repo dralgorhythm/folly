@@ -122,7 +122,8 @@ void starter(const StarterDef& s) {
                     int defs = 0, loudest = 0, shortest = 127 * kGatePerStep;
                     bool sustains = false;
                     const core::ParamDef* d = engines::paramsOf(pj.sounds[l].engine, &defs);
-                    for (int i = 0; i < defs; ++i)
+                    const bool struck = defs && d[defs - 1].show == core::Display::MsRings;
+                    for (int i = 0; i < defs && !struck; ++i)
                         sustains = sustains || (!strcmp(d[i].name, "SUSTAIN") && pj.sounds[l].params[i] > 0);
                     for (int i = 0; i < g.lanes[l].len; ++i)
                         if (const StepCore& st = stepAt(g, l, i); stepOn(st)) {

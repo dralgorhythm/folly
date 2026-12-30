@@ -343,10 +343,10 @@ struct Rig {
             const char* synth;
             Place at;
             int8_t sampler;
-        } kOld[] = {{Key::Osc1, "OSC", Place::Excite, PG_SMP}, {Key::Osc2, "OSC", Place::Excite, PG_SLC},
-                    {Key::Sub, "OSC", Place::Excite, PG_LOOP}, {Key::Flt1, "FILTER", Place::Body, PG_SFLT},
-                    {Key::Flt2, "FILTER", Place::Body, -1},    {Key::Grit, "COLOUR", Place::Colour, PG_GRIT},
-                    {Key::Amp, "AMP", Place::Body, PG_SAMP},   {Key::ModK, "LFO", Place::Colour, -1}};
+        } kOld[] = {{Key::Osc1, "OSC", Place::Excite, PG_SMP},    {Key::Osc2, "OSC", Place::Excite, PG_SLC},
+                    {Key::Sub, "OSC", Place::Excite, PG_LOOP},    {Key::Flt1, "FILTER", Place::Body, PG_SFLT},
+                    {Key::Flt2, "FILTER", Place::Body, -1},       {Key::Grit, "COLOUR", Place::Colour, PG_GRIT},
+                    {Key::Amp, "ENVELOPE", Place::Body, PG_SAMP}, {Key::ModK, "LFO", Place::Colour, -1}};
         for (const auto& o : kOld) {
             if (o.k != k) continue;
             const UnitId e = ui->project().sounds[ui->sel()].engine;
@@ -1708,7 +1708,7 @@ static void testBasics() {
     r.turn(1, -4);
     ok(L.st[4].hasLock(pr::RESO), "reso lock on step 5");
     r.key(Key::Right);
-    ok(r.ui->page() == enginePage("AMP") && r.ui->lockOpen(), "the arrows move BODY's faces and keep the lock");
+    ok(r.ui->page() == enginePage("ENVELOPE") && r.ui->lockOpen(), "the arrows move BODY's faces and keep the lock");
     r.turn(7, 1);
     ok(L.st[4].hasLock(pr::RELEASE), "AMP's RELEASE is lockable");
     r.key(Key::Left);

@@ -536,7 +536,7 @@ LOW CUT: Takes the bottom away.
 ENV AMT+: More of that envelope.
 WHEEL: How far a MIDI keyboard's mod wheel opens it.
 
-[SAMPLER AMP]
+[SAMPLER ENVELOPE]
 ATTACK: How slowly it fades in.
 DECAY: How long it takes to fall to SUSTAIN.
 SUSTAIN: How loud it holds.
@@ -581,6 +581,12 @@ MOD B: What bends the pitch: a FALL, a SINE or RANDOM.
 RES B: How narrow a noise layer is.
 PHASE B: Where the wave starts.
 SPACE B: The gap between a MULTI's bursts.
+
+[DRUM ENVELOPE]
+ATTACK: Fades the hit in.
+DECAY: How long it takes to fall to SUSTAIN.
+SUSTAIN: How loud it holds, if it still sounds.
+RELEASE: How fast it fades after the step. At RINGS it doesn't.
 
 [METAL]
 SET: Which metal: an 808's hats, its cowbell, or a struck plate.
@@ -712,7 +718,7 @@ DRIVE: Pushes into it.
 KEY TRACK: Higher notes open it more.
 VEL>CUT: Harder hits open it more.
 
-[PRISM AMP]
+[PRISM ENVELOPE]
 ATTACK: How slowly it fades in.
 DECAY: How long it takes to fall to SUSTAIN.
 SUSTAIN: How loud it holds.
