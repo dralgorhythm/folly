@@ -77,6 +77,9 @@ class CardStore {
     // The same while playing, if the card can without holding up the panel. Its end is not reported, so the next STOP
     // must keep the work all the same.
     virtual bool keepsPlaying() { return false; }
+    virtual bool keepGoes() {
+        return false;
+    }   // a song is on its way to the card: what its file will name isn't there yet
     virtual bool takeGoes() { return false; }   // a take's file is being written: the song that names it waits
     virtual bool keepPlaying(const Project& pj, const WorkPlace& at) { return false; }
     // Keeps a replaced song's unsaved changes beside the slot's files, never over them, until the slot is saved to.

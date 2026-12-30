@@ -1015,8 +1015,15 @@ app::FilesRead Card::copySome(const char* from, const char* to, int& done) {
             gWhy = app::Toast::TagsNameIt;
             return FilesRead::Failed;
         }
-        const FRESULT r = openWrite(gExport, to, FA_CREATE_NEW | FA_WRITE);
-        if (r == FR_EXIST) gWhy = app::Toast::FileNameTaken;
+        FRESULT r = openWrite(gExport, to, FA_CREATE_NEW | FA_WRITE);
+        if (r == FR_EXIST) {
+            r = f_open(&gExport, to, FA_WRITE);
+            if (r != FR_OK || f_size(&gExport)) {   // an empty one is what a copy cut off leaves
+                if (r == FR_OK) f_close(&gExport);
+                gWhy = app::Toast::FileNameTaken;
+                return FilesRead::Failed;
+            }
+        }
         if (r != FR_OK) return FilesRead::Failed;
         gCopy.on = true;
         gCopy.volume = gVolume;
@@ -3231,12 +3238,12 @@ bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out
         }
         return true;
     }
-    if (at == kWorkPlace) {   // another evening's, when the card came in after the start
+    if (at == kWorkPlace) {   // the next start brings it back, though the song in hand has changed since
         SlotFile w[2];
         out.song = (uint8_t)at;
         out.unread = !lookBoth(kWorkSlot, w);
         const int now = newest(w);
-        if (now < 0 || (w[now].marked && workSeen_.is(w[now].generation, w[now].crc))) return true;
+        if (now < 0) return true;
         slotPath(path, kWorkSlot, kSlotExt[now]);
         ask();
         return true;

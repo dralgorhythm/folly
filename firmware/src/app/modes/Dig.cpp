@@ -329,7 +329,7 @@ void Dig::clear() {
 void Dig::look() {
     Names n;
     if (step_ == Step::No ? !names(row_, n) : !names(from_, n)) return;
-    if (p_.card().leftEnds(false) == Left::OnItsWay) return;   // a song left just now is in no file yet
+    if (p_.card().leftEnds(false) == Left::OnItsWay || p_.card().keepGoes()) return;
     const auto use = [&](const char* name) {
         if (!uses_++) {
             Str<sizeof user_> s;
@@ -510,6 +510,7 @@ void Dig::go() {
     strcat(s, from_ + strlen(from_) - 4);
     naming_ = false;
     done_ = 0;
+    goRow_ = row_;
     step_ = Step::Copies;
     p_.say(Toast::FileMoving);
     p_.dirty();
@@ -581,7 +582,8 @@ void Dig::ends() {
     if (state_ != State::Ready) return;
     const size_t folder = strlen(at_);
     if (row_ < count()) strcpy(on_, name(row_));
-    if (to_[0] && stem_ == folder + (folder ? 1 : 0) && !strncasecmp(to_, at_, folder)) strcpy(on_, newName());
+    if (row_ == goRow_ && to_[0] && stem_ == folder + (folder ? 1 : 0) && !strncasecmp(to_, at_, folder))
+        strcpy(on_, newName());
     read();
 }
 

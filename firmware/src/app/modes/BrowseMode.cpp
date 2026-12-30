@@ -950,7 +950,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
                 c.value.add("ALTERNATES");
                 return true;
             case Category:
-                c.label.add("ROLE");
+                c.label.add(p_.isSamplerPart(part) ? "KIND" : "ROLE");
                 c.value.add(altRole() ? roleDesc((uint8_t)altRole()).name : "NONE");
                 c.ro = true;
                 return true;
@@ -1046,7 +1046,9 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
             c.value.add(eng_ <= 0 ? "ALL" : engineName(engineFilter()));
             return true;
         case Category:
-            c.label.add(ofSamples() ? "CATEGORY" : "ROLE");
+            c.label.add(ofSamples()                  ? "CATEGORY"
+                            : p_.isSamplerPart(part) ? "KIND"   // ROLE is the knob before it
+                                                     : "ROLE");
             c.value.add(catName(cat_));
             return true;
         case BrowseLane:

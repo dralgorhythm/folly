@@ -7665,9 +7665,12 @@ static void testFilesMove() {
     ok(has(r.toast(), "MOVING IT"), "one at a time");
     r.key(Key::Left);
     pass(40);
-    ok(d.moving() < 0 && at() == "uwoA.wav" && has(r.toast(), "uwoA.wav MOVED") && there("B/uwoA.wav") &&
+    ok(d.moving() < 0 && at() == ".." && has(r.toast(), "uwoA.wav MOVED") && there("B/uwoA.wav") &&
            !there("A/two.wav") && !d.inHand()[0] && users().empty(),
-       "moved, and the old one is gone: " + r.toast());
+       "moved, the old one is gone, and the cursor stays where it was turned to: " + at() + " " + r.toast());
+    r.key(Key::Right);
+    ok(at() == "uwoA.wav", "(on it)");
+    pass(20);
 
     r.sv.copyPieces = 3;
 
@@ -7916,6 +7919,10 @@ static void testFilesDelete() {
     ok(has(r.toast(), "LOOKING IN YOUR SONGS") && r.sv.dropped.empty(), "it looks first");
     ring();
     ok(d.count() == 4 && users() == "LOOKING IN YOUR SONGS", "a second press waits for the answer");
+    r.sv.keeping = true;
+    pass(30);
+    ok(users() == "LOOKING IN YOUR SONGS", "nor while a song is on its way to the card: its file may name it");
+    r.sv.keeping = false;
     pass(10);
     ok(users() == "USED BY PAPER TRAM" && has(r.toast(), "AGAIN DELETES IT"), "one song counts once: " + users());
     Kit kit;
@@ -11181,6 +11188,22 @@ static void testYours() {
     r.key(Key::SongK);
     ok(presetCount() == left && !has(r.toast(), "FAILED") && !has(r.toast(), "BACK"),
        "UNDO does not stick on it: " + r.toast());
+    // a sound's own trim: the lane's LEVEL is the mix's and stays
+    r.home();
+    r.tap(kSynth);
+    r.pj->sounds[kSynth].trim = -105;
+    r.pj->sounds[kSynth].colour[engines::colour::LEVEL] = -40;
+    r.soundKey(Key::Flt1);
+    const std::string quiet = kept();
+    r.pj->sounds[kSynth].trim = 30;
+    yours();
+    for (int i = 0; i < 9 && on() != quiet; ++i) r.key(Key::Right);
+    pass(20);
+    ok(on() == quiet, "(it is on the shelf) " + on() + ", not " + quiet);
+    r.key(Key::Ok);
+    pass(3);
+    ok(r.pj->sounds[kSynth].trim == -105 && r.pj->sounds[kSynth].colour[engines::colour::LEVEL] == -40,
+       "a kept sound is as loud as it was: " + std::to_string(r.pj->sounds[kSynth].trim));
     // a sample the card lacks: the lane names it, so a save keeps the name
     static char room[64];
     const auto wasRoom = r.lib->pathRoom;
