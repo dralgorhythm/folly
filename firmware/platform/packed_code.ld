@@ -69,6 +69,8 @@
     */src/fx/lane/*(.text._ZN2fx4lane*4initE*)
     /* What the codec and the lights are told over their wires, by the main loop. Not HAL_I2C_Init, which runs before the unpacking. */
     */stm32h7xx_hal_i2c.c.*(.text.HAL_I2C_M* .text.HAL_I2C_IsDeviceReady .text.I2C_*)
+    /* What draws the picture's tiles: the main loop only. Out of an empty cache every block it costs a picture 0.2 ms more than from flash (modelled). */
+    */src/gfx/Canvas.cpp.*(.text .text.*)
     /* FINDS and the knock: they look at what the player did, once a pass of the main loop. */
     */src/app/Finds.cpp.*(.text .text.* .rodata.*9kFindRowsE)
     */src/app/Knock.cpp.*(.text .text.*)
