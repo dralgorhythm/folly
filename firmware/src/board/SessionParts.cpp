@@ -920,6 +920,18 @@ void tuneLive(Panel& p) {
     live(p, "LEMON SODA");
     for (int l = kLiveLane; l < kLiveLane + 2; ++l) put(p.pj.sounds[l].slots.rec[0], core::unit::LaneVoiceTune, 0);
 }
+// all of every lane's movers follow how loud the next lane is
+void loudMovers(Panel& p) {
+    song(p, "LEMON SODA");
+    for (int l = 0; l < cap::kLanes; ++l)
+        for (app::Mover& m : p.pj.sounds[l].movers) {
+            m = app::Mover{};
+            m.source = (uint8_t)(app::MSRC_LOUD + (l + 1) % cap::kLanes);
+            m.target = app::MTGT_FILTER;
+            m.depth = app::kMoverDepth / 4;
+            m.rate = core::kTicksPerBeat;
+        }
+}
 void hearFirstLane(Panel& p) {
     live(p, "LEMON SODA");
     p.pj.hears = 1;
@@ -964,6 +976,7 @@ constexpr Part kNewest[] = {
     {"LEMON SODA, LIVE", kSongSecs, [](Panel& p) { live(p, "LEMON SODA"); }, fillHalf, 1000},
     {"LEMON SODA, LIVE, FOUR COUNTERS", kSongSecs, fourCounters, fillHalf, 1000},
     {"LEMON SODA, LIVE, VOICE TUNE", kSongSecs, tuneLive, fillHalf, 1000},
+    {"LEMON SODA, LOUD", kSongSecs, loudMovers, fillHalf, 1000},
     {"LIVE'S PAGE", 15, livePage},
     {"LIVE'S PAGE, KNOBS", 20, play, allKnobs, 30},
     {"REC, 2 BARS", 15, recPage},

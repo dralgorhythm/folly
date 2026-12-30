@@ -88,14 +88,6 @@ const SessionRun kK24[] = {
     {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
     {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
 };
-// 1.1 before its release: first a person with a cable in LINE IN, then what no card has played yet, over main's own
-// card
-const SessionRun kK26[] = {
-    {"by hand", 520, SessionScene::Demo, 1, LoadByHand, 3600, 4000},
-    {"newest gov", 520, SessionScene::Demo, 1, LoadNone, 420, 4000, FxPlain, SessionParts::Newest},
-    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
-    {"hands 400 to 409", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 400},
-};
 // 1.2: nobody needed. The files first: what they cost is 1.3's question (#2546)
 const SessionRun kK27[] = {
     {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
@@ -111,13 +103,22 @@ const SessionRun kK27[] = {
     {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
     {"hands 410 to 419", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 410},
 };
+// 1.2 before its release: what changed since K27, and the hands, in half an hour
+const SessionRun kK28[] = {
+    {"newest gov", 520, SessionScene::Demo, 1, LoadNone, 460, 4000, FxPlain, SessionParts::Newest},
+    {"live gov", 520, SessionScene::Demo, 1, LoadNone, 300, 4000, FxPlain, SessionParts::Live},
+    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"live pages", 520, SessionScene::Song, 1, LoadViews, 600, 4000},
+    {"hands 420 to 429", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 420},
+};
 // K21B must come before K21: a name is matched by its start
 const Table kTables[] = {DBOY_TABLE("K21B", kK21B, "PLAY"),
                          DBOY_TABLE("K21", kK21, "K21B"),
                          DBOY_TABLE("K23", kK23, "PLAY"),
                          DBOY_TABLE("K24", kK24, "PLAY"),
-                         DBOY_TABLE("K26", kK26, "PLAY", kLiveHome),
-                         DBOY_TABLE("K27", kK27, "PLAY", kLiveHome)};
+                         DBOY_TABLE("K27", kK27, "PLAY", kLiveHome),
+                         DBOY_TABLE("K28", kK28, "PLAY", kLiveHome)};
 const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false, gByHand = false;
 
