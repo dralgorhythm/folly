@@ -3,6 +3,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "app/CardSlots.h"
+#include "app/FileRows.h"
+#include "app/Workroom.h"
 #include "board/Card.h"
 #include "core/Crc32.h"
 #include "core/Id.h"
@@ -13,18 +16,14 @@
 namespace board {
 namespace {
 // in the order of PartTour's kFiles
-enum class Job : uint8_t { Check, Folders, Clear, Names, List, Copy, Listen, Audition };
-constexpr Job kJobs[] = {Job::Check, Job::Folders, Job::Check, Job::Clear, Job::Names,  Job::List,
-                         Job::List,  Job::Copy,    Job::Copy,  Job::Clear, Job::Listen, Job::Audition};
+enum class Job : uint8_t { Save, Folders, Clear, Sounds, None, Rows, Uses, Names, List };
+constexpr Job kJobs[] = {Job::Save, Job::Folders, Job::Save, Job::Clear, Job::Sounds, Job::None, Job::None,  Job::None,
+                         Job::None, Job::None,    Job::Rows, Job::Uses,  Job::Names,  Job::List, Job::Clear, Job::None};
 static_assert(sizeof(kJobs) / sizeof(kJobs[0]) == CardTimes::kTimings, "a job a part");
-constexpr const char* kJobName[] = {"check", "folders", "clear", "names", "list", "copy", "listen", "audition"};
-constexpr uint32_t kSliceUs = 4000;   // a pass of Card's reads
+constexpr const char* kJobName[] = {"save", "folders", "clear", "sounds", "none", "rows", "uses", "names", "list"};
+constexpr uint32_t kSaveMs = 40000, kAfterMs = 3000;   // a save that never comes; what is played after one
 constexpr uint32_t kListMs = 25000;
-constexpr int kPageRows = 8;
-constexpr uint32_t kSwapMs = 5000;   // longer than a preview's 3 s, so no voice still reads what is overwritten
-constexpr UINT kPiece = 4096;   // Card::piece(). The fast memory has no 16 KB to spare, a card build's or a player's
-
-FIL gFrom, gTo;
+FIL gTo;
 DIR gDir;
 FILINFO gInfo;
 
@@ -47,7 +46,7 @@ const char* inFolder(const char* rest) {
     snprintf(path, sizeof(path), "%s%s", CardTimes::kFolder, rest);
     return path;
 }
-constexpr const char kLong[] = "/LONG", kSource[] = "/FROM.BIN", kCopy[] = "/TO.BIN";
+constexpr const char kMany[] = "/MANY";
 int folder(const char* path) {
     const FRESULT r = f_mkdir(path);
     return r == FR_EXIST ? 0 : (int)r;
@@ -72,24 +71,26 @@ void CardTimes::begin(int part, uint32_t now) {
     part_ = part;
     from_ = now;
     const Job j = kJobs[part];
-    const bool writes = j != Job::Listen && j != Job::Audition && j != Job::List;
-    if (!writes) return;
+    checks_ = j == Job::Save;
+    if (checks_) card.checkFromNew();
+    if (j != Job::Folders && j != Job::Names && j != Job::Clear) return;
     // a check that has failed or a locked card: nothing is made
     if (!card.beginWrite()) failed(-1);
-    else if (j != Job::Check && j != Job::Clear) failed(folder(kFolder));
+    else if (j != Job::Clear) failed(folder(kFolder));
 }
 
-bool CardTimes::step(app::Project& pj, app::SampleLib& lib, uint32_t now) {
+bool CardTimes::step(const app::Project& pj, const app::SampleLib& lib, bool saveWaits, uint32_t now) {
     if (error_) return true;
     switch (kJobs[part_]) {
-        case Job::Check: return !check(now);
+        case Job::Save: return !save(saveWaits, now);
         case Job::Folders: return !makeFolders();
         case Job::Clear: return !clearSome();
         case Job::Names: return !makeNames();
         case Job::List: return !list(now);
-        case Job::Copy: return !copy();
-        case Job::Listen: return false;
-        case Job::Audition: return !audition(pj, lib, now);
+        case Job::Rows: return !rows(lib);
+        case Job::Uses: return !uses();
+        case Job::Sounds: sounds(pj, now); return false;
+        case Job::None: return false;
     }
     return true;
 }
@@ -145,175 +146,90 @@ bool CardTimes::makeFolders() {
     return ++at_ < kFolders;
 }
 
-// The number comes first: FatFs then finds a free short name at once.
 bool CardTimes::makeNames() {
-    char rest[48];
+    char rest[24];
     const uint32_t t = ticks();
-    if (at_ == 0) failed(folder(inFolder(kLong)));
-    snprintf(rest, sizeof(rest), "%s/%04d TAPE FROM THE ATTIC.WAV", kLong, at_);
+    if (at_ == 0) failed(folder(inFolder(kMany)));
+    snprintf(rest, sizeof(rest), "%s/%04d.WAV", kMany, at_);
     if (!put(inFolder(rest), 0)) failed(FR_DISK_ERR);
     work_.add(usSince(t));
     return ++at_ < kNames;
 }
 
-// In slices, as at a start; then at once, as the first save does if it comes before that is done
-bool CardTimes::check(uint32_t now) {
+// The panel's hands press SAVE while the check has hardly begun
+bool CardTimes::save(bool waits, uint32_t now) {
     if (phase_ == 0) {
-        card.checkFromNew();
-        from_ = now;
-        phase_ = 1;
-    }
-    if (phase_ == 1) {
-        const uint32_t t = ticks();
-        const bool more = card.checkSome();
-        work_.add(usSince(t));
-        if (more) return true;
+        if (now - from_ >= kSaveMs) failed(-2);
+        else if (waits) {
+            from_ = now;
+            phase_ = 1;
+        }
+    } else if (phase_ == 1 && !waits) {
         wallMs_ = now - from_;
-        waitTill_ = now + 2000;
+        if (!card.writesCleared()) failed(-1);
+        from_ = now;
         phase_ = 2;
-        return true;
-    }
-    if ((int32_t)(now - waitTill_) < 0) return true;
-    card.checkFromNew();
-    const uint32_t t = HAL_GetTick();
-    if (!card.beginWrite()) failed(-1);
-    onceMs_ = HAL_GetTick() - t;
-    return false;
+    } else if (phase_ == 1 && now - from_ >= kSaveMs) failed(-3);
+    return phase_ < 2 || now - from_ < kAfterMs;
 }
 
-// The folder of long names from its start, again and again
+// What an earlier save brings back has the mark it was saved with
+void CardTimes::sounds(const app::Project& pj, uint32_t now) {
+    if (now - from_ < 250) return;
+    from_ = now;
+    const uint32_t mark = core::crc32((const uint8_t*)pj.sounds, sizeof(pj.sounds), 0);
+    if (found_ && seen_[(found_ - 1) % kSeen] == mark) return;
+    if (found_ < kSeen) seen_[found_] = mark;
+    ++found_;
+}
+
+// As FILES reads a folder, again and again
 bool CardTimes::list(uint32_t now) {
+    static app::FileRows names;
     if (now - from_ >= kListMs && phase_ == 0) return false;
     const uint32_t t = ticks();
     if (phase_ == 0) {
-        const FRESULT r = f_opendir(&gDir, inFolder(kLong));
-        if (r != FR_OK) {
-            failed((int)r);
-            return false;
-        }
+        names.begin(app::workroom() + app::kCardWorkroom, app::kWorkroom - app::kCardWorkroom);
+        if (!card.openFolder(inFolder(kMany))) failed(FR_NO_PATH);
         phase_ = 1;
-        at_ = 0;
-        waitTill_ = now;
-        if (!rounds_) halfUs_ = firstUs_ = 0;
+        at_ = (int)now;
     }
-    uint32_t us = 0;
-    do {
-        if (f_readdir(&gDir, &gInfo) != FR_OK) failed(FR_DISK_ERR);
-        us = usSince(t);
-        if (error_ || !gInfo.fname[0]) {
-            f_closedir(&gDir);
-            phase_ = 0;
-            ++rounds_;
-            if (at_ != kNames) failed(-2);
-            if (now - waitTill_ > wallMs_) wallMs_ = now - waitTill_;
-            break;
-        }
-        ++at_;
-        if (!rounds_ && at_ == kPageRows) firstUs_ = work_.us + us;
-        if (!rounds_ && at_ == kNames / 2) halfUs_ = work_.us + us;
-    } while (us < kSliceUs);
-    work_.add(us);
+    const app::FilesRead r = error_ ? app::FilesRead::Failed : card.readFolder(names);
+    work_.add(usSince(t));
+    if (r == app::FilesRead::Failed) failed(FR_DISK_ERR);
+    if (r == app::FilesRead::Whole) {
+        phase_ = 0;
+        ++rounds_;
+        found_ = names.count();
+        if (found_ != kNames) failed(-2);
+        if (now - (uint32_t)at_ > wallMs_) wallMs_ = now - (uint32_t)at_;
+    }
     return !error_;
 }
 
-// 1 MB made, then copied, then the copy read back
-bool CardTimes::copy() {
-    enum { Make, Copied, Back };
-    const uint32_t t = ticks();
-    uint8_t* const piece = Card::piece();
-    Work& w = phase_ == Make ? work_ : phase_ == Copied ? copied_ : readBack_;
-    uint32_t& crc = phase_ == Back ? backCrc_ : crc_;
-    const bool reads = phase_ != Make, writes = phase_ != Back;
-    if (at_ == 0) {
-        crc = 0;
-        if (reads && f_open(&gFrom, inFolder(writes ? kSource : kCopy), FA_READ) != FR_OK) failed(FR_DISK_ERR);
-        else if (writes && f_open(&gTo, inFolder(reads ? kCopy : kSource), FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) {
-            if (reads) f_close(&gFrom);
-            failed(FR_DISK_ERR);
-        }
-        if (error_) return false;
+// What each row of PROJECTS says of its samples
+bool CardTimes::rows(const app::SampleLib& lib) {
+    app::SlotInfo si;
+    if (card.slotInfo(at_, si)) {
+        const uint32_t t = ticks();
+        found_ += card.samplesMissing(at_, false, lib);
+        work_.add(usSince(t));
+        ++rounds_;
     }
-    bool ok = true;
-    do {
-        UINT n = 0;
-        if (reads) ok = f_read(&gFrom, piece, kPiece, &n) == FR_OK && n == kPiece;
-        else
-            for (UINT i = 0; i < kPiece; i += 4) {
-                const uint32_t v = ((uint32_t)at_ + i) * 2654435761u;
-                memcpy(piece + i, &v, 4);
-            }
-        if (ok) crc = core::crc32(piece, kPiece, crc);
-        if (ok && writes) ok = f_write(&gTo, piece, kPiece, &n) == FR_OK && n == kPiece;
-        at_ += (int)kPiece;
-    } while (ok && (uint32_t)at_ < kCopied && usSince(t) < kSliceUs);
-    if (ok && (uint32_t)at_ < kCopied) {
-        w.add(usSince(t));
-        return true;
-    }
-    if (reads) f_close(&gFrom);
-    if (writes) ok = f_close(&gTo) == FR_OK && ok;
-    else if (ok && backCrc_ != crc_) failed(-3);
-    w.add(usSince(t));
-    if (!ok) failed(FR_DISK_ERR);
-    at_ = 0;
-    return ++phase_ <= Back && !error_;
+    return ++at_ < app::kCardSlots;
 }
 
-// A long take, then one from anywhere on the card
-int CardTimes::pick(const app::SampleLib& lib) {
-    const int n = picks_++;
-    const auto may = [&](int i) { return lib.items[i].path && !lib.items[i].data && !lib.items[i].bad; };
-    int takes = 0;
-    if (n % 2 == 0)
-        for (int i = 0; i < lib.count; ++i)
-            if (may(i) && !strncmp(lib.items[i].path, "REC/", 4) && takes++ == n / 2) return i;
-    for (int k = 0; k < lib.count; ++k) {
-        const int i = (int)(((uint32_t)n * 977u + 311u + (uint32_t)k) % (uint32_t)lib.count);
-        if (may(i)) return i;
-    }
-    return -1;
-}
-
-// A sampler lane plays each pick from the preview's buffer, whose samples are never moved to the lanes' own memory
-// (SampleFeed.h holdFeed): what a page would do that lets you hear a file before it is brought in
-bool CardTimes::audition(app::Project& pj, app::SampleLib& lib, uint32_t now) {
-    if (wanted_ < 0) {
-        if (now - from_ < kSwapMs) return true;
-        if (lane_ < 0) {
-            for (int l = 0; l < app::kSounds && lane_ < 0; ++l)
-                if (pj.sounds[l].engine == core::unit::Sampler && !pj.sounds[l].mute) lane_ = l;
-            if (lane_ < 0) {
-                failed(-4);
-                return false;
-            }
-            own_ = pj.sounds[lane_].params[0];
-        }
-        wanted_ = pick(lib);
-        if (wanted_ < 0) {
-            failed(-4);
-            return false;
-        }
-        from_ = now;
-    }
+// What FILES asks before it deletes, of a sample that no song has
+bool CardTimes::uses() {
+    app::SongUse u;
     const uint32_t t = ticks();
-    const Card::Load r = card.auditionSome(lib, wanted_);
+    const bool more = card.songUse(at_, "NOBODY/HAS.WAV", "/Sample/NOBODY/HAS.WAV", u);
+    if (!more) return false;
     work_.add(usSince(t));
-    if (r == Card::Load::More) return true;
-    if (r == Card::Load::Ok) {
-        pj.sounds[lane_].params[0] = (int16_t)wanted_;
-        ++swapped_;
-        frames_ += lib.items[wanted_].length;
-        const uint32_t ms = now - from_;
-        wallMs_ += ms;
-        if (ms > longest_) longest_ = ms;
-    } else ++rounds_;
-    wanted_ = -1;
+    ++at_;
+    found_ += u.uses;
+    rounds_ += u.unread;
     return true;
-}
-
-void CardTimes::end(app::Project& pj) {
-    if (swapped_ && lane_ >= 0) pj.sounds[lane_].params[0] = (int16_t)own_;
-    swapped_ = 0;
 }
 
 int CardTimes::line(char* t, size_t cap) const {
@@ -325,28 +241,26 @@ int CardTimes::line(char* t, size_t cap) const {
         if (n > 0 && (size_t)n < cap) n += snprintf(t + n, cap - (size_t)n, f, v...);
     };
     switch (j) {
-        case Job::Check: {
+        case Job::Save: {
             const Card::IoStats& io = Card::io();
-            add(" wall_ms=%lu at_once_ms=%lu folders=%lu files=%lu reads=%lu sectors=%lu", ul(wallMs_), ul(onceMs_),
-                ul(io.checkFolders), ul(io.checkFiles), ul(io.checkReads), ul(io.checkSectors));
+            add(" waited_ms=%lu folders=%lu files=%lu reads=%lu", ul(wallMs_), ul(io.checkFolders), ul(io.checkFiles),
+                ul(io.checkReads));
             break;
         }
         case Job::Folders:
         case Job::Names:
         case Job::Clear: add(" done=%d", at_); break;
+        case Job::Sounds:
+            add(" marks=%d", found_);
+            for (int i = 0; i < found_ && i < kSeen; ++i) add("%s%08lx", i ? "," : " seen=", ul(seen_[i]));
+            break;
+        case Job::Rows: add(" songs=%d missing=%d", rounds_, found_); break;
+        case Job::Uses: add(" asked=%d uses=%d unread=%d", at_, found_, rounds_); break;
         case Job::List:
-            add(" names=%d rounds=%d first_%d_us=%lu half_us=%lu one_us=%lu wall_ms_max=%lu", kNames, rounds_,
-                kPageRows, ul(firstUs_), ul(halfUs_), ul(rounds_ ? work_.us / (uint32_t)rounds_ : 0), ul(wallMs_));
+            add(" names=%d rounds=%d one_us=%lu wall_ms_max=%lu", found_, rounds_,
+                ul(rounds_ ? work_.us / (uint32_t)rounds_ : 0), ul(wallMs_));
             break;
-        case Job::Copy:
-            add(" kb=%lu copy_ms=%lu copy_most_us=%lu back_ms=%lu back_most_us=%lu", ul(kCopied / 1024u),
-                ul(copied_.us / 1000u), ul(copied_.most), ul(readBack_.us / 1000u), ul(readBack_.most));
-            break;
-        case Job::Listen: break;
-        case Job::Audition:
-            add(" lane=%d swaps=%d refused=%d frames=%lu to_sound_ms=%lu to_sound_ms_max=%lu", lane_ + 1, swapped_,
-                rounds_, ul(frames_), ul(swapped_ ? wallMs_ / (uint32_t)swapped_ : 0), ul(longest_));
-            break;
+        case Job::None: break;
     }
     add("%s", "\r\n");
     return n < 0 ? 0 : (size_t)n < cap ? n : (int)cap - 1;

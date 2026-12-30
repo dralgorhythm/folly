@@ -3195,41 +3195,50 @@ static void testWorkSetAside() {
 static void testFileTimes() {
     baseCard();
     CHECK(boot());
-    CHECK(f_mkdir("Sample/REC") == FR_OK);
-    wav("Sample/REC/REC0001.WAV", 7, 200000);   // longer than a preview
-    for (int i = 0; i < 4; ++i) wav(("Sample/Kick/K" + std::to_string(i) + ".WAV").c_str(), 9, 9000);
+    CHECK(f_mkdir("Sample/Mine") == FR_OK);
+    wav("Sample/Mine/Own.WAV", 7, 9000);
     CHECK(boot());
     static SampleLib own;
     memset(&own, 0, sizeof own);
-    CHECK(board::card.indexSamples(own) == 6);
-    board::card.openPool();
+    CHECK(board::card.indexSamples(own) > 0);
     project(1);
-    int lane = 0;
-    while (pj->sounds[lane].engine != core::unit::Sampler || pj->sounds[lane].mute) ++lane;
-    const int16_t had = pj->sounds[lane].params[0];
+    CHECK(board::card.saveSlot(0, *pj, own) && board::card.saveSlot(7, *pj, own));
     FILINFO fi;
     static board::CardTimes t;
-    int heard = 0;
     uint32_t now = 1000;
     char line[600];
     const auto gone = [&] { return f_stat(board::CardTimes::kFolder, &fi) == FR_NO_FILE; };
+    int saves = 0, songs = 0;
     for (int part = 0; part < board::CardTimes::kTimings; ++part) {
         t.begin(part, now);
-        for (const uint32_t from = now; now - from < 60000 && !t.step(*pj, own, now);) {
+        const uint32_t from = now;
+        bool waits = false;
+        while (now - from < 60000) {
+            // the panel's save, which waits as Ui::saveWaits() does, and the main loop's check
+            if (t.checksInPieces() && now - from == 100) waits = board::card.toCheck();
+            if (waits && !board::card.toCheck()) {
+                waits = false;
+                CHECK(board::card.saveSlot(1, *pj, own));
+                ++saves;
+            }
+            if (t.checksInPieces()) board::card.checkSome();
+            if (now - from == 2000) pj->sounds[2].trim ^= 1;
+            if (t.step(*pj, own, waits, now)) break;
             now += 5;
-            if (t.ownsFeed()) heard += own.items[pj->sounds[lane].params[0]].data != nullptr;
         }
         t.line(line, sizeof(line));
         printf("  %s", line);
         CHECK(strstr(line, " error=0 ") != nullptr);
-        t.end(*pj);
-        CHECK(!t.ownsFeed() && pj->sounds[lane].params[0] == had);
         if (strstr(line, "files clear")) CHECK(gone());
+        if (strstr(line, "files sounds")) CHECK(strstr(line, " marks=2 ") != nullptr);
+        if (strstr(line, "files list")) CHECK(strstr(line, " names=3000 ") != nullptr);
+        if (strstr(line, "files rows")) songs += strstr(line, " songs=3 ") != nullptr;
+        if (strstr(line, "files uses")) CHECK(strstr(line, " uses=0 unread=0") != nullptr);
     }
-    CHECK(gone() && heard > 1000 && problems(true) == 0);
+    CHECK(gone() && saves == 2 && songs == 1 && problems(true) == 0);
 
     t.begin(1, now);
-    for (int i = 0; i < 3; ++i) t.step(*pj, own, now);
+    for (int i = 0; i < 3; ++i) t.step(*pj, own, false, now);
     CHECK(!gone());
     board::CardTimes next;
     int took = 0;
@@ -3524,7 +3533,7 @@ static void testHandsHaveTheirOwnFolder() {
     CHECK(homeAt("T1 next=5") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("T1 next=2") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
-    for (const char* run : {"K27", "K27 next=1", "K27 next=9", "K28", "K28 next=5"})
+    for (const char* run : {"K29", "K29 next=1", "K29 next=8"})
         CHECK(homeAt(run) == std::string(board::kLiveHome) + "/");
     CHECK(homeAt("T1 next=5") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
@@ -5297,8 +5306,7 @@ void testCard() {
     testSessionLeavesARelease({"T1", "T1B", "PLAY"});
     testSessionLeavesARelease({"T1", "PLAY"});
     testSessionLeavesARelease({"T1B", "PLAY"});
-    testSessionLeavesARelease({"K27", "PLAY"});
-    testSessionLeavesARelease({"K28", "PLAY"});
+    testSessionLeavesARelease({"K29", "PLAY"});
     testHandsComeAfterTheCables();
     testHandsHaveTheirOwnFolder();
     testDamagedCard();
