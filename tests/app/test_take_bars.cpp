@@ -692,7 +692,7 @@ void asLoud(int level, int trim, int main, int hears, int then, bool three = fal
 }
 
 // Somebody sings through VOICE TUNE on a LIVE lane: the take is the bare voice, on a lane with the same VOICE TUNE
-void sungThroughVoiceTune(bool bars, bool onLive, bool ofLane) {
+void sungThroughVoiceTune(bool bars, bool onLive, bool ofLane, bool full = false) {
     enum { kLive = 4, kOther = 2, kSpeed = fx::lane::kOwn + 1 };
     Player p(120);
     defaultFx(p.pj->fx);
@@ -701,6 +701,9 @@ void sungThroughVoiceTune(bool bars, bool onLive, bool ofLane) {
     fx::lane::Record tune = {core::unit::LaneVoiceTune, {1000, 0, 1, 640, -20, 2, 500, 600}};
     p.pj->sounds[kLive].slots.rec[1] = tune;
     p.pj->sounds[kLive].mute = false;
+    for (int l = kLive + 1; full && laneEffects(*p.pj) < cap::kLaneFxRunning; ++l)
+        for (int k = 0; k < cap::kLaneFx && laneEffects(*p.pj) < cap::kLaneFxRunning; ++k)
+            p.pj->sounds[l].slots.rec[k] = tune;
     p.inst->watch();
     p.key(Key::Play);
     p.ui->layerDown(onLive ? kLive : kOther);
@@ -717,6 +720,10 @@ void sungThroughVoiceTune(bool bars, bool onLive, bool ofLane) {
     int has = 0, same = 0;
     for (const fx::lane::Record& r : s.slots.rec)
         if (r.effect == tune.effect) ++has, same += !memcmp(&r, &tune, sizeof r);
+    if (full) {
+        ok(!has && laneEffects(*p.pj) == cap::kLaneFxRunning, "no more effects than a song may have");
+        return;
+    }
     ok(s.engine == core::unit::Sampler && has == !ofLane && same == has,
        std::string(bars ? "in bars" : "FREE") + (onLive ? ", on the LIVE lane" : ", on another lane") +
            (ofLane ? ": a take of a lane is as that lane was" : ": it has the VOICE TUNE that was heard"));
@@ -855,8 +862,10 @@ int main() {
     twoBars(100, 0, false, 30, true);   // a card on the table, which lifts
     for (const bool lineFirst : {false, true}) twoSources(lineFirst, -120, 60), twoSources(lineFirst, 0, 127);
     for (int what = 0; what < 4; ++what) whatIsHeard(what);
-    if (engines::find(core::unit::Live))
+    if (engines::find(core::unit::Live)) {
         for (int k = 0; k < 6; ++k) sungThroughVoiceTune(k & 1, k & 2, k >= 4);
+        sungThroughVoiceTune(true, false, false, true);
+    }
     asLoud(0, 0, 100, 1, 1);
     asLoud(-120, 30, 60, 1, 1);
     asLoud(-120, 30, 60, 1, 0);

@@ -242,6 +242,8 @@ struct PlayServices : HostServices {
         o.playing = recorder.playing();
         o.took = (uint8_t)recorder.kept().bars;
         o.from = (uint8_t)recorder.windowFrom();
+        o.lane = (int8_t)recorder.lane();
+        o.gain = recorder.gain();
     }
     SpreadRoom* recSpread() override { return spreadRoom.get(); }
     int recKeep() override {

@@ -219,14 +219,14 @@ static fx::lane::Record tuneOfLive(const Project& pj, const Transport& tp, int f
 }
 
 // The take is the bare voice, so it can be tuned another way later
-static void tunedAsHeard(const fx::lane::Record& tune, Sound& s) {
+static void tunedAsHeard(const fx::lane::Record& tune, Project& pj, int lane) {
     if (tune.effect == core::kNoUnit) return;
     fx::lane::Record* to = nullptr;
-    for (fx::lane::Record& r : s.slots.rec) {
+    for (fx::lane::Record& r : pj.sounds[lane].slots.rec) {
         if (r.effect == tune.effect) return;
         if (r.effect == core::kNoUnit && !to) to = &r;
     }
-    if (to) *to = tune;
+    if (to && laneEffects(pj) < cap::kLaneFxRunning) *to = tune;
 }
 
 // noinline: a whole Sound must not lie on the stack under what keepTake goes on to (tools/stack_check.py).
@@ -279,7 +279,7 @@ __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, Sl
                 if (!(mine >> l & 1)) ++muted, last = l;
             }
     }
-    tunedAsHeard(tuned_, s);
+    tunedAsHeard(tuned_, p_.project(), li);
     asLoudAsHeard(whole_, s);
     if (bars && mine == 1u << li) {
         p_.pageValue(PG_SLC, SLC_MODE) = SLICE_SYNC;
