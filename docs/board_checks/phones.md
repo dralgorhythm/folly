@@ -1,4 +1,4 @@
-# *staged* `DBOY_PHONES`: a level of their own for the headphones
+# PHONES: a level of their own for the headphones
 
 **Waits for:** a card, then #1206 (by ear; holds nothing)
 
