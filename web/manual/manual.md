@@ -539,7 +539,7 @@ Up to eight tiny pieces of one sample sound at once. Start with a long `SIZE` an
 
 The line input, played by a lane. Plug something into LINE IN and turn {{knob:SOUNDS/TYPE}} to `LIVE`, or pick `OPEN`: you hear it at once, through the lane's colour and effects. `CHOPPED` plays it only on the lane's steps, so a held chord becomes a rhythm.
 
-Turn {{knob:LIVE/WHEN}} for what came in a moment ago: a beat, a bar, or the last sound you played. Lock it to a step, and that step answers you. Six sounds start you there: `PLUCKED` dies away, `BACKWARDS` turns the last beat round, `LAST BAR` answers a bar late, `CELLAR` is the last low sound an octave down, `BIRDCAGE` the last high one an octave up, `SWELL` fades in. To play a lane in place of LINE IN, set {{knob:REC/HEARS}} on the recorder to it.
+Turn {{knob:LIVE/WHEN}} for what came in a moment ago: a beat, a bar, or the last sound you played. Lock it to a step, and that step answers you. `PLUCKED` dies away, `BACKWARDS` turns the last beat round, `LAST BAR` answers a bar late, `CELLAR` is the last low sound an octave down, `BIRDCAGE` the last high one an octave up, `SWELL` fades in. To play a lane instead, set {{knob:REC/HEARS}} on the recorder to it.
 
 To tune, play one note: the scale names it.
 {{engine:LIVE}}
@@ -714,32 +714,32 @@ On `PUMP` and the two effects, the last knob is for the lane you picked, in its 
 Every lane has {{word:lane effects}} places for effects of its own, on {{key:FX}}. All lanes share two more, in gold, on {{key:SHIFT}} + {{key:FX}}: a delay and a reverb, until you change them.
 
 ### A lane's own effects
-The names at the top are the places, in the order the sound goes through them. {{key:FACE ON}} goes to the next one.
+The names at the top are the places, in the sound's order. {{key:FACE ON}} goes to the next one.
 
 - **Choose an effect**: press {{key:KNOBS}}. {{knob:FX/EFFECT}} picks it, `EMPTY` for none, {{knob:FX/MODEL}} the kind of it, and {{knob:FX/PRESET}} a sound to start from. {{key:KNOBS}} again, or {{key:OK}}, goes back, and one {{key:UNDO}} brings back what was there.
 - **How much**: {{knob:FX DELAY/WET}}. All the way up, you hear only the effect.
-- **Its place in the chain**: {{key:KNOBS}}, then {{knob:FX/PLACE}}. Put a delay before a crusher and the echoes get crushed too. Put it after and the crushed sound echoes cleanly.
+- **Its place in the chain**: {{key:KNOBS}}, then {{knob:FX/PLACE}}. After a delay, a crusher crushes the echoes too.
 - **Copy it**: hold {{key:COPY}} and press {{key:OK}}, then hold {{key:PASTE}} and press {{key:OK}} on any place of any lane.
 - **Back to its first preset**: hold {{key:CLEAR}} and press {{key:OK}}.
 - **Off, while this Ground plays**: {{key:OK}}. Press again to bring it back.
-- **On several lanes**: hold their lane keys and turn a knob. It moves on every lane that has this effect.
+- **On several lanes**: hold their lane keys and turn a knob: every lane with this effect follows.
 
-A place that stays dark says why. A song can only have two amps, for instance, so a third `AMP` has to wait.
+A place that stays dark says why: a song's third `AMP`, for instance, has to wait.
 
-A song can have up to {{word:running effects}} of these effects. When they are too much for Folly at once, one goes quiet for a while, and its page says `RESTING`.
+A song can have up to {{word:running effects}} of these. When they are too much at once, one goes quiet, and its page says `RESTING`.
 
 {{knobs:FX/DELAY}}
 {{knobs:FX/ROOM}}
 {{knobs:FX/CHORUS}}
 
-`CHORUS` has a third `MODEL`, `COMB`: whatever plays rings at one note, in the song's key. Turn `NOTE` while drums play and they sing.
+`CHORUS` on `COMB` rings at one note, in the song's key. Turn `NOTE` while drums play and they sing.
 
 {{knobs:FX/CRUSH}}
 {{knobs:FX/AMP}}
 {{knobs:FX/PHASER}}
 {{knobs:FX/STUTTER}}
 
-`STUTTER` catches the lane at the end of every bar, or of every four, and repeats the same bit. Lock its `WET` on a step to choose the moment yourself.
+`STUTTER` catches the end of a bar and repeats it. Lock its `WET` on a step to choose the moment yourself.
 
 {{knobs:FX/RESONATOR}}
 {{knobs:FX/BAD LINE}}
@@ -767,11 +767,16 @@ A song can have up to {{word:running effects}} of these effects. When they are t
 
 `SHORTWAVE` is a vocoder: the song's chord speaks with whatever the lane plays, a voice or a drum loop. With `CHORD` on `THIS LANE` it sings that lane's notes.
 
+{{knobs:FX/VOICE TUNE}}
+{{shot:fx_voice_tune|VOICE TUNE: a house for each note sung.}}
+
+`VOICE TUNE` puts a singer on the song's notes. Sing into a `LIVE` lane, with headphones on. With `TUNES TO` on `THIS LANE`, you sing the lane's steps.
+
 ### Make an effect move
 
 - **On one step** ({{ref:step}}): turn a delay's `WET` to nothing, lock it higher on one snare, and only that snare echoes.
 - **As you record the song** ({{ref:song}}): your turns are kept.
-- **By itself** ({{ref:movers}}): try a slow mover on the `WET` of a `CRUSH`, or let the bar open a `PHASER`.
+- **By itself** ({{ref:movers}}): try a slow mover on a `CRUSH`'s `WET`, or let the bar open a `PHASER`.
 - **From a MIDI controller** ({{ref:midi}}).
 
 ### Throw a lane into the echo
@@ -784,10 +789,10 @@ Press {{key:SHIFT}} + {{key:COLOUR}} and turn {{knob:WHOLE MIX/FILTER}}. In the 
 - `REPEAT` loops what just played, shorter and shorter. To the left it loops in triplets.
 - `TAPE`, to the left, stops the song like a hand on the reel, sooner the further you turn. To the right the pitch wobbles, like a tired cassette.
 
-Turn it back to the middle and the song is still there, in time. If you hold {{key:TEMP}} as you turn, it goes back by itself when you let go.
+Back in the middle the song is still there, in time. Hold {{key:TEMP}} as you turn, and it goes back by itself when you let go.
 
 ### The two shared effects
-{{key:SHIFT}} + {{key:FX}} opens them, and {{key:KNOBS}} picks what each one is: any of the delays and reverbs below, or `CHORUS`, two copies of the sound, one drifting to the left and one to the right.
+{{key:SHIFT}} + {{key:FX}} opens them, and {{key:KNOBS}} picks what each one is: any of the delays and reverbs below, or `CHORUS`, two copies of the sound, drifting left and right.
 
 {{screen:MIX CHORUS|The shared chorus|MIX CHORUS}}
 
@@ -870,7 +875,7 @@ A small red dot before the page's name, in the line at the bottom, means the son
 
 {{shot:deck-round|A song of eleven slots, playing the second.}}
 
-{{key:SHIFT}} + {{key:HOME}} opens `SONG`, where your Grounds stand in order. {{key:PLAY}} here plays them from the slot you picked, and {{key:SHIFT}} + {{key:PLAY}} on any page from the first. It is a song mode: each slot plays one Ground a number of times.
+{{key:SHIFT}} + {{key:HOME}} opens `SONG`, where your Grounds stand in order. {{key:PLAY}} here plays them from the slot you picked, and {{key:SHIFT}} + {{key:PLAY}} on any page from the first. Each slot plays one Ground a number of times.
 
 {{knobs:SONG/SONG}}
 
@@ -878,7 +883,7 @@ A small red dot before the page's name, in the line at the bottom, means the son
 - **Pick a slot**: {{key:FACE BACK}} and {{key:FACE ON}}.
 - **Add one**: {{key:OK}} puts a copy of the picked slot after it. On an empty song it starts with the Ground you were on.
 - **Move or remove one**: {{key:CLEAR}}, {{key:COPY}} or {{key:PASTE}} held with {{key:OK}}. {{key:PASTE}} puts it after the slot you stand at.
-- **Let Folly write the next part**: turn {{knob:SONG/NEXT PART}} to `CHORUS`, `BREAKDOWN`, `DROP` or `BRIDGE` and press {{key:OK}}. It is made from the picked Ground's own lanes, chords and phrases, in the next empty Ground, and goes after this one. For another, do the same again. {{key:UNDO}} takes the last one back. Past `BRIDGE` the knob is `STARTER`, which replaces what is on this slot's Ground with a Starter, unless that Ground is playing or comes next.
+- **Let Folly write the next part**: turn {{knob:SONG/NEXT PART}} to `CHORUS`, `BREAKDOWN`, `DROP` or `BRIDGE` and press {{key:OK}}. It is made from the picked Ground's own lanes, chords and phrases, in the next empty Ground, and goes after this one. {{key:UNDO}} takes it back. Past `BRIDGE` the knob is `STARTER`, which replaces what is on this slot's Ground with a Starter, unless that Ground is playing or comes next.
 - **Another kit for a slot**: {{knob:SONG/KIT}}. Your own sounds come back at a slot that says `YOURS` and when the song stops. Knobs you turn on that kit are not kept. If the card doesn't have it, the slot plays your own sounds.
 - **Lift a slot to another chord**: tap {{key:KNOBS}} and turn {{knob:SONG CHANGES/MOVE}}. At `+3 I>IV` a slot on I plays on IV: tunes, basses and chords go three steps up the scale. Drums and `OWN NOTES` lanes stay, and so does what you wrote.
 - **A tempo of its own for a Ground**: turn {{knob:SONG/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. At `OVER 4 BARS` the tempo slides there from the Ground before.
@@ -886,7 +891,7 @@ A small red dot before the page's name, in the line at the bottom, means the son
 ### Keep what all ten just played
 Press {{key:SHIFT}} + {{key:PRINT}}, on any page. What the Ground played its last time round, with the luck, the worlds, the fill and the cards in it, becomes steps in the next empty Ground, and you go there. One {{key:UNDO}} takes it all back.
 
-To put the new Ground in the song, turn a slot's {{knob:SONG/GROUND}} to it. A Ground of more than four bars keeps its first four, and two hits right beside each other become one. Knobs you turned meanwhile are not in it. To keep those, record a performance.
+To put the new Ground in the song, turn a slot's {{knob:SONG/GROUND}} to it. A Ground of more than four bars keeps its first four, and two hits right beside each other become one. Knobs you turned meanwhile are not in it: for those, record a performance.
 
 ### Record a performance
 1. Put your Grounds in order, and press {{key:PLAY}} on this page, then {{key:REC}}.
@@ -897,16 +902,16 @@ To put the new Ground in the song, turn a slot's {{knob:SONG/GROUND}} to it. A G
 
 **What it leaves out**: what you tap on the lane keys, `TEMPO`, `SWING`, `MAIN`, the key and the choice of a sound. On a sampler lane also the sample, `AUTO` and `SEARCH` on the loop page, and `SENS` and `GRID` on the slice page.
 
-**Your sounds stay as you made them.** Knobs the song turns go back at {{key:STOP}}. If you turn one while it plays, it stays where you put it until the next slot.
+**Your sounds stay as you made them.** Knobs the song turns go back at {{key:STOP}}. One you turn while it plays stays until the next slot.
 
 **Record from an empty song page**: press {{key:REC}}, then {{key:PLAY}}, and hold {{key:HOME}} with a lane key to choose each next Ground. Every Ground you go to becomes the next slot, for as many times as you let it go round, with your changes in it.
 
 **Mend one change**: tap {{key:KNOBS}} on the song's page. {{knob:SONG CHANGES/CHANGE}} picks a change in the slot, {{knob:SONG CHANGES/WHEN}} moves it a step at a time, and {{key:CLEAR}} held with {{key:OK}} takes it out. A knob you recorded is one change, from its first move in the slot to its last.
 
 ### Round: let Folly deal the song
-On the song's page, turn {{knob:SONG/ROUND}} to a number and press {{key:OK}}. Folly shuffles your Grounds and your cards into a whole song that grows, breaks, comes back and ends.
+On the song's page, turn {{knob:SONG/ROUND}} to a number and press {{key:OK}}. Folly shuffles your Grounds and your cards into a song that grows, breaks, comes back and ends.
 
-It takes the place of the song that was there, and {{key:UNDO}} brings that one back. Stop a recording first. The same number deals the same Round, as long as your Grounds stay as they are.
+It takes the place of the song that was there, and {{key:UNDO}} brings that one back. Stop a recording first. The same number deals the same Round while your Grounds stay.
 
 ## export | Taking it with you
 
@@ -918,13 +923,13 @@ It takes the place of the song that was there, and {{key:UNDO}} brings that one 
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
-The files land on the card in `Export`, in a folder with the song's name. A song with nothing on its `SONG` page comes out as one Ground, once through.
+The files land on the card in `Export`, in a folder with the song's name. With nothing on its `SONG` page you get one Ground, once through.
 
 ## finds | Things to find
 
 {{shot:finds|A light on the shore for each thing found.}}
 
-There are {{word:finds}} things to try on Folly, such as throwing a lane into the echo or making a card of your own. Each one you do turns on a light, and after {{key:STOP}} the screen tells you which. Nothing is locked.
+There are {{word:finds}} things to try on Folly, such as throwing a lane into the echo. Each one you do turns on a light, and after {{key:STOP}} the screen tells you which.
 
 {{key:SHIFT}} + {{key:HAND}} shows them all.
 

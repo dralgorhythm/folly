@@ -18,11 +18,11 @@ static void ok(bool c, const std::string& m) {
 namespace {
 using Bytes = std::vector<uint8_t>;
 
-Bytes fileOf(const Project& pj, const SampleLib* lib) {
+Bytes fileOf(const Project& pj, SampleLib* lib) {
     static Bytes room(app::kMaxFileBytes);
     return Bytes(room.begin(), room.begin() + encodeProject(pj, room.data(), (uint32_t)room.size(), lib));
 }
-bool load(const Bytes& file, Project& out, const SampleLib* lib) {
+bool load(const Bytes& file, Project& out, SampleLib* lib) {
     static Project scratch;
     MemSource src(file);
     return readProject(src, scratch, out, lib);
@@ -74,7 +74,7 @@ bool sameSong(const Project& a, const Project& b, std::string& where) {
     return true;
 }
 
-void sameAgain(const std::string& name, const Project& pj, const SampleLib* lib) {
+void sameAgain(const std::string& name, const Project& pj, SampleLib* lib) {
     static Project once, twice;
     const Bytes a = fileOf(pj, lib);
     ok(load(a, once, lib), name + ": saved, it opens");
@@ -86,7 +86,7 @@ void sameAgain(const std::string& name, const Project& pj, const SampleLib* lib)
     ok(load(b, twice, lib) && !memcmp(&once, &twice, sizeof once), name + ": and the same song");
 }
 
-void releasedSongs(const SampleLib* lib) {
+void releasedSongs(SampleLib* lib) {
     namespace fs = std::filesystem;
     int songs = 0;
     static Project pj;
@@ -341,7 +341,7 @@ struct Session {
     }
 };
 // The name of a kit that nothing plays on any more must not be in the file
-void kitLetGo(const SampleLib* lib) {
+void kitLetGo(SampleLib* lib) {
     static Project pj;
     makeDemo(pj);
     for (int i = 0; i < 2; ++i) rowSlotInsert(pj, i, i);
@@ -352,7 +352,7 @@ void kitLetGo(const SampleLib* lib) {
 }
 
 // with a mover on a value of each and a move of each in the song's row
-void fullOfEffects(const SampleLib* lib) {
+void fullOfEffects(SampleLib* lib) {
     static Project pj;
     makeDemo(pj);
     pj.rowLen = 0;

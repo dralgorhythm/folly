@@ -329,6 +329,8 @@ constexpr SlotLoad kSlotLoads[] = {
     {"CREASE", 1, 0, {core::unit::LaneCrease}},
     {"SHORTWAVE", 1, 0, {core::unit::LaneShortwave}},
     {"SHORTWAVE, 3 LANES", 3, 0, {core::unit::LaneShortwave}},
+    {"VOICE TUNE", 1, 0, {core::unit::LaneVoiceTune}},
+    {"VOICE TUNE, 3 LANES", 3, 0, {core::unit::LaneVoiceTune}},
     {"LAMP CREASE SINGER", 1, 0, {core::unit::LaneLamp, core::unit::LaneCrease, core::unit::LaneSinger}},
     {"CHORUS COMB", 1, 2, {core::unit::LaneChorus}},
     {"CRUSH, COMPAND", 1, 0, {core::unit::LaneCrush}, 1},
@@ -408,7 +410,8 @@ constexpr Part kNewFx[] = {DBOY_PLACE("CRUSH", LaneCrush, 0),
                            DBOY_PLACE("LAMP", LaneLamp, 0),
                            DBOY_PLACE("CREASE", LaneCrease, 0),
                            DBOY_PLACE("SINGER", LaneSinger, 0),
-                           DBOY_PLACE("SHORTWAVE", LaneShortwave, 0)};
+                           DBOY_PLACE("SHORTWAVE", LaneShortwave, 0),
+                           DBOY_PLACE("VOICE TUNE", LaneVoiceTune, 0)};
 constexpr int kWorldRow = 4;   // a World's own knobs are the row under the screen
 void turnDepot(Panel& p, int n) {
     p.ui.turn(kWorldRow + (n / kSweep) % cap::kWorldKnobs, (n / (cap::kWorldKnobs * kSweep)) % 2 ? -4 : 4);

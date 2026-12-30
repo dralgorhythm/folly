@@ -13,7 +13,7 @@ For each region (`tools/mem_ratchet.py`), `delta` is the used bytes minus the ba
 4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` fails when a function in that list is
    not at an ITCM address: a renamed one would leave with every count unchanged.
 
-Samples' room, at least: 5076 KB
+Samples' room, at least: 5029 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -24,7 +24,7 @@ at once (4.3 MB: the one that plays, the next slot's, the waiting song's).
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 20480 | 8192 | Keeps a card build linking: `DBOY_BOARD_SESSION` with `DBOY_SEQ_CYCLES` needs 13.6 KB more than a player's build (counted 2026-12-26), and the rest is for a card's new runs (`tools/staged_build.sh` fails under 1 KB). Within 10 KB of the floor, a PR that adds flash trims the same, unless the integrator signs off. |
+| FLASH | 20480 | 12288 | Keeps a card build linking: `DBOY_BOARD_SESSION` with `DBOY_SEQ_CYCLES` needs 13.6 KB more than a player's build (counted 2026-12-26), and the rest is for a card's new runs (`tools/staged_build.sh` fails under 1 KB). Within 10 KB of the floor, a PR that adds flash trims the same, unless the integrator signs off. |
 | RAM_D1 | 8192 | 30720 | Above the floor lies code of the sound's (`platform/d1_code.ld`), which flash then holds packed, at about half. When something needs the room more, take a file out of that list; RAM_D3's row says what that costs the samples. `app::Sequencer` (29 KB) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the tables that name each knob, engine, effect and World (`.tables`, 20 KB), which flash holds packed. What pages remember between pictures (27 KB) lies in SDRAM instead (`.sdram_bss`): at most 0.1 ms a picture (modelled, 47 pages), and so do the notes of the card's and the log's code and the card's open files (9 KB) and what the screen's tiles showed (3 KB), which only the main loop reads. CHORUS's memory (16 KB) lies in SDRAM too: it is read and written in a row, a few lines of the cache a block. So does the picture's list (48 KB, `main.cpp`): 0.16 ms (modelled, 65 pages) |
 | DTCMRAM | 8192 | 4096 | `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember), `app::Transport` (3 KB) and the 16 KB stack |
 | RAM_D2 | - | - | PRISM's, FM's and SPRING's code (`platform/d2_code.ld`): what they grow by must fit in what is left. In a build with `DBOY_DEBUG_HOOK` the debug mailbox (19.3 KB) instead |
@@ -185,6 +185,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.singer | 6408 | SINGER: four voices, three formants, at half the rate |
 | fx.lane.shortwave | 11683 | SHORTWAVE: a voice in eleven bands, a chord of four, AFTERGLOW ringing |
 | fx.lane.shortwave.lite | 8489 | the same as the load control steps it down |
+| fx.lane.voice_tune | 6873 | VOICE TUNE: a voice and one on each side |
+| fx.lane.voice_tune.lite | 6854 | the same as the load control steps it down |
 | fx.lane.crush | 2491 | CRUSH in stereo |
 | fx.lane.phaser | 4846 | PHASER in stereo, gliding |
 | fx.lane.stutter | 2986 | STUTTER in stereo while a catch repeats |

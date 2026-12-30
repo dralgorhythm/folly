@@ -2627,8 +2627,7 @@ void Ui::deleteSlot() {
         lab.add("DELETE OF SLOT ").num(i + 1);
         undo_.deleted(lab.c_str(), i, copy);
     } else undo_.deleted("", i, nullptr);
-    if (missing) say(Toast::UndoLosesSamples, missing);
-    else if (fellBack) say(Toast::UndoBringsOlderSave);
+    if (fellBack) say(Toast::UndoBringsOlderSave);
     else say(Toast::SlotDeleted, i + 1);
 }
 

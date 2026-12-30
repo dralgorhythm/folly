@@ -29,10 +29,9 @@ class ByteSource {
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib = nullptr);
 void projectFileInit();   // the board must call it at start-up, before the heap is sealed
 // Writes `out` only when the file is good. `missing`: the samples `lib` lacks.
-bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib* lib = nullptr,
-                 int* missing = nullptr);
+bool readProject(ByteSource& in, Project& scratch, Project& out, SampleLib* lib = nullptr, int* missing = nullptr);
 uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* lib = nullptr);
-bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib = nullptr, int* missing = nullptr);
+bool readKit(ByteSource& in, Project& scratch, Kit& out, SampleLib* lib = nullptr, int* missing = nullptr);
 void sanitize(Project& pj);
 
 // ==== NMPJ: the project file
@@ -92,13 +91,13 @@ class ProjectPack {
     int part_ = 0, sections_ = 0, grounds_ = 0;
 };
 // Writes `out` only when the whole file is good. Missing sections take makeProject's defaults. `lib`: this card's
-// samples, found by SMPL's names and renumbered; `missing` counts those it lacks (their slices and loop points are
-// dropped).
-bool readProject(ByteSource& in, Project& scratch, Project& out, ParamsOf paramsOf, const SampleLib* lib = nullptr,
+// samples, found by SMPL's names and renumbered; `missing` counts those it lacks: they join `lib` (addMissing), or if
+// it has no room their lanes play sample 0 and their slices and loop points are dropped.
+bool readProject(ByteSource& in, Project& scratch, Project& out, ParamsOf paramsOf, SampleLib* lib = nullptr,
                  int* missing = nullptr);
 // META (the name only), KIT, FX and SMPL, no Ground. Any project file reads as a kit.
 uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib = nullptr);
-bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, const SampleLib* lib = nullptr,
+bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, SampleLib* lib = nullptr,
              int* missing = nullptr);
 bool readHeader(ByteSource& in, FileHeader& h);   // checks magic, version, size
 void headerInfo(const FileHeader& h, SlotInfo& out);

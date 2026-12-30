@@ -27,6 +27,8 @@ bool allowed(const std::string& page, const gfx::TextFit::Found& f) {
     // the word over the picked note starts at its frame's edge and runs on over the wall
     if ((page == "STEPS" || page == "NOTES") && (f.what == "tight" || f.what == "beside"))
         return f.at.x0 >= 195 && f.at.y0 >= 90;
+    // VOICE TUNE's note names have an outline: the name itself, four times under it
+    if (page == "FX" && f.what == "hits") return f.at.x1 < 140 && f.other == "\"" + f.text + "\"";
     // the room comes in from the left: a line across that edge is drawn on both sides of it, and is whole
     if (page == "STEPS" || page == "NOTES") {
         if (f.what == "outside")

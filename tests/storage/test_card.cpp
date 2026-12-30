@@ -79,7 +79,7 @@ static bool boot() {
     return ok;
 }
 
-static int readKits(KitBank& bank, const SampleLib& from, int* skipped = nullptr) {
+static int readKits(KitBank& bank, SampleLib& from, int* skipped = nullptr) {
     board::card.beginKits(bank);
     while (board::card.readKit(bank, *scratch, from)) {}
     if (skipped) *skipped = board::card.kitsSkipped();
@@ -2245,12 +2245,11 @@ static void testStripRoom() {
 }
 
 // /PHRASES and one folder down, sorted by path. Returns how many came after what `bank` holds.
-static int loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale,
-                       int* skipped = nullptr) {
+static int loadPhrases(app::PhraseBank& bank, app::Project& scratch, int key, int scale, int* skipped = nullptr) {
     const int was = bank.count();
     board::card.beginPhrases(bank);
     board::card.phrasesFor(bank, key, scale);
-    while (board::card.phrasesLeft()) board::card.readPhrases(bank, scratch, lib);
+    while (board::card.phrasesLeft()) board::card.readPhrases(bank, scratch);
     if (skipped) *skipped = board::card.phrasesSkipped();
     return bank.count() - was;
 }
@@ -2310,7 +2309,7 @@ static void testPhrases() {
     CHECK(boot());
     sd::resetCounts();
     int skipped = -1;
-    CHECK(loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5);
+    CHECK(loadPhrases(bank, *scratch, 9, 2, &skipped) == 5);
     CHECK(skipped == 1);
     CHECK(bank.at(0).id == 1000 && bank.at(0).kind == (uint8_t)app::Role::Lead && !strcmp(bank.at(0).name, "B") &&
           phraseNotch(bank.at(0).steps[4]) == 2);
@@ -2325,7 +2324,7 @@ static void testPhrases() {
     gFirmwareBytes = 0;
     for (int load = 0; load < 100; ++load) {
         bank.clear();
-        CHECK(loadPhrases(bank, *scratch, *lib, load % 12, 2, &skipped) == 5);
+        CHECK(loadPhrases(bank, *scratch, load % 12, 2, &skipped) == 5);
     }
     CHECK(gFirmwareBytes == 0);
     gFirmwareBytes = -1;
@@ -2337,40 +2336,40 @@ static void testPhrases() {
         app::PhraseBank fresh;
         fresh.init(freshMem, cap::kPhraseBank, freshChords);
         CHECK(boot());
-        loadPhrases(fresh, *scratch, *lib, 4, 1);
+        loadPhrases(fresh, *scratch, 4, 1);
         return fresh.count() == bank.count() &&
             !memcmp((const void*)freshMem, (const void*)mem, sizeof(app::Phrase) * (size_t)bank.count());
     };
     for (int cut = 0; cut <= 4; ++cut) {
         bank.clear();
-        loadPhrases(bank, *scratch, *lib, 9, 2);
+        loadPhrases(bank, *scratch, 9, 2);
         sd::resetCounts();
         board::card.phrasesFor(bank, 9, 2);
         CHECK(!board::card.phrasesLeft() && bank.count() == 5 && sd::stats.sectorsRead == 0);
         board::card.phrasesFor(bank, 7, 2);
         CHECK(sd::stats.sectorsRead == 0 && bank.count() == 0);
-        for (int i = 0; i < cut; ++i) board::card.readPhrases(bank, *scratch, *lib);
+        for (int i = 0; i < cut; ++i) board::card.readPhrases(bank, *scratch);
         board::card.phrasesFor(bank, 4, 1);
         int files = 0;
         while (board::card.phrasesLeft()) {
-            board::card.readPhrases(bank, *scratch, *lib);
+            board::card.readPhrases(bank, *scratch);
             ++files;
         }
         CHECK(files == 5 && board::card.phrasesSkipped() == 1 && same());
     }
     bank.clear();
     CHECK(bank.add(kept));
-    loadPhrases(bank, *scratch, *lib, 9, 2);
+    loadPhrases(bank, *scratch, 9, 2);
     CHECK(bank.count() == 6 && boot());
     board::card.phrasesFor(bank, 9, 2);
     CHECK(board::card.phrasesLeft() && bank.count() == 1);
-    while (board::card.phrasesLeft()) board::card.readPhrases(bank, *scratch, *lib);
+    while (board::card.phrasesLeft()) board::card.readPhrases(bank, *scratch);
     CHECK(bank.count() == 6 && bank.at(5).id == 1004);
     bank.clear();
     app::Phrase seven = kept;
     seven.kind = (uint8_t)app::Role::Kick;
     CHECK(bank.add(seven));
-    CHECK(loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 &&
+    CHECK(loadPhrases(bank, *scratch, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 &&
           bank.at(5).kind == (uint8_t)app::Role::Arp);
     char text[32];
     CHECK(!board::card.readIfPresent("MY FOLLY/MIDI.TXT", text, sizeof text));
@@ -2391,13 +2390,13 @@ static void testPhrases() {
     f_mount(nullptr, SDPath, 0);
     CHECK(boot());
     bank.clear();
-    CHECK(loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 2 && !bank.chordsOf(1000));
+    CHECK(loadPhrases(bank, *scratch, 9, 2, &skipped) == 2 && !bank.chordsOf(1000));
     const app::PhraseChords* pc = bank.chordsOf(1001);
     CHECK(pc && pc->length == 2 && pc->rate == 1 && pc->slots[0].degree == 0 && pc->slots[1].degree == 5);
     baseCard();
     CHECK(boot());
     bank.clear();
-    CHECK(loadPhrases(bank, *scratch, *lib, 0, 0, &skipped) == 0 && skipped == 0);
+    CHECK(loadPhrases(bank, *scratch, 0, 0, &skipped) == 0 && skipped == 0);
     printf(
         "  card: phrases read at boot by path (.MID by folder role or drum split, .PHR), damaged and other files skipped, nothing written\n");
 }
@@ -3220,7 +3219,7 @@ static void testSealedHeap() {
     CHECK(board::card.saveSlot(0, *pj, *lib) && board::card.saveSlot(0, *pj, *lib) && board::card.slotInfo(0, info));
     CHECK(board::card.loadSlot(0, *pj, *scratch, *lib, missing));
     CHECK(board::card.keepWork(*pj, {0, true}, *lib));
-    loadPhrases(bank, *scratch, *lib, 0, 0);
+    loadPhrases(bank, *scratch, 0, 0);
     CHECK(presetSave(rec, -1, id) == PresetSave::Ok);
     sd::faults.writeRejected = 2;
     CHECK(!board::card.saveSlot(0, *pj, *lib));
@@ -3844,7 +3843,7 @@ static void testShippedFolder() {
     static app::PhraseChords chords[cap::kPhraseBank];
     app::PhraseBank pb;
     pb.init(phrases, cap::kPhraseBank, chords);
-    CHECK(loadPhrases(pb, *scratch, *lib, 0, 0, &skipped) == 2 && skipped == 0 && !strcmp(pb.at(0).name, "NEW") &&
+    CHECK(loadPhrases(pb, *scratch, 0, 0, &skipped) == 2 && skipped == 0 && !strcmp(pb.at(0).name, "NEW") &&
           !strcmp(pb.at(1).name, "MINE"));
     new (lib) SampleLib;
     lib->count = kMaxSamples - 4;   // exactly these four: a file in both folders takes one place
@@ -4284,7 +4283,7 @@ static void testOtherPeoplesFiles() {
     PhraseBank bank;
     bank.init(phrases, cap::kPhraseBank, chords);
     skipped = -1;
-    CHECK(loadPhrases(bank, *scratch, *lib, 0, 0, &skipped) == 0 && skipped == 0);
+    CHECK(loadPhrases(bank, *scratch, 0, 0, &skipped) == 0 && skipped == 0);
     static SampleLib found;
     CHECK(board::card.indexSamples(found) == 1);
     CHECK(presetCount() == kCardPresets);
@@ -4612,7 +4611,7 @@ static void testFullStart() {
     static PhraseChords chordMem[cap::kPhraseBank];
     static PhraseBank phrases;
     phrases.init(phraseMem, cap::kPhraseBank, chordMem);
-    loadPhrases(phrases, *scratch, all, 0, 0);
+    loadPhrases(phrases, *scratch, 0, 0);
     const double rest = ms();
     CHECK(bank.count() == 0);
     int passes = 1;
@@ -4640,6 +4639,163 @@ static void testFullStart() {
     CHECK(loopFor(200) == 1);
     while (board::card.readKit(bank, *scratch, all)) {}
     CHECK(bank.count() == cap::kKitBank && board::card.kitsSkipped() == 0);
+}
+
+// A song whose samples are not on the card keeps their paths, slices, loop points and locks through SAVE, a copy, the
+// kept work and a kit; with the folder back it plays them.
+static void testMissingSamples() {
+    baseCard();
+    CHECK(boot());
+    CHECK(f_mkdir("Sample/Mine") == FR_OK);
+    wav("Sample/Mine/Break.wav", 1000, 5000);
+    wav("Sample/Mine/Loop.wav", 2000, 6000);
+    wav("Sample/Mine/Lock.wav", 3000, 700);
+    const std::string tags = "Break.wav\t-\t69\t-\t-\t-\t-6.0\n";
+    putFile("Sample/Mine/TAGS.TXT", {tags.begin(), tags.end()});
+    const auto start = [] {
+        CHECK(boot());
+        new (lib) SampleLib;
+        static std::vector<int16_t> built(kFactoryFrames);
+        buildFactorySamples(*lib, built.data(), built.size());
+        board::card.indexSamples(*lib);
+    };
+    const auto nameOf = [](int i) {
+        char key[64];
+        lib->keyOf(i, key, sizeof key);
+        return std::string(key);
+    };
+    const char *const kBreak = "Mine/Break.wav", *const kLoop = "Mine/Loop.wav", *const kLock = "Mine/Lock.wav";
+    const auto whole = [&](const Project& p, const char* where) {
+        const SliceMap& m = p.slices[2];
+        const LoopFit& f = p.loops[3];
+        const bool good = nameOf(p.sounds[1].params[0]) == kBreak && nameOf(p.sounds[4].params[0]) == kLoop &&
+            p.grounds[0].nLocks == 1 && nameOf(p.grounds[0].locks[0].value) == kLock &&
+            m.sample == p.sounds[1].params[0] && m.count == 2 && m.s[1].start == 2500 && m.s[1].pitch == 3 &&
+            f.sample == p.sounds[4].params[0] && f.start == 100 && f.end == 5000;
+        if (!good) printf("  missing samples: %s lost something\n", where);
+        return good;
+    };
+    start();
+    makeDefaultProject(*pj);
+    for (Ground& g : pj->grounds) g.nLocks = 0;
+    for (int l : {1, 4}) pj->sounds[l].engine = core::unit::Sampler;
+    pj->sounds[1].params[0] = (int16_t)lib->find(kBreak);
+    pj->sounds[4].params[0] = (int16_t)lib->find(kLoop);
+    CHECK(app::setLock(pj->grounds[0], (uint16_t)(1 * cap::kMaxSteps + 5), 0, (int16_t)lib->find(kLock)));
+    SliceMap& m = pj->slices[2];
+    m.sample = pj->sounds[1].params[0];
+    m.frames = 5000;
+    m.count = 2;
+    m.s[0] = {0, 0, 127, 0};
+    m.s[1] = {2500, 3, 90, 0};
+    LoopFit& f = pj->loops[3];
+    f.sample = pj->sounds[4].params[0];
+    f.frames = 6000;
+    f.start = 100;
+    f.end = 5000;
+    f.wantE = 127;
+    CHECK(whole(*pj, "the song as made"));
+    CHECK(board::card.saveSlot(1, *pj, *lib));
+    int missing = -1;
+    CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 0 && whole(*pj, "a plain load"));
+
+    CHECK(f_rename("Sample/Mine", "Sample/Elsewhere") == FR_OK);
+    for (int round = 0; round < 2; ++round) {   // the second: what was saved without the folder, loaded without it
+        start();
+        const int listed = lib->count;
+        CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 3 && lib->count == listed + 3);
+        CHECK(whole(*pj, "a load without the folder"));
+        const int gone = pj->sounds[1].params[0];
+        CHECK(!strcmp(lib->cats[lib->items[gone].cat], "MINE") && !strcmp(lib->items[gone].name, "Break"));
+        CHECK(board::card.ensureLoaded(*lib, gone) == board::Card::Load::Bad && !lib->items[gone].data);
+        CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 3 && lib->count == listed + 3);
+        ++pj->bpm;
+        CHECK(board::card.saveSlot(1, *pj, *lib));
+        CHECK(board::card.loadSlot(1, *scratch, *scratch, *lib, missing) && board::card.saveSlot(2, *scratch, *lib));
+        CHECK(board::card.keepWork(*pj, WorkPlace{1, true}, *lib));
+        static Kit kit;
+        kitOf(*pj, "MISSING", kit);
+        CHECK(board::card.saveKit(kit, *lib));
+    }
+    start();
+    // one picked by hand takes the place of the missing one
+    CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 3);
+    pj->sounds[4].params[0] = (int16_t)lib->find("Elsewhere/Loop.wav");
+    pj->loops[3].sample = -1;
+    CHECK(board::card.saveSlot(4, *pj, *lib));
+    start();
+    CHECK(board::card.loadSlot(4, *pj, *scratch, *lib, missing) && missing == 2 &&
+          nameOf(pj->sounds[4].params[0]) == "Elsewhere/Loop.wav");
+
+    // the folder comes back while Folly is on, among its own samples or the shipped ones
+    for (const char* const back : {"Sample/Mine", "FOLLY/SAMPLES/Mine"}) {
+        CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing));
+        const int gone = pj->sounds[1].params[0];
+        lib->items[gone].bad = 0;   // main.cpp's cardStartedAgain
+        for (const char* d : {"FOLLY", "FOLLY/SAMPLES"}) f_mkdir(d);
+        CHECK(f_rename("Sample/Elsewhere", back) == FR_OK);
+        const int had = lib->count;
+        board::card.indexNew(*lib);
+        CHECK(lib->count == had);
+        CHECK(board::card.ensureLoaded(*lib, gone) == board::Card::Load::Ok && lib->items[gone].data[0] == 1000);
+        CHECK(lib->items[gone].root == 69 && lib->items[gone].level == -12);
+        lib->items[gone].root = 0;
+        board::card.indexNew(*lib);
+        CHECK(lib->items[gone].root == 0);   // the tags are read once, not at every return of the card
+        CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 2);
+        CHECK(f_rename(back, "Sample/Elsewhere") == FR_OK);
+        start();
+    }
+    CHECK(f_rename("Sample/Elsewhere", "Sample/Mine") == FR_OK);
+    start();
+    for (int slot : {1, 2})
+        CHECK(board::card.loadSlot(slot, *pj, *scratch, *lib, missing) && missing == 0 &&
+              whole(*pj, slot == 1 ? "SAVE" : "a copy"));
+    WorkPlace at{};
+    CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Loaded && missing == 0 &&
+          whole(*pj, "the kept work"));
+    static Kit mem[cap::kKitBank];
+    static KitBank bank;
+    bank.init(mem, cap::kKitBank);
+    CHECK(readKits(bank, *lib) > 0);
+    const int k = bank.find("MISSING");
+    CHECK(k >= 0 && nameOf(bank.at(k).sounds[1].params[0]) == kBreak);
+
+    // a take never gets the number of one a song misses
+    CHECK(f_mkdir("Sample/REC") == FR_OK);
+    wav("Sample/REC/REC0001.wav", 1000, 5000);
+    start();
+    pj->sounds[1].params[0] = (int16_t)lib->find("REC/REC0001.wav");
+    CHECK(board::card.saveSlot(1, *pj, *lib));
+    CHECK(f_rename("Sample/REC/REC0001.wav", "Sample/Old take.wav") == FR_OK);
+    start();
+    CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 1);
+    CHECK(board::card.ensureLoaded(*lib, pj->sounds[1].params[0]) == board::Card::Load::Bad);
+    size_t room = 0;
+    int16_t* const to = board::card.lendPool(room);
+    for (int i = 0; i < 4000; ++i) to[i] = 7777;
+    board::card.endLend();
+    pj->sounds[4].params[0] = (int16_t)board::card.keepRecording(*lib, 4000, 44100);
+    CHECK(board::card.saveSlot(2, *pj, *lib));
+    CHECK(board::card.loadSlot(2, *pj, *scratch, *lib, missing) && missing == 1);
+    const int take = pj->sounds[4].params[0];
+    CHECK(nameOf(take) == "REC/REC0002.wav" && board::card.ensureLoaded(*lib, take) == board::Card::Load::Ok &&
+          lib->items[take].data[0] == 7777);
+    CHECK(nameOf(pj->sounds[1].params[0]) == "REC/REC0001.wav");
+
+    // looking at a damaged song again and again leaves nothing behind
+    CHECK(board::card.saveSlot(5, *pj, *lib));
+    start();
+    CHECK(board::card.loadSlot(5, *pj, *scratch, *lib, missing) && missing == 1);
+    start();
+    std::vector<uint8_t> song = fileBytes("MY FOLLY/PROJ6.DBP");
+    song[song.size() / 2] ^= 0x20;
+    putFile("MY FOLLY/PROJ6.DBP", song);
+    const int listed = lib->count;
+    const char* const top = lib->pathRoom(0);
+    CHECK(!board::card.loadSlot(5, *pj, *scratch, *lib, missing));
+    CHECK(lib->count == listed && lib->pathRoom(0) == top);
+    printf("  missing samples: kept by SAVE, a copy, the kept work and a kit; heard again with the folder back\n");
 }
 
 static void makeRoom() {
@@ -4692,6 +4848,7 @@ void testCard() {
     testFileTimes();
     testTakes();
     testFullCache();
+    testMissingSamples();
     testStripRoom();
     testPowerCuts();
     testWorkCuts();
