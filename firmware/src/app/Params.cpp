@@ -839,7 +839,7 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
         if (id < 0) return PresetSave::Full;
     }
     rec.id = (uint16_t)id;
-    rec.mask &= PM_ALL;
+    rec.mask &= PM_ALL | PM_LEVEL;
     // A replaced preset keeps its file's name: no second file.
     char file[kPresetFileMax + 1];
     if (oldFile[0]) strcpy(file, oldFile);

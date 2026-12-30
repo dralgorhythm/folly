@@ -365,6 +365,8 @@ class HostServices : public app::Services {
     void leftCopied() override {
         while (leftSome()) {}
     }
+    bool keeping = false;
+    bool keepGoes() override { return keeping; }
     app::Left leftEnds(bool now) override {
         const HeapOpen own;
         if (now) leftCopied();
