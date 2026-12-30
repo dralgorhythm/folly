@@ -212,7 +212,9 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
                 for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);
                 scene(cv, in, kPartHex[ui.part()]);
                 const bool picks = pages[enginePageOf(page)].group == engines::Group::Body;   // the knobs are here
-                if (f.heard.bench && f.heard.bench->cancels())
+                Text live;
+                if (f.heard.bench && hearsLive(live, ui.project())) note(cv, live.add(picks ? "" : " ON BODY").c_str());
+                else if (f.heard.bench && f.heard.bench->cancels())
                     note(cv,
                          picks ? "LEFT AND RIGHT CANCEL OUT: INPUT PICKS ONE"
                                : "LEFT AND RIGHT CANCEL OUT: BODY, INPUT PICKS ONE");

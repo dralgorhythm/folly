@@ -528,6 +528,13 @@ constexpr PageDef kPages[] = {
     {"LIVE", Group::Body, {kNoParam, kNoParam, kNoParam, TUNE, ATTACK, DECAY, SUSTAIN, RELEASE}},
 };
 
+// An open lane holds at full until its note ends, whatever SUSTAIN says: compile and envelope().
+DBOY_COLD const char* needs(const int16_t* v, int p) {
+    if (v[PLAYS] && v[WHEN] < HIT1) return p == DECAY || p == SUSTAIN ? "PLAYS ON STEPS" : nullptr;
+    if (p == DECAY) return dsp::decayNeeds(v[SUSTAIN]);
+    return p == RELEASE ? dsp::releaseNeeds(v[SUSTAIN]) : nullptr;
+}
+
 }   // namespace
 
 const Preset kPresets[] = {
@@ -561,7 +568,7 @@ const EngineDesc kDesc = {
     tail,
     level,
     presetRows(kPresets),
-    nullptr,
+    needs,
     nullptr,
     {},
     opens,
