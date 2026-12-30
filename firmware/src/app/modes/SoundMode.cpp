@@ -8,9 +8,11 @@
 #include "app/Toasts.h"
 #include "audio/Sounds.h"
 #include "app/modes/BrowseMode.h"
+#include "app/modes/RecordMode.h"
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
 #include "engines/ListenLaw.h"
+#include "engines/Live.h"
 #include "engines/Points.h"
 #include "engines/Registry.h"
 
@@ -195,6 +197,13 @@ void SoundMode::bindings(Bind b[8]) const {
         return;
     }
     for (int i = 0; i < 8; ++i) setBind(b, i, B::Param, i);
+    if (const engines::EngineDesc* const d = engines::find(p_.sound().engine);
+        d && d->flags & engines::kReadsStrip && placeOfSoundPage(p_.ps.page, d->id) == Place::Body) {
+        setBind(b, 0, Hears);   // as REC has them
+        setBind(b, 1, BD::RecGain);
+        setBind(b, 2, BD::RecChannel);
+        return;
+    }
     if (!p_.ps.knobKey || !onExcite(p_)) return;
     setBind(b, 0, Type);
     if (p_.ps.page == PG_SMP) setBind(b, 1, B::Param);   // SAMPLE's folder, beside it
@@ -228,6 +237,13 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
                 c.dis = true;
                 c.why = Toast::SetupNotLockable;
             }
+            return true;
+        case Hears:
+            c.label.add("HEARS");
+            if (const int lane = p_.project().hears) c.value.add("LANE ").num(lane);
+            else c.value.add("LINE IN");
+            c.dis = p_.ps.lockOn;
+            if (c.dis) c.why = Toast::SetupNotLockable;
             return true;
         case SliceSel:
         case SliceMove:
@@ -329,6 +345,12 @@ bool SoundMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d), arg = bd.arg;
     switch (bd.id) {
         case Type: return sounds_.typeTurn(sg);
+        case Hears: {
+            Project& pj = p_.project();
+            if (!p_.ps.lockOn) pj.hears = (uint8_t)hearsTurned(pj, pj.hears, d, cap::kLanes);
+            if (!pj.hears && p_.sound().params[engines::live::PLAYS] == engines::live::ALWAYS) p_.say(Toast::LiveHowls);
+            return true;
+        }
         case SliceSel:
         case SliceMove:
         case SlicePitch:

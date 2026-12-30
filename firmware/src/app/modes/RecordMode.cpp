@@ -73,9 +73,20 @@ bool RecordMode::apply(const Bind& bd, int d) {
     }
 }
 
-bool RecordMode::hearsLane(int lane) const {
-    const auto* const e = engines::find(p_.project().sounds[lane].engine);
+bool hearsLane(const Project& pj, int lane) {
+    const auto* const e = engines::find(pj.sounds[lane].engine);
     return !e || !(e->flags & engines::kReadsStrip);
+}
+
+int hearsTurned(const Project& pj, int at, int by, int top) {
+    const int dir = signOf(by);
+    for (int n = by * dir; n > 0; --n) {
+        int to = at + dir;
+        while (to > 0 && to <= cap::kLanes && !hearsLane(pj, to - 1)) to += dir;
+        if (to < 0 || to > top) break;
+        at = to;
+    }
+    return at;
 }
 
 // LINE IN, the lanes, and FOLLY last. FOLLY is for one take: Folly goes on listening to what it did before the turn.
@@ -87,14 +98,7 @@ void RecordMode::hearsMore(int by) {
     const uint32_t now = p_.clock().nowMs();
     if (now - turnedMs_ > kOneTurnMs) before_ = hears;
     turnedMs_ = now;
-    const int dir = signOf(by);
-    int at = s.source == REC_FOLLY ? kFolly : hears;
-    for (int n = by * dir; n > 0; --n) {
-        int to = at + dir;
-        while (to > 0 && to < kFolly && !hearsLane(to - 1)) to += dir;
-        if (to < 0 || to > kFolly) break;
-        at = to;
-    }
+    const int at = hearsTurned(p_.project(), s.source == REC_FOLLY ? kFolly : hears, by, kFolly);
     s.source = at == kFolly ? REC_FOLLY : at ? REC_LANE : REC_LINE;
     hears = at == kFolly ? before_ : (uint8_t)at;
 }

@@ -96,7 +96,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
     c = Cell();
     if (bd.id == B::Table) {
         bindDescribe(bindDesc(bd.bd), bindCtx(bd), c);
-        if (ps.lockOn && ps.mode == Mode::Mixer) {
+        if (ps.lockOn && (ps.mode == Mode::Mixer || ps.mode == Mode::Sound)) {
             c.dis = true;
             c.why = Toast::SetupNotLockable;
         }
