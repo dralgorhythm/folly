@@ -197,7 +197,10 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
     c.label.add(kLabels[bd.id - Chord]);
     if (atNext() && bd.id != Turnaround) {   // the NEXT berth holds no chord yet: CHORD ties one up, the others say so
         if (bd.id == Chord) c.value.add("NEW CHORD");
-        else { c.dis = true; c.why = Toast::TurnChordFirst; }
+        else {
+            c.dis = true;
+            c.why = Toast::TurnChordFirst;
+        }
         return true;
     }
     c.bar = (float)(at.v - at.lo) / (float)(at.hi - at.lo);
@@ -283,7 +286,8 @@ bool HarmonyMode::apply(const Bind& bd, int d) {
         applyAdvance(g, d);
         return true;
     }
-    if (atNext() && bd.id != Turnaround) {   // the NEXT berth: CHORD ties one up there, as the last one is, and turns it; no other knob has a chord to turn
+    if (atNext() && bd.id != Turnaround) {   // the NEXT berth: CHORD ties one up there, as the last one is, and turns
+                                             // it; no other knob has a chord to turn
         if (bd.id != Chord) return true;
         Progression& pg = g.prog;
         const int len = progLength(pg);

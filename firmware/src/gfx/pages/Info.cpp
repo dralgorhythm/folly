@@ -205,7 +205,9 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     hint.clear();
     // how a chord is set, where you stand: at the NEXT berth the CHORD knob ties one up
     if (cur == len) hint.add("TURN THE CHORD KNOB: A NEW CHORD TIES UP HERE");
-    else hint.add("CHORD KNOB SETS IT" GLYPH_DOT GLYPH_OK " BORROW" GLYPH_DOT "HELD + " GLYPH_OK ": C COPY, P TIE UP, " GLYPH_RING " UNTIE");
+    else
+        hint.add("CHORD KNOB SETS IT" GLYPH_DOT GLYPH_OK " BORROW" GLYPH_DOT "HELD + " GLYPH_OK
+                 ": C COPY, P TIE UP, " GLYPH_RING " UNTIE");
     cv.text(F::kMono400_16, kX, 89, hint.c_str(), kDim);
 
     const int pos =

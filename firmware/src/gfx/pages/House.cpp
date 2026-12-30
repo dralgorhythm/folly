@@ -606,8 +606,9 @@ struct House {
             say(kCols / 2,
                 ui.stepMode().picked() ? (notes ? "A KEY GIVES THIS STEP ITS NOTE. " GLYPH_FORK " THE WHOLE LANE"
                                                 : "HOLD " GLYPH_FORK ": A KEY GIVES THIS STEP ITS NOTE")
-                    : smp ? GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT. A SAMPLE PLAYS NO CHORD"
-                    : !notes ? "HOLD " GLYPH_FORK ": KEYS ARE NOTES. " GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT FOR ITS CHORD"
+                    : smp              ? GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT. A SAMPLE PLAYS NO CHORD"
+                    : !notes           ? "HOLD " GLYPH_FORK ": KEYS ARE NOTES. " GLYPH_LEFT " " GLYPH_RIGHT
+                               " PICK A HIT FOR ITS CHORD"
                     : own.rests && playsOwnSteps(own) ? "HOME'S THIN DIMS SOME"
                                                       : GLYPH_LEFT " " GLYPH_RIGHT
                                                                    " PICK A HIT FOR ITS CHORD. KEYS PLAY, REC WRITES");
@@ -766,7 +767,8 @@ struct House {
         else if (smp) t.sgn(st.notch);
         else if (const int m = stepPitch(pj, g, sel, st.note); m >= 0) noteName(t, m, pj);
         else stepDegree(pj, g, sel, st.note, t);
-        if (rootAlone(i, st)) t.add(" ROOT ONLY: VOICES ON MIDI");   // (where the lane gets more of them: MIDI's LANES page)
+        if (rootAlone(i, st))
+            t.add(" ROOT ONLY: VOICES ON MIDI");   // (where the lane gets more of them: MIDI's LANES page)
         else if (st.chord && !smp) {
             Str<16> c;
             stepChordName(pj, g, sel, st.note, st.chord, c);
