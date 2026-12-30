@@ -34,6 +34,7 @@
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
 #include "app/Spread.h"
+#include "app/Workroom.h"
 #include "engines/Live.h"
 #include "midi/ControlMap.h"
 #include "midi/MidiTypes.h"
@@ -394,6 +395,7 @@ struct Player {
     bool waits = false;
 
     explicit Player(uint32_t seed) {
+        workroom();   // the board takes it at start-up
         static std::vector<int16_t> store(kFactoryFrames);
         static const SampleLib* factory = [] {
             SampleLib* l = new SampleLib;
