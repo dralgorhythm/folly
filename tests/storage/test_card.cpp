@@ -1770,14 +1770,14 @@ static void testTakes() {
 
     // The write fails after a song named the file: takes of its song and of another in between change nothing for it.
     comes(true);
-    n = begin(6, "PAPER");
+    n = begin(6, "PAPER TRAM");
     CHECK(board::card.takeSome() == Keep::More && !strcmp(lib->items[n].path, "REC/PAPER TAKE 1.wav"));
     pin(false);
     loopFor(200);
     CHECK(board::card.takeSome() == Keep::Failed);
     pin(true);
     CHECK(loopFor(200) == 1);
-    const int tin = begin(7, "TIN"), paper = begin(8, "PAPER");
+    const int tin = begin(7, "TIN"), paper = begin(8, "PAPER BOAT");
     CHECK(board::card.keepLateTakes(*lib) == 0 && !strcmp(lib->items[tin].path, "REC/TIN TAKE 1.wav") &&
           !strcmp(lib->items[paper].path, "REC/PAPER TAKE 2.wav") &&
           !strcmp(lib->items[n].path, "REC/PAPER TAKE 1.wav"));

@@ -882,7 +882,7 @@ int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate, const ch
     it.name[5] = (char)('0' + unsaved / 10);
     it.name[6] = (char)('0' + unsaved % 10);
     Behind behind;
-    strncpy(behind.song, song, sizeof behind.song - 1);
+    memcpy(behind.song, song, std::min(strcspn(song, " "), sizeof behind.song - 1));
     memcpy(it.name + kLateName + 1, &behind, sizeof behind);
     it.cat = (uint8_t)lib.addCategory("REC");
     placed(it.data, frames);
