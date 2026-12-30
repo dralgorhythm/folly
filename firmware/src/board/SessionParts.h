@@ -36,6 +36,7 @@ class PartTour {
         Opens,
         Live,
         Newest,
+        Files,
         Random
     };
     // Slots: a lane's own effects (slotLoad()). Twelve: as many effects as a song may run. NewFx: each lane effect on
@@ -46,8 +47,8 @@ class PartTour {
     // PULSES IN on FOLLOW, PLAY: Folly must wait. NewKnobs: the eighth knobs. Saves: songs saved and loaded while one
     // plays; a keep comes first, so the card has been written to when PROJECTS opens. Opens: PROJECTS first, before
     // anything is written, then a save. Live: the heaviest songs with all of live input (LoadScenes.h). Newest:
-    // what 1.1 adds. Random: hands at random (RandomHands.h), a minute a part. Part n has the seed `first` + n and goes
-    // on in the last part's song.
+    // what 1.1 adds. Files: what the card costs (CardTimes.h), stopped or under a whole song. Random: hands at random
+    // (RandomHands.h), a minute a part. Part n has the seed `first` + n and goes on in the last part's song.
     explicit PartTour(Kind k, int first = 0) : kind_(k), first_(first) {}
     void begin(Kind k, int first = 0) {   // in place
         kind_ = k;
@@ -65,6 +66,7 @@ class PartTour {
     int at() const { return at_; }
     uint32_t presses() const { return hands_.done(); }   // Random: the part's keys and turns
     bool done() const { return at_ >= count(kind_); }
+    void cut() { cut_ = true; }   // the part ends at the next step, before its time
 
    private:
     // one that hangs leaves the others
@@ -75,7 +77,7 @@ class PartTour {
     RandomHands hands_;
     char name_[12] = {};
     int at_ = -1;
-    bool ended_ = true, started_ = false;
+    bool ended_ = true, started_ = false, cut_ = false;
     uint32_t from_ = 0;
     int steps_ = 0;
 };

@@ -47,6 +47,7 @@
     */src/board/Card.cpp.*(.text .text.*)
     */ff.c.*(.text .text.*)
     */src/board/CardSoak.cpp.*(.text .text.*)
+    */src/board/CardTimes.cpp.*(.text .text.*)
     /* Files of which a part runs while the audio waits, or in an interrupt, and stays: by function. A preset's file, the samples made
        at start-up and their tags. A name that is no longer there packs nothing: the ledger's FLASH line shows it. */
     */src/app/Params.cpp.*(.text._ZN3app10presetLoad* .text._ZN3app13parsePresetV2* .text._ZN3app11presetsOpen* .text._ZN3app10presetSave*

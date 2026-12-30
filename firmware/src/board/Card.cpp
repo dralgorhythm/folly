@@ -108,8 +108,20 @@ static bool cardPresent() {
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 namespace {
+#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
+constexpr bool kIoTiming = true;   // off by default: the host tests' SD model counts HAL_GetTick calls
+#else
+constexpr bool kIoTiming = false;
+#endif
 struct CardSectors : storage::SectorReader {
-    bool read(uint32_t lba, uint8_t* buf, uint32_t count) override { return disk_read(0, buf, lba, count) == RES_OK; }
+    uint32_t reads = 0, sectors = 0;   // counted by a session's build
+    bool read(uint32_t lba, uint8_t* buf, uint32_t count) override {
+        if (kIoTiming) {
+            ++reads;
+            sectors += count;
+        }
+        return disk_read(0, buf, lba, count) == RES_OK;
+    }
 };
 storage::CardFault gFault = storage::CardFault::None;
 uint32_t gVolume = 0;   // counts the mounts: a file of an earlier one must be opened again
@@ -300,11 +312,6 @@ bool Card::mounted() {
 }
 
 namespace {
-#if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
-constexpr bool kIoTiming = true;   // off by default: the host tests' SD model counts HAL_GetTick calls
-#else
-constexpr bool kIoTiming = false;
-#endif
 Card::IoStats gIo;
 uint32_t ioNow() { return kIoTiming ? HAL_GetTick() : 0; }
 void ioWav(uint32_t t0, uint32_t frames, bool whole) {   // one pass
@@ -323,6 +330,7 @@ void checkBegins() {
     // 0: fits no volume, so the check reports a fault
     if (!gCheckMap || !gCheckFolders || disk_ioctl(0, GET_SECTOR_COUNT, &sectors) != RES_OK) sectors = 0;
     gCheckMs = 0;
+    gCheckDisk.reads = gCheckDisk.sectors = 0;
     gCheck.begin(gCheckDisk, sectors, (uint32_t)SDFatFS.volbase, gBuf, gCheckMap, kClusterMapBytes, gCheckFolders);
 }
 bool checkGoesOn(uint32_t reads) {
@@ -333,12 +341,17 @@ bool checkGoesOn(uint32_t reads) {
         ++gIo.checks;
         gIo.checkMsLast = gCheckMs;
         if (gCheckMs > gIo.checkMsMax) gIo.checkMsMax = gCheckMs;
+        gIo.checkReads = gCheckDisk.reads;
+        gIo.checkSectors = gCheckDisk.sectors;
+        gIo.checkFolders = gCheck.report().folders;
+        gIo.checkFiles = gCheck.report().files;
     }
     return more;
 }
 }   // namespace
 
 const Card::IoStats& Card::io() { return gIo; }
+uint8_t* Card::piece() { return gBuf; }
 
 const char* Card::checkAgain() {
     checkBegins();

@@ -178,7 +178,8 @@ void RecordMode::last() {
         p_.say(m);
         return;
     }
-    in_ = p_.project().hears ? (uint16_t)(1u << (p_.project().hears - 1)) : 0;   // it is of what Folly heard
+    const int of = p_.recSession().status().lane;   // HEARS may have been turned since
+    in_ = of >= 0 ? (uint16_t)(1u << of) : 0;
     swing_ = (uint8_t)(p_.transport().clockExt ? 0 : swingOf(p_.project(), p_.pattern()));
 }
 
@@ -222,14 +223,14 @@ static fx::lane::Record tuneOfLive(const Project& pj, const Transport& tp, int f
 }
 
 // The take is the bare voice, so it can be tuned another way later
-static void tunedAsHeard(const fx::lane::Record& tune, Sound& s) {
+static void tunedAsHeard(const fx::lane::Record& tune, Project& pj, int lane) {
     if (tune.effect == core::kNoUnit) return;
     fx::lane::Record* to = nullptr;
-    for (fx::lane::Record& r : s.slots.rec) {
+    for (fx::lane::Record& r : pj.sounds[lane].slots.rec) {
         if (r.effect == tune.effect) return;
         if (r.effect == core::kNoUnit && !to) to = &r;
     }
-    if (to) *to = tune;
+    if (to && laneEffects(pj) < cap::kLaneFxRunning) *to = tune;
 }
 
 // noinline: a whole Sound must not lie on the stack under what keepTake goes on to (tools/stack_check.py).
@@ -282,7 +283,7 @@ __attribute__((noinline)) bool RecordMode::takesLane(int li, int n, int bars, Sl
                 if (!(mine >> l & 1)) ++muted, last = l;
             }
     }
-    tunedAsHeard(tuned_, s);
+    tunedAsHeard(tuned_, p_.project(), li);
     asLoudAsHeard(whole_, s);
     if (bars && mine == 1u << li) {
         p_.pageValue(PG_SLC, SLC_MODE) = SLICE_SYNC;
@@ -334,7 +335,9 @@ void RecordMode::keepTake(bool toLane) {
     int n;
     p_.recSession().refresh();
     int bars = p_.recSession().status().bars;
-    whole_ = (int16_t)wholeOf(p_.project(), p_.recSession().status().lane);
+    if (const float gain = p_.recSession().status().gain; gain > 0.0f)
+        whole_ = (int16_t)(wholeOf(p_.project(), -1) + (int)lroundf(200.0f * log10f(gain)));
+    else whole_ = (int16_t)wholeOf(p_.project(), p_.recSession().status().lane);
     const bool ofLine = p_.recSession().status().lane < 0 && !in_;
     if (!p_.recSession().keep(n)) return;
     if (RecSettings& s = p_.recSession().settings(); s.source == REC_FOLLY) {

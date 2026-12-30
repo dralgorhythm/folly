@@ -25,10 +25,18 @@ class Strip {
         uint8_t number;   // 1 to 127 and round
         uint8_t band;   // Unknown for its first 30 ms
     };
+    struct Turn {   // Folly heard something else from here on
+        uint32_t at;
+        float gain;   // what came before it went to the outputs with this
+        int8_t lane;   // and was of this lane. -1: the line input
+    };
+    static constexpr int kTurns = 4;   // of more, the oldest parts are taken for one
     struct Last {   // what was played last, by places: `bars` bars, their lines and the end; or the one sound (0)
         static constexpr int kMost = 8;
         uint32_t line[kMost + 1];
         int bars, firstBar;   // counted as the song counts them now
+        Turn turn[kTurns];   // all that the strip still holds, the oldest first
+        int turns;
         uint32_t frames() const { return line[bars ? bars : 1] - line[0]; }
     };
     static constexpr int kMarks = 64;
@@ -46,6 +54,8 @@ class Strip {
     void gate(bool on) { gated_ = on; }
     // The line input's two sides are each other's opposite, so next to nothing of them is here. Hearing says it
     void cancel(bool on) { cancels_ = on; }
+    // Main loop, with the audio held: another source feeds it from now on. `gain`, `lane`: the old one's
+    void turn(float gain, int lane);
     bool cancels() const { return cancels_; }
     // Main loop, with the audio held. In bars: the whole bars up to the last one with sound in it, in one row. Else, or
     // when the last sound came after STOP: from 50 ms before it began until it died away. False: there is nothing.
@@ -84,6 +94,7 @@ class Strip {
     float gateTo(float peak, int frames) const;
     void put(float x);
     void noteLine();
+    void dropTurn();
     float leastSound() const;
     void judge(float peak, int frames);
     void back(uint32_t frames);
@@ -99,6 +110,8 @@ class Strip {
     uint32_t newest_ = 0;
     int nMarks_ = 0;
     uint8_t number_ = 0;
+    Turn turn_[kTurns] = {};
+    int nTurns_ = 0;
     int nLines_ = 0, bar_ = 0, due_ = -1;
     bool playing_ = false, barLoud_ = false;
     volatile bool heard_ = false, stays_ = false, gated_ = false, cancels_ = false;

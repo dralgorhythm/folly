@@ -1420,6 +1420,15 @@ inline const ScreenStateList& screenStates() {
                      gfx::drawScreen(cv, *r.ui);
                  }
              }});
+        all.push_back({"fx_waits", [](Rig& r) {   // LEVEL turned while HARMONY is OFF
+                           r.holds(4, 0, core::unit::LaneVoiceTune);
+                           r.ui->layerDown(4);
+                           r.ui->layerUp(4);
+                           r.key(Key::ModK);
+                           r.sv.now += 2000;
+                           r.ui->tick();
+                           r.ui->turn(5, 1);
+                       }});
         all.push_back({"fx_voice_tune", [](Rig& r) {   // three quarters of a bar sung, a picture every 33 ms
                            alignas(8) static uint8_t arena[gfx::kFrameArenaBytes];
                            gfx::Canvas cv(arena, sizeof(arena));
@@ -1557,10 +1566,10 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     Rig r;
     setup(r);
     // past the toasts the setup raised. Not where the toast is the picture (toast, the picker's), nor where a hit's age
-    // is (HOME lit, PRISM's and the struck engines' faces)
+    // is (HOME lit, PRISM's and the struck engines' faces), nor the turned knob's word (fx_waits)
     if (name.rfind("picker", 0) != 0 && name != "play_lit" && name != "colour_hit" && name != "mix_duck" &&
         name != "browse-trial" && name != "mix_delay_echo" && name.rfind("prism", 0) != 0 &&
-        name.rfind("_body_play") == std::string::npos && name != "live_hears")
+        name.rfind("_body_play") == std::string::npos && name != "live_hears" && name != "fx_waits")
         r.sv.now += 1500;
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
