@@ -123,14 +123,17 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // ---- a sound on trial: main loop, under an AudioHold.
     // From the block after next `part` plays it, held notes too; the project is never written. A lane with nothing to
     // play for a beat (at once when stopped) plays three notes. Loading the same preset goes on without a break.
+    // A sampler lane tries only a sampler's sound: a hit whose sample has no audio is the lane's own, and with nothing
+    // to play for a beat the sample is heard by itself.
     void trySound(int part, const app::Sound& so, const app::FxSettings& fx);
     // does nothing if the preset is not read yet (presetReady)
     void previewPreset(int part, int preset);
+    void trySample(int part, int sample);   // the lane's own sound with this sample. One with no audio ends the trial
     void endTrial();
     void stopAllSound();
     void stopSamplers();   // whatever reads sample memory fades out (6 ms); other synths play on
-    // fades (6 ms) the sampler hits that read [lo, hi), and every engine that plays samples
-    void stopReading(const int16_t* lo, const int16_t* hi);
+    // fades (6 ms) the sampler hits that read [lo, hi), and with `engines` every engine that plays samples
+    void stopReading(const int16_t* lo, const int16_t* hi, bool engines = true);
     // The interrupt has taken every stop asked for (voices still fade, 6 ms). Wait for this before overwriting sample
     // memory.
     bool stopsTaken() const { return stopsTaken_ == stopsAsked_; }
@@ -396,13 +399,15 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int allocNote(int part, int midi, bool live);   // -1: none
     bool queue(const Ev& e);
     void startLaneNote(const Ev& e);
+    void hear(int sample, int slice);   // by itself. slice -1: all of it
+    bool trialHit(const app::NoteStart& ns, const app::Lock* locks, int nLocks, int pitch, SampleHit& hit);
     void dropSurplusStarts();
     void endLaneNote(int part, int note, int gen = -1);
     void endPreview();
     void stopSamples();
     void endSampleEngines();
     void renderLanes(int from, int to);
-    uint32_t enginesGoing() const;
+    uint32_t enginesGoing();
     void ringsOn(int p);
     void setStrip(int p, const int16_t* colour);   // tone, corners and COMP
     void keepLast(int frames);

@@ -307,6 +307,7 @@ struct WebServices : HostServices {
     void trySound(int part, const Sound& so, const FxSettings& fx) override;
     void previewOver() override;
     void auditionSample(int sample) override;
+    void trySample(int part, int sample, int preset) override;
     void auditionSlice(int sample, int slice) override;
     void songWaits(const app::Project* pj) override;
     bool songReady() override;
@@ -589,7 +590,7 @@ struct Web {
     KitAlts alts;
     HotSet hot;
     int16_t lastHad[cap::kLanes] = {};   // keepLanesSounding
-    // To be heard once its sample is here: a preset on a lane, or the sample itself.
+    // To be heard once its sample is here: a preset or the sample on a lane, or the sample by itself (part -1).
     struct {
         int sample = -1, part = 0, preset = -1;
     } heardNext;
@@ -648,6 +649,7 @@ struct Web {
     void hearWaiting() {
         if (heardNext.sample < 0 || pack.onItsWay(heardNext.sample)) return;
         if (heardNext.preset >= 0) inst->previewPreset(heardNext.part, heardNext.preset);
+        else if (heardNext.part >= 0) inst->trySample(heardNext.part, heardNext.sample);
         else inst->auditionSample(heardNext.sample);
         heardNext.sample = -1;
     }
@@ -759,8 +761,13 @@ const audio::WaveBanks* WebServices::waveBanks() { return W->cardBanks; }
 int WebServices::activeVoices(int part) { return W->inst ? W->inst->activeVoices(part) : 0; }
 void WebServices::quiet() { stopAllSound(); }
 void WebServices::auditionSample(int sample) {
-    W->heardNext = {sample, 0, -1};
+    W->heardNext = {sample, -1, -1};
     if (sample >= 0) W->hearWaiting();
+}
+void WebServices::trySample(int part, int sample, int preset) {
+    if (preset >= 0 && !presetLoad(preset)) return previewOver();
+    W->heardNext = {sample, part, preset};
+    W->hearWaiting();
 }
 void WebServices::songWaits(const Project* pj) { W->waiting = pj; }
 bool WebServices::songReady() { return W->waitingReady(); }

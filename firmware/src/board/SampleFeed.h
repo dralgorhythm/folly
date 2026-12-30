@@ -10,6 +10,9 @@ namespace board {
 
 // heard false: only read (a board session's browsing).
 void auditionStart(int sample, bool heard);
+// `part` plays it once it is read, with `preset`'s values if not -1. One that can't be read ends the lane's trial.
+void auditionTry(int sample, int part, int preset);
+void auditionUntried();   // the lane no longer waits for it
 bool auditionPump();   // True: it has just ended, well or not
 app::Toast auditionProblem();
 

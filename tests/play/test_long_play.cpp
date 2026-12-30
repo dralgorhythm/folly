@@ -166,6 +166,11 @@ struct PlayServices : HostServices {
         if (presetLoad(p)) inst->previewPreset(part, p);
     }
     void trySound(int part, const Sound& so, const FxSettings& fx) override { inst->trySound(part, so, fx); }
+    void trySample(int part, int s, int preset) override {
+        const HeapOpen files;
+        if (preset < 0) inst->trySample(part, s);
+        else if (presetLoad(preset)) inst->previewPreset(part, preset);
+    }
     void previewOver() override { inst->endTrial(); }
     int activeVoices(int p) override { return inst->activeVoices(p); }
     float cpuLoad() override { return inst->cpuLoad(); }
