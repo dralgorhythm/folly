@@ -75,6 +75,7 @@ class Undo {
         j_.watch(kCards, kBeside);
         seen();
         seenKit_ = tp_.songKit.moved;
+        kitWas_ = tp_.songKit.on != 0;
         landsBare_ = onKit_ = kitIn_ = false;
         at_ = kDone;
         restDue_ = false;
@@ -87,12 +88,14 @@ class Undo {
     // callers may use the bits above 8
     enum Run : uint32_t { kRunNone, kRunClear, kRunTake, kRunMidi, kRunPick, kRunHold, kRunKnob = 1u << 31 };
     void begin(uint32_t now, uint32_t run = 0, uint32_t window = kRunMs) {
-        const bool goesOn = run && run == run_ && (window == kNoEnd || now - lastAt_ < window);
+        const bool soon = window == kNoEnd || now - lastAt_ < window, off = away();
         lastAt_ = now;
         restDue_ = true;
         tag_.at = now;
-        if (goesOn && own_ && j_.open()) j_.undoTag().at = now;
-        if (away()) return;
+        if (!off) kitSeen();   // before the change: it is no part of the kit's coming or going
+        const bool goesOn = soon && run && run == run_ && own_ && tag_.kit != kNoKit;
+        if (goesOn && j_.open()) j_.undoTag().at = now;
+        if (off) return;
         if (!goesOn) {
             follow();
             finish();
@@ -399,8 +402,12 @@ class Undo {
     void lookAt(size_t budget);
     // The song's kit came or went: absorbs the sounds and effects, in no gesture.
     DBOY_COLD void songKit();
+    void kitSeen();
     // The song that came plays on its first slot's kit: its own sounds, waiting at home, go in the gesture.
     DBOY_COLD void songOnOwn();
+    DBOY_COLD void restOnOwn();
+    DBOY_COLD void takeOwn(const Kit* own);   // the player's own sounds; null: they are in the project
+    DBOY_COLD void takeCards();
     void leftAsOwn(Project& left);
     CardTable& shadowCards() { return *reinterpret_cast<CardTable*>(shadow_ + kCards); }
     DBOY_COLD void cardsOnOwn();
@@ -462,6 +469,7 @@ class Undo {
     uint8_t seenMoved_ = 0, seenSong_ = 0;
     static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: the journal lacks the gesture's change of the sounds
     uint32_t seenKit_ = 0;
+    bool kitWas_ = false;   // a kit was on at seenKit_
     bool landsBare_ = false;
     bool onKit_ = false;   // a song came on a slot's kit: the look does songOnOwn() first
     bool kitIn_ = false;   // the journal knows the kit's sounds, not the player's own
