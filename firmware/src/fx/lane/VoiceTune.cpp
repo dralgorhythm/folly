@@ -504,6 +504,7 @@ constexpr EffectDesc kVoiceTune = {core::unit::LaneVoiceTune,
                                    place,
                                    level,
                                    true,
-                                   needs};
+                                   needs,
+                                   kTuneHeard};
 }   // namespace lane
 }   // namespace fx
