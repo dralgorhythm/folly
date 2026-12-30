@@ -178,6 +178,7 @@ struct Player {
             in[i] = plugged ? x : plays ? played(samples + (uint32_t)i) : 0.0f;
         }
         inst->beginBlock();
+        inst->giveTake(&sv.recorder);
         inst->render(l, r, kBlock);
         if (sv.line.on()) sv.line.block(rx, kBlock);
         const BarNow now = inst->barNow(kBlock);
@@ -187,7 +188,6 @@ struct Player {
             for (int i = 0; i < kBlock; ++i) in[i] = lane ? lane[i] : 0.0f;
         sv.strip.block(in, kBlock, now, 0);
         if (plugged) sv.marks.block(sv.strip, in, kBlock);
-        sv.recorder.laneGain(inst->heardGain());
         sv.recorder.block(sv.line, l, r, kBlock, now, inst->heardLane());
         inst->laneGoesOut(sv.recorder.lanePlaysOn());
         out.insert(out.end(), l, l + kBlock);

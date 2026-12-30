@@ -60,7 +60,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // strip is silence there.
     void hearLane(int lane) { heardLane_ = (int8_t)lane; }
     const float* heardLane() const override { return tapped_ ? tap_ : nullptr; }
-    float heardGain() const override { return heardLane_ < 0 ? 1.0f : fader(heardLane_) * main_; }
+    void giveTake(LaneTake* take) override { take_ = take; }
     void laneGoesOut(bool yes) override { goesOut_ = yes; }
     int hears() const { return pj_->hears - 1; }   // main loop: what the song asks hearLane for. -1: the line input
     int lineGain() const { return pj_->lineGain; }   // and how: the hosts' keepListening
@@ -474,8 +474,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t banksSeen_ = 0;
     void hearStrip(int frames);
     void tellFound(uint32_t lanes);
-    void tapLane(int lane, int frames);
+    void tapLane(int lane, float* left, float* right, int frames);   // and plays a take of it into the sum
     volatile int8_t heardLane_ = -1;
+    LaneTake* take_ = nullptr;
     bool tapped_ = false, goesOut_ = true;
     float outShare_ = 1.0f;   // of the heard lane
     const Strip* strip_ = nullptr;
