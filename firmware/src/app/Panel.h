@@ -259,6 +259,7 @@ class Panel {
     void samplesChanged() { cardSlots_.samplesChanged(); }   // the list has more, or some are back
     bool readSlot() { return cardSlots_.readOne(); }   // call once a main-loop pass. False: all were read
 
+    virtual bool showing() const { return false; }   // the player's song waits in the draft: no clean()
     virtual void setMode(Mode m, int page = -1) = 0;
     virtual void goBack() = 0;
     // REC is on, or STOP will write something of this run: its song must stay in memory
