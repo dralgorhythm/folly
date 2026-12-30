@@ -21,6 +21,7 @@ class Hearing {
     // Main loop. The host wants LineIn for as long as the source is Line (LineIn::Strip)
     void listen(Source s, Channel c) {
         strip.gate(s == Line);
+        strip.ofLane(s == Lane);
         strip.cancel(false);
         channel_ = c, source_ = s;
     }

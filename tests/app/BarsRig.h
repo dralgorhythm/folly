@@ -80,7 +80,7 @@ struct Services : HostServices {
         if (!strip.last(kRecBars[s.bars] != 0, playing, what) || !audio::copyLast(strip, what, room.data() + 777, k))
             return false;
         audio::Recorder::Config c;
-        int lane = inst->hears();
+        int lane = inst->hearsLane();
         c.gain = audio::levelParts(what, inst->heardGain(), lane, k);
         c.source = lane < 0 ? audio::Recorder::Line : audio::Recorder::Lane;
         c.lane = (int8_t)lane;
@@ -101,6 +101,7 @@ struct Services : HostServices {
         o.playing = recorder.playing();
         o.lane = (int8_t)recorder.lane();
         o.gain = recorder.gain();
+        o.whole = recorder.whole();
         o.took = (uint8_t)recorder.kept().bars;
         o.from = (uint8_t)recorder.windowFrom();
     }
@@ -190,6 +191,7 @@ struct Player {
         const int asked = sv.recorder.lane() >= 0 ? sv.recorder.lane() : inst->hears();   // as the hosts' keepListening
         if (asked != heard) sv.strip.turn(inst->heardGain(), inst->hearsLane());
         inst->hearLane(heard = asked);
+        sv.strip.ofLane(asked >= 0);
         if (const float* const lane = inst->heardLane(); sv.recorder.lane() >= 0 || inst->hears() >= 0)
             for (int i = 0; i < kBlock; ++i) in[i] = lane ? lane[i] : 0.0f;
         sv.strip.block(in, kBlock, now, 0);

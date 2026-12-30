@@ -207,6 +207,40 @@ void lending() {
 using audio::Kept;
 using audio::Strip;
 
+// The strip holds a lane 12 dB lower than the line input, and every place on it tells how it is held
+void lanesAreLower() {
+    Rig r(12 * kBar);
+    const auto feed = [&](bool lane, float x) {
+        r.strip.turn(1.0f, r.strip.whole(r.strip.end()) > 1.0f ? 3 : -1);
+        r.strip.ofLane(lane);
+        const uint32_t from = r.strip.end();
+        for (int b = 0; b < 100; ++b) {
+            float in[kBlock];
+            for (float& v : in) v = x;
+            r.strip.block(in, kBlock, BarNow{}, 0);
+        }
+        return from;
+    };
+    const auto reads = [&](uint32_t at, float x) {
+        return r.strip.holds(at) &&
+            fabsf((float)r.strip.ring()[r.strip.index(at)] / 32767.0f * r.strip.whole(at) - x) < 2e-4f;
+    };
+    r.bars(0.1, 0.3f);
+    const uint32_t a = feed(true, 3.2f), b = feed(false, 0.5f), c = feed(true, 0.5f);
+    ok(reads(a, 3.2f) && reads(b - 1, 3.2f), "a lane 10 dB over full scale is whole");
+    ok(reads(b, 0.5f) && reads(c - 1, 0.5f) && r.strip.ring()[r.strip.index(b)] == 16383,
+       "the line input is as it was");
+    ok(reads(c, 0.5f) && reads(r.strip.end() - 1, 0.5f), "and each part is read as it was heard");
+    const uint32_t d = feed(false, 0.4f), e = feed(true, 0.3f);
+    ok(reads(d, 0.4f) && reads(e, 0.3f) && reads(c, 0.5f), "after another turn too");
+    bool right = true;
+    for (uint32_t at = r.strip.end() - r.strip.held(); at != r.strip.end(); at += 16)
+        right = right && r.strip.whole(at) == ((at - b) < c - b || (at - d) < e - d ? 1.0f : Strip::kLaneWhole);
+    ok(right && !r.strip.holds(a - 1), "of more turns than it notes, no part is read at another's level");
+    for (int i = 0; i < 6; ++i) feed(true, 0.2f);
+    ok(r.strip.holds(d) && reads(d, 0.4f), "lanes beside each other are taken for one before that");
+}
+
 // What KEEP LAST gives: `from` is the sample played at its beginning
 bool plays(const Kept& k, uint32_t from, uint32_t frames, float level) {
     for (uint32_t i = 0; i < frames; ++i)
@@ -225,6 +259,7 @@ void levelsParts() {
         r.strip.lend(pool.data() + 500, kRing);
         r.bars(2, 0.3f);
         r.strip.turn(9.0f, 7);   // long gone
+        r.strip.ofLane(true);
         r.bars(8.5, 0.3f);
         r.strip.turn(0.25f, 2);
         const uint32_t turned = r.played - 5 * kBar;
@@ -233,10 +268,11 @@ void levelsParts() {
         if (beside) copyLast(r.strip, l, room.data(), k);
         else r.strip.freeze(true), takeRing(r.strip, l, pool.data() + 500, pool.data(), k);
         int lane = 4;
-        ok(levelParts(l, 0.5f, lane, k) == 0.5f && lane == 4, "the louder one's gain is left, and it is of the last");
+        ok(levelParts(l, 0.5f, lane, k) == 0.5f * Strip::kLaneWhole && lane == 4,
+           "the louder one's gain is left, and it is of the last");
         bool same = true;
         for (uint32_t i = 0; i < 8 * kBar; ++i) {
-            const float was = (float)voice(5 * kBar + i, 0.3f);
+            const float was = (float)(voice(5 * kBar + i, 0.3f) / 4);   // as a lane is held
             same = same && k.at[i] == (int16_t)(i < turned ? was * 0.5f : was);
         }
         ok(same, "each sample by its own thing's gain");
@@ -414,6 +450,7 @@ int main() {
     rows();
     lending();
     keepsBars();
+    lanesAreLower();
     levelsParts();
     keepsOne();
     hush();

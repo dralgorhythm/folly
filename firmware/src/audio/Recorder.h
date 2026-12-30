@@ -47,11 +47,15 @@ class Recorder final : public LaneTake {
     // till then. -1: none
     int lane() const { return state_ != Idle && c_.source == Lane ? c_.lane : -1; }
     float gain() const { return state_ == Idle ? 0.0f : c_.gain; }
+    // How loud 32767 is in data(), gain() apart: Strip::kLaneWhole of a lane. After fromTheTop() as little as the take
+    // needs, and it stays until the next take
+    float whole() const { return whole_; }
     int windowFrom() const { return from_; }
     void stop();   // Armed: back to Idle. Capturing: Done with what there is
     void clear();
     // A Done take, about to be kept: moved down to `base`, its memory's beginning, and one in bars turned to begin
-    // where a loop of its length comes round on SYNC. The audio is not held: during the turn the song is heard alone.
+    // where a loop of its length comes round on SYNC, and as loud as fits. The audio is not held: during the turn the
+    // song is heard alone.
     void fromTheTop(int16_t* base);
 
     void setMonitor(float gain) { monitor_ = gain; }   // the line input to the outputs (0: off)
@@ -80,13 +84,14 @@ class Recorder final : public LaneTake {
         const float p = peak_;
         peak_ = 0.0f;
         return p;
-    }   // the highest since the last call
+    }   // the highest since the last call. 1: what a take of that source holds
     bool clipped() const { return clipped_; }
 
    private:
     void take(float x);
     void follow(const BarNow& now);
     int comeIn(const BarNow& now);
+    float room() const;
     void goRound(float* left, float* right, int from, int frames, const BarNow& now, float gain);
     int16_t pre_[kPreRoll];
     uint32_t preAt_ = 0;
@@ -95,6 +100,7 @@ class Recorder final : public LaneTake {
     volatile uint32_t used_ = 0;
     uint32_t capacity_ = 0;
     Config c_;
+    float whole_ = 1.0f;
     volatile uint8_t state_ = Idle;
     volatile uint8_t source_ = Line;
     volatile bool listening_ = false, clipped_ = false;

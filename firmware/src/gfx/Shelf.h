@@ -18,8 +18,8 @@ class Shelf {
     // What the dot would keep. With the audio held; read() after it
     void hear(const audio::Strip* strip, bool playing);
     void read(const audio::Strip* strip);
-    // A take. `places` 0: not in bars
-    void read(const int16_t* data, uint32_t frames, uint32_t rate, uint32_t span, int places);
+    // A take. `places` 0: not in bars. `whole`: how loud 32767 is in it
+    void read(const int16_t* data, uint32_t frames, uint32_t rate, uint32_t span, int places, float whole = 1.0f);
     void keepLast(int n);   // the newest `n` places
 
     int count() const { return n_; }
@@ -30,8 +30,8 @@ class Shelf {
 
    private:
     void drop(int to, int from);
-    template <class At>
-    void fill(uint32_t rate, uint32_t frames, At&& at);
+    template <class At, class Whole>
+    void fill(uint32_t rate, uint32_t frames, At&& at, Whole&& whole);
     Icing bar_[kPlaces] = {};
     uint32_t line_[kPlaces + 1] = {}, begins_[kPlaces] = {}, wide_ = 0, was_ = 0;
     uint32_t end_ = 0;   // of what was heard, from line_[0]

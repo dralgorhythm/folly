@@ -559,7 +559,7 @@ void Ui::shelfNow(gfx::LiveIn& live) const {
         return;
     }
     const uint32_t span = r.state == REC_TAKING && recSettings().need > r.frames ? recSettings().need : r.frames;
-    if (!recOfLast()) shelf_.read(r.data, r.frames, r.rate, span, r.bars);
+    if (!recOfLast()) shelf_.read(r.data, r.frames, r.rate, span, r.bars, r.whole);
     else {
         if (r.took) shelf_.keepLast(r.took);
         shelf_.read(status_.strip());
