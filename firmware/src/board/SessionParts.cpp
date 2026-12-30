@@ -932,6 +932,30 @@ void loudMovers(Panel& p) {
             m.rate = core::kTicksPerBeat;
         }
 }
+// UNDO of a turn of the player's own sound while the song plays on a slot's kit, a card down that adds to all ten lanes
+constexpr int kUndoSecs = 30;
+constexpr uint16_t kFarAway = 22;   // its id in content/deck/cards.json
+void kitOverSong(Panel& p) {
+    song(p, "RUSH HOUR");
+    stop(p);
+    p.pj.row[0] = app::RowSlot{p.tp.pat, 1, 0, 2};
+    p.pj.rowLen = 1;
+    p.pj.rowLoop = true;
+    p.pj.hand[0] = kFarAway;
+    p.ui.undoing().start();   // its first step must not take the slot away too
+    playBack(p);
+    land(p, 0);
+}
+void undoUnderKit(Panel& p, int n) {
+    constexpr int kPeriod = 6;
+    if (n % kPeriod == 2) {
+        stop(p);   // under the slot's kit a turn is not kept
+        page(p, app::Key::Flt1);
+        p.ui.turn(4, 3);
+    }
+    if (n % kPeriod == 3) playBack(p);
+    if (n % kPeriod == 5) tap(p.ui, app::Key::SongK);
+}
 void hearFirstLane(Panel& p) {
     live(p, "LEMON SODA");
     p.pj.hears = 1;
@@ -977,6 +1001,7 @@ constexpr Part kNewest[] = {
     {"LEMON SODA, LIVE, FOUR COUNTERS", kSongSecs, fourCounters, fillHalf, 1000},
     {"LEMON SODA, LIVE, VOICE TUNE", kSongSecs, tuneLive, fillHalf, 1000},
     {"LEMON SODA, LOUD", kSongSecs, loudMovers, fillHalf, 1000},
+    {"KIT, UNDONE UNDER IT", kUndoSecs, kitOverSong, undoUnderKit, 1000},
     {"LIVE'S PAGE", 15, livePage},
     {"LIVE'S PAGE, KNOBS", 20, play, allKnobs, 30},
     {"REC, 2 BARS", 15, recPage},

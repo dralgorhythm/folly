@@ -105,7 +105,7 @@ const SessionRun kK27[] = {
 };
 // 1.2 before its release: what changed since K27, and the hands, in half an hour
 const SessionRun kK28[] = {
-    {"newest gov", 520, SessionScene::Demo, 1, LoadNone, 460, 4000, FxPlain, SessionParts::Newest},
+    {"newest gov", 520, SessionScene::Demo, 1, LoadNone, 490, 4000, FxPlain, SessionParts::Newest},
     {"live gov", 520, SessionScene::Demo, 1, LoadNone, 300, 4000, FxPlain, SessionParts::Live},
     {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
     {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},

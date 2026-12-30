@@ -167,9 +167,10 @@ against the last card that had it. All of it plays in `_LIVE`.
 ### K28: 1.2 before its release, half an hour
 
 Nobody is needed. `newest gov`, `live gov`, `saves and loads`, `songs` and `live pages` as on K27, held against its lines, and hands 420 to 429. New
-in `newest gov`: LEMON SODA, LOUD, where every mover of all ten lanes follows how loud the next lane is, more than any song asks for. To read: how long
-the main loop is held when eight bars are kept (640 ms on K27) and when a song lands (133), the two takes in `Sample/REC` (none may clip), and that
-no peak is more than 2 points over K27's. The player's build follows.
+in `newest gov`: LEMON SODA, LOUD, where every mover of all ten lanes follows how loud the next lane is, more than any song asks for; and KIT,
+UNDONE UNDER IT, where UNDO turns back the player's own sound while a slot's kit plays and Far Away adds to all ten lanes (`hold_us_max`: 125 at
+most, estimated from the emulator). To read: how long the main loop is held when eight bars are kept (640 ms on K27) and when a song lands (133),
+the two takes in `Sample/REC` (none may clip), and that no peak is more than 2 points over K27's. The player's build follows.
 
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
 line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two; `pass_at` (from K23) says where a pass of
