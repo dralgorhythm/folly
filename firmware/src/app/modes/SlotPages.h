@@ -42,6 +42,7 @@ class SlotPages final : public ModeController {
     bool rests(int place) const;   // the load control holds it off for now
     uint16_t holders() const;   // a bit a lane that holds the effect on show
     void shown(int16_t* v) const;   // the open step's locks, else the song's
+    const char* waitsFor(int knob) const;   // what the knob in this place on the page waits for (EffectDesc::needs)
     int slotIndex(const Bind& b) const;   // as MoveKind::Slot counts them; -1: the knob sets none
     int preset() const { return presetOf(record()); }   // whatever its WET; -1: none
     void title(Text& t) const;
@@ -81,6 +82,7 @@ class SlotPages final : public ModeController {
     Record& record();
     int lockKey(int value) const;
     int shown(int value) const;
+    const char* needs(int k) const;
     void put(const Record& r);
     Held held() const;
     void keepLocks(int effect);   // before another effect takes the place

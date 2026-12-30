@@ -456,6 +456,7 @@ void drawSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
         t.add(ui.upKey()).add("  ");
         s.title(t);
         chain(cv, s, acc, kY, t.c_str());
+        drawNeeds(cv, s.waitsFor(f.active), acc);
         return;
     }
     if (s.choosesPlace()) chain(cv, s, acc, kY, nullptr);
