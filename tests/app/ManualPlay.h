@@ -4194,8 +4194,12 @@ void readMidi() {
     r.turn("SCREEN", -1);
     r.turn("KEY LIGHTS", -1);
     r.is(has(r.says("SCREEN"), "90%") && has(r.says("KEY LIGHTS"), "DIM"), "darker, and the lights dim");
+    r.is(has(r.says("PHONES"), "0 dB"), "as loud as LINE OUT's level has it, until turned");
+    r.turn("PHONES", -3);
+    r.is(has(r.says("PHONES"), "-3 dB"), "the headphones down");
     r.letGo("KNOBS");
-    r.is(r.sv.light.screen == app::Brightness::kSteps - 1 && r.sv.light.dimKeys, "the instrument has both");
+    r.is(r.sv.light.screen == app::Brightness::kSteps - 1 && r.sv.light.dimKeys && r.sv.light.phones == -3,
+         "the instrument has all three");
     r.sv.dims = false;
     r.at("turn {{knob:MIDI/KEYS PLAY}} to `BY CHANNEL`");
     setup();
