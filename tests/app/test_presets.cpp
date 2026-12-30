@@ -329,14 +329,16 @@ static void testNames() {
     buf[28] = '/';
     ok(!decodePresetIndexEntry(buf, g), "an entry whose file name has a separator is refused");
     uint8_t h[kPresetIndexHeader];
-    encodePresetIndexHeader(131, 0xDEADBEEF, h);
+    uint16_t past[2] = {1007, 20003};
+    encodePresetIndexHeader(131, 0xDEADBEEF, past, h);
     int c = 0;
     uint32_t fp = 0;
-    ok(decodePresetIndexHeader(h, c, fp) && c == 131 && fp == 0xDEADBEEF, "the index header reads back");
-    encodePresetIndexHeader(kPresetCap + 1, 1, h);
-    ok(!decodePresetIndexHeader(h, c, fp), "a count above the limit is refused");
+    ok(decodePresetIndexHeader(h, c, fp, past) && c == 131 && fp == 0xDEADBEEF && past[0] == 1007 && past[1] == 20003,
+       "the index header reads back");
+    encodePresetIndexHeader(kPresetCap + 1, 1, past, h);
+    ok(!decodePresetIndexHeader(h, c, fp, past), "a count above the limit is refused");
     h[0] = 'Q';
-    ok(!decodePresetIndexHeader(h, c, fp), "wrong index magic");
+    ok(!decodePresetIndexHeader(h, c, fp, past), "wrong index magic");
 }
 
 static std::string fname(int id, const char* n) {
@@ -1138,7 +1140,6 @@ static void testSampled() {
     ok(presetSave(plain, -1, synth) == PresetSave::Ok && synth == kPresetFirstUser, "a synth's goes on in the other");
     ok(presetLoad(id) && presetEngine(id) == core::unit::Sampler && !strcmp(presetName(id), "Clap"), "it is listed");
     const auto files = st.files.size();
-    const std::vector<uint8_t> was = st.files["20000 Clap.PRS"].data;
     st.failRemove = true;
     ok(presetDrop(id) == PresetDrop::Failed && presetExists(id) && st.files.size() == files,
        "a card that refuses keeps it");
@@ -1148,13 +1149,18 @@ static void testSampled() {
     ok(presetNextId(true) == kPresetFirstSample + 1, "its number is not given again: a song may name it");
     freshLibrary();
     ok(!presetsOpen(st).rebuilt && !presetExists(id) && presetExists(synth), "the index says so too");
+    st.files["1500 New.PRS"] = st.files["1000 Bass.PRS"];   // from a computer: the index no longer fits
+    freshLibrary();
+    ok(presetsOpen(st).rebuilt && presetNextId(true) == kPresetFirstSample + 1, "nor after another start");
     ok(presetBack() == -1, "another start has nothing to put back");
     PresetRecord again = sampled("Clap", "CLAP/one.wav");
-    ok(presetSave(again, -1, id) == PresetSave::Ok && presetDrop(id) == PresetDrop::Gone, "saved and deleted");
+    ok(presetSave(again, -1, id) == PresetSave::Ok, "saved");
+    const std::vector<uint8_t> second = st.files["20001 Clap.PRS"].data;
+    ok(presetDrop(id) == PresetDrop::Gone, "and deleted");
     st.failFileWrite = true;
     ok(presetBack() == -1 && !presetExists(id), "a card that refuses puts nothing back");
     st.failFileWrite = false;
-    ok(presetBack() == id && presetLoad(id) && st.files["20000 Clap.PRS"].data == was, "back, byte for byte");
+    ok(presetBack() == id && presetLoad(id) && st.files["20001 Clap.PRS"].data == second, "back, byte for byte");
     ok(presetBack() == -1, "once");
     ok(presetDrop(kPresetBuiltinFirst) == PresetDrop::Unread, "the built-in ones stay");
     freshLibrary();

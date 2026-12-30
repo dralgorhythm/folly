@@ -368,25 +368,31 @@ inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
     return kPresetMoving;
 }
 
-// The index: a header ("DBPX", version, count, the folder's fingerprint), entries (id, role, voices, banks, name[22],
+// The index: a header ("DBPX", version, count, the folder's fingerprint, one past the highest number deleted of each
+// kind), entries (id, role, voices, banks, name[22],
 // file[32], engine, place[2]), then the CRC-32 of it all. Read and written a piece at a time: its 64 KB is never in
 // memory. Another version is rebuilt: raise it when more files are listed or an
 // entry says more.
 inline size_t presetIndexSize(int count) { return (size_t)kPresetIndexHeader + (size_t)count * kPresetIndexEntry + 4; }
 
-inline void encodePresetIndexHeader(int count, uint32_t fingerprint, uint8_t out[kPresetIndexHeader]) {
+inline void encodePresetIndexHeader(int count, uint32_t fingerprint, const uint16_t past[2],
+                                    uint8_t out[kPresetIndexHeader]) {
     memset(out, 0, kPresetIndexHeader);
     memcpy(out, "DBPX", 4);
     out[4] = kPresetIndexVersion;
     core::wr16(out + 6, (uint32_t)count);
     core::wr32(out + 8, fingerprint);
+    core::wr16(out + 12, past[0]);
+    core::wr16(out + 14, past[1]);
 }
-inline bool decodePresetIndexHeader(const uint8_t* d, int& count, uint32_t& fingerprint) {
+inline bool decodePresetIndexHeader(const uint8_t* d, int& count, uint32_t& fingerprint, uint16_t past[2]) {
     if (memcmp(d, "DBPX", 4) != 0 || d[4] != kPresetIndexVersion || d[5] != 0) return false;
     const int c = core::rd16(d + 6);
     if (c > kPresetCap) return false;
     count = c;
     fingerprint = core::rd32(d + 8);
+    past[0] = core::rd16(d + 12);
+    past[1] = core::rd16(d + 14);
     return true;
 }
 inline void encodePresetIndexEntry(const PresetInfo& e, uint8_t out[kPresetIndexEntry]) {

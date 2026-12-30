@@ -330,7 +330,9 @@ static struct CacheSlot {
     volatile int32_t id;   // -1: empty
 }* gCache = nullptr;
 static uint32_t gCacheTick = 0;
-static int gGone = -1;   // deleted, and in the last slot; a song may still name its number
+static int gGone = -1;   // deleted, and in the last slot
+// one past the highest deleted, of synth and of sampler sounds: a song may still name it, so it is not given again
+static uint16_t gPast[2];
 
 static int listFind(int id) {
     int lo = 0, hi = gListN - 1;
@@ -686,7 +688,7 @@ static uint32_t gIndexPrint = 0;
 static bool writeIndexFile(PresetStorage& st, uint32_t fp) {
     IndexWriter w(st);
     uint8_t hdr[kPresetIndexHeader], ent[kPresetIndexEntry], tail[4];
-    encodePresetIndexHeader(gListN, fp, hdr);
+    encodePresetIndexHeader(gListN, fp, gPast, hdr);
     w.put(hdr, sizeof(hdr), true);
     for (int i = 0; i < gListN; ++i) {
         encodePresetIndexEntry(gList[i], ent);
@@ -712,6 +714,7 @@ PresetOpen presetsOpen(PresetStorage& st) {
     listChanged();
     gStorage = nullptr;
     gGone = -1;
+    gPast[0] = gPast[1] = 0;
     cacheClear();
     if (!gList) return res;
     bool listed = false;
@@ -726,7 +729,7 @@ PresetOpen presetsOpen(PresetStorage& st) {
     uint8_t hdr[kPresetIndexHeader];
     if (st.indexSize(total) && total >= kPresetIndexHeader + 4) {
         IndexReader rd(st, total);
-        if (rd.get(hdr, sizeof(hdr), true) && decodePresetIndexHeader(hdr, cnt, stored) &&
+        if (rd.get(hdr, sizeof(hdr), true) && decodePresetIndexHeader(hdr, cnt, stored, gPast) &&
             total == presetIndexSize(cnt) && stored == fp && cnt <= gListCap) {
             good = true;
             int32_t last = -1;
@@ -774,7 +777,7 @@ int presetNextId(bool sampler) {
     const int first = sampler ? kPresetFirstSample : kPresetFirstUser,
               last = sampler ? kPresetUserMax : kPresetFirstSample - 1;
     const auto in = [&](int id) { return id >= first && id <= last; };
-    int id = in(gGone) ? gGone + 1 : first, free = first;
+    int id = in(gPast[sampler]) ? gPast[sampler] : first, free = first;
     for (int k = listSplit(); k < gListN; ++k) {
         const int has = gList[k].id;
         if (!in(has)) continue;
@@ -797,6 +800,7 @@ PresetDrop presetDrop(int id) {
     if (!gStorage->removeFile(gList[k].file)) return PresetDrop::Failed;
     gCache[kPresetCache].rec = cacheFind(id)->rec;
     gGone = id;
+    if (uint16_t& past = gPast[presetEngine(id) == core::unit::Sampler]; id >= past) past = (uint16_t)(id + 1);
     cacheDrop(id);
     memmove(&gList[k], &gList[k + 1], (size_t)(gListN - k - 1) * sizeof(PresetInfo));
     --gListN;
