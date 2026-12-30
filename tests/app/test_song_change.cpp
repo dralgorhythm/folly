@@ -12,6 +12,7 @@
 #include "LaneEd.h"
 #include "ToRow.h"
 #include "midi/ControlMap.h"
+#include "app/SongNames.h"
 #include "app/Deck.h"
 #include "app/Model.h"
 #include "app/Row.h"
@@ -39,6 +40,8 @@ static void ok(bool c, const std::string& m) {
     }
 }
 static bool has(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
+// a name of its own (app/SongNames.h), not the firmware's
+static bool madeUp(const std::string& name) { return has(name, " ") && !nameOfFirmware(name.c_str()); }
 
 // Lanes that started a note, by step line.
 struct Heard : NoteSink {
@@ -2256,20 +2259,21 @@ static void testWrittenTape(bool playing) {
         Rig r;
         started(r, kNewRow);
         const int had = shelf(r);
-        const std::string name = r.pj->name;
         writes(r);
-        const std::vector<uint8_t> mine = bytesOf(r, r.ui->clean());
         r.sv.leftLate = true;
         bring(r, playing, 3);
         ok(shelf(r) == had, "(not on the card yet)");
         SlotInfo si;
-        ok(r.ui->slotInfo(1, si) && si.name == name, "PROJECTS has it in the first free slot at once" + how);
+        ok(r.ui->slotInfo(1, si) && madeUp(si.name),
+           "PROJECTS has it in the first free slot at once, under a name of its own" + how);
+        const std::string name = si.name;
         r.sv.leftLate = false;
         const std::string words = saidIn(r, 3000);
         ok(has(words, (name + " KEPT: SLOT 2").c_str()), "and it is said: " + words + how);
-        ok(shelf(r) == had + 1 && r.sv.card[1] == mine, "whole" + how);
+        const std::vector<uint8_t> mine = r.sv.card[1];
+        ok(shelf(r) == had + 1, "one tape more" + how);
         turnBack(r, playing, false);
-        ok(r.ui->loadedSlot() == 1 && !r.ui->edited() && bytesOf(r, r.ui->clean()) == mine,
+        ok(r.ui->loadedSlot() == 1 && !r.ui->edited() && r.pj->name == name && bytesOf(r, r.ui->clean()) == mine,
            "UNDO brings it back as the song of that slot" + how);
         turnBack(r, playing, true);
         ok(!has(saidIn(r, 6000), "KEPT") && shelf(r) == had + 1, "left again it takes no second one" + how);
@@ -2294,8 +2298,8 @@ static void testWrittenTape(bool playing) {
         }
         bring(r, playing, 3);
         const std::string second = saidIn(r, 6000);
-        ok(has(second, " 2 KEPT: SLOT 3") && shelf(r) == had + 2,
-           "a second song from one tape has a number: " + second + how);
+        ok(has(second, " KEPT: SLOT 3") && !has(second, name.c_str()) && shelf(r) == had + 2,
+           "a second song from one tape has another name: " + second + how);
     }
     {   // the device started with it, so nobody has seen the tape as it was dealt
         Rig r;
@@ -2546,14 +2550,14 @@ static void testNameStaysBehind(bool playing) {
         turnBack(r, playing, true);
         saidIn(r, 6000);
         SlotInfo si;
-        ok(r.sv.slotInfo(0, si) && std::string(si.name) == name + " 2",
+        ok(r.sv.slotInfo(0, si) && madeUp(si.name),
            "REDO: the written one is on the card, " + std::string(si.name) + how);
         ok(r.pj->name == name && r.ui->loadedSlot() == from && !r.ui->edited(),
            "and the tape is itself: '" + std::string(r.pj->name) + "' of " + std::to_string(r.ui->loadedSlot()) +
                ", not '" + name + "' of " + std::to_string(from) + how);
         turnBack(r, playing, false);
         saidIn(r, 6000);
-        ok(r.pj->name == name + " 2" && r.ui->loadedSlot() == 0 && !r.ui->edited() &&
+        ok(std::string(r.pj->name) == si.name && r.ui->loadedSlot() == 0 && !r.ui->edited() &&
                bytesOf(r, r.ui->clean()) == r.sv.card[0],
            "UNDO: the written one is of its slot, '" + std::string(r.pj->name) + "' of " +
                std::to_string(r.ui->loadedSlot()) + how);
@@ -2894,7 +2898,7 @@ static void testLeftovers(bool playing) {
         writes(r, 5);
         const Project second = *r.pj;
         bring(r, playing, 3);
-        ok(has(saidIn(r, 6000), " 2 KEPT"), "(the second song has a number)" + how);
+        ok(has(saidIn(r, 6000), " KEPT"), "(the second song has a slot)" + how);
         const auto shelf = [&] {
             int n = 0;
             for (const auto& c : r.sv.card) n += !c.empty();
@@ -2912,7 +2916,7 @@ static void testLeftovers(bool playing) {
         const std::string words = saidIn(r, 6000);
         ok(!has(words, "KEPT") && shelf() == had, "and that is its slot after a power cut: " + words + how);
         turnBack(r, playing, false);
-        ok(has(r.pj->name, " 2") && !r.ui->edited() && r.ui->loadedSlot() >= 0,
+        ok(madeUp(r.pj->name) && !r.ui->edited() && r.ui->loadedSlot() >= 0,
            "under the name it has there: " + std::string(r.pj->name) + how);
     }
     {
@@ -2951,7 +2955,7 @@ static void testLeftovers(bool playing) {
         ok(r.pj->name == was, "a refused save: " + std::string(r.pj->name) + how);
         r.sv.saveFails = false;
         save();
-        ok(has(r.pj->name, (was + " 2").c_str()), "one the card takes has a number: " + std::string(r.pj->name) + how);
+        ok(madeUp(r.pj->name), "one the card takes has a name of its own: " + std::string(r.pj->name) + how);
     }
 }
 static void testPlayedWith() {

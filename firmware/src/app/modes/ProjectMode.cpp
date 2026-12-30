@@ -8,6 +8,8 @@
 #include "app/Learned.h"
 #include "app/MidiMap.h"
 #include "app/Panel.h"
+#include "app/ProjectMark.h"
+#include "app/SongNames.h"
 #include "app/ParamIds.h"
 #include "app/Cards.h"
 #include "app/Starters.h"
@@ -87,6 +89,7 @@ void ProjectMode::bindings(Bind b[8]) const {
         setBind(b, 0, NameAt);
         setBind(b, 1, NameChar);
         setBind(b, 2, VersionAt);
+        setBind(b, 3, NameMade);
     }
     setBind(b, 4, CardSlot);
     if (exportRow()) {
@@ -130,7 +133,8 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
         }
         case NameAt:
         case NameChar:
-            c.label.add(bd.id == NameAt ? "CURSOR" : "CHARACTER");
+        case NameMade:
+            c.label.add(bd.id == NameAt ? "CURSOR" : bd.id == NameChar ? "CHARACTER" : "NAME");
             if (!names()) {   // a turn says it in full
                 SlotInfo si;
                 const bool in = p_.undoing().beside.slot == p_.slot_;
@@ -141,7 +145,8 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
                 c.why = Toast::NotTheLoadedSong;
                 return true;
             }
-            if (bd.id == NameAt) c.value.num(cur_ + 1).ch('/').num(kNameLen);
+            if (bd.id == NameMade) c.value.add(nameAt_ && !strcmp(pj.name, nameLast_) ? "MADE UP" : "ITS OWN");
+            else if (bd.id == NameAt) c.value.num(cur_ + 1).ch('/').num(kNameLen);
             else if (pj.name[cur_] > ' ') c.value.ch(pj.name[cur_]);
             else c.value.add("SPACE");
             return true;
@@ -256,6 +261,24 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             s[cur_] = nameChar(s[cur_], d);
             while (n > 0 && s[n - 1] == ' ') --n;
             memset(s + n, 0, (size_t)(kNameLen + 1 - n));
+            return true;
+        }
+        case NameMade: {
+            if (!names()) return true;
+            char* s = p_.project().name;
+            if (!nameAt_ || strcmp(s, nameLast_)) {
+                memcpy(nameOwn_, s, sizeof(nameOwn_));
+                nameFrom_ = projectMark(p_.clean());
+                nameAt_ = 0;
+            }
+            Str<16> made;
+            const int to = (int)(nextName(p_.cardSlots(), nameFrom_ + (uint32_t)(nameAt_ + sg), sg, made) - nameFrom_);
+            // 0 stands between its two neighbours, whatever is skipped
+            nameAt_ = nameAt_ && (nameAt_ < 0) != (to < 0) ? 0 : to;
+            memset(s, 0, sizeof(nameOwn_));
+            if (nameAt_) memcpy(s, made.c_str(), (size_t)made.size());
+            else memcpy(s, nameOwn_, sizeof(nameOwn_));
+            memcpy(nameLast_, s, sizeof(nameLast_));
             return true;
         }
         case TaughtAt:

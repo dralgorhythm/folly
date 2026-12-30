@@ -3,6 +3,7 @@
     */src/app/UiKeys.cpp.*(.text .text.*)
     */src/app/Take.cpp.*(.text .text.*)
     */src/app/Toasts.cpp.*(.text .text.*)
+    */src/app/SongNames.cpp.*(.text .text.* .rodata .rodata.*)
     */src/app/SampleCache.cpp.*(.text .text.*)
     */src/app/Params.cpp.*(.text._ZN3app[^15]* .text._ZN3app1[^16]* .text._ZNK3app* .text._ZN3app11[^s]*)
     */src/app/Model.cpp.*(.text._ZN3app7setLock* .text._ZN3app10makeGround* .text._ZN3app10keepPhrase* .text._ZN3app9lockKeyOf*

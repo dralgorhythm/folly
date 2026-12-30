@@ -5,6 +5,7 @@
 #define HEAP_SEAL_COUNTS   // the board has no memory to give after start-up
 #include "ScreenStates.h"
 #include "ToRow.h"
+#include "app/SongNames.h"
 #include "app/Slicer.h"
 #include "app/Toasts.h"
 #include "app/Deck.h"
@@ -133,29 +134,42 @@ void undoAndSave() {
     shifted(r, Key::Ok);
     ok(r.ui->loadedSlot() == 0 && !r.sv.card[0].empty() && !r.ui->edited(),
        "a new song saves to the first empty slot: " + toast(r));
-    ok(name(r) == "PORCH LIGHT", "under its own name");
+    const std::string given = name(r);
+    ok(!nameOfFirmware(given.c_str()), "under a name of its own: " + given);
     const std::vector<uint8_t> first = r.sv.card[0];
     for (int i = 0; i < 5; ++i) r.ui->turn(4, -1);
     r.ui->turn(5, 1);
     press(r, Key::Ok);
-    ok(name(r) != "PORCH LIGHT" && !r.ui->asking(), "with everything saved, a load does not ask: " + name(r));
+    ok(name(r) != given && !r.ui->asking(), "with everything saved, a load does not ask: " + name(r));
     const std::string second = name(r);
     tapNotes(r);
     press(r, Key::File);
     for (int i = 0; i < 40 && r.ui->slot() != 0; ++i) r.ui->turn(4, 1);
     const uint32_t unsaved = projectMark(*r.pj);
     press(r, Key::Ok);
-    ok(name(r) == "PORCH LIGHT" && !r.ui->asking(), "a load over unsaved notes just loads: " + toast(r));
+    ok(name(r) == given && !r.ui->asking(), "a load over unsaved notes just loads: " + toast(r));
     press(r, Key::SongK);
-    ok(projectMark(*r.pj) == unsaved && name(r) == second && r.ui->loadedSlot() == 1 && !r.ui->edited(),
+    const auto markAs = [&](const std::string& other) {
+        Project& pj = *r.pj;
+        char was[sizeof(pj.name)];
+        memcpy(was, pj.name, sizeof(was));
+        memset(pj.name, 0, sizeof(was));
+        memcpy(pj.name, other.c_str(), other.size());
+        const uint32_t mark = projectMark(pj);
+        memcpy(pj.name, was, sizeof(was));
+        return mark;
+    };
+    const std::string kept = name(r);
+    ok(name(r) != second && !nameOfFirmware(r.pj->name) && markAs(second) == unsaved && r.ui->loadedSlot() == 1 &&
+           !r.ui->edited(),
        "because one UNDO brings them back, and they got a slot: " + toast(r));
     press(r, Key::File);
     toRow(*r.ui, 0);
     shifted(r, Key::Ok);
-    ok(r.sv.card[0] == first && has(toast(r), "REPLACES PORCH"),
+    ok(r.sv.card[0] == first && has(toast(r), ("REPLACES " + given).c_str()),
        "a save over another song asks, and names it: " + toast(r));
     shifted(r, Key::Ok);
-    ok(r.sv.card[0] != first && name(r) == second, "the second press saves, and the song keeps its name: " + name(r));
+    ok(r.sv.card[0] != first && name(r) == kept, "the second press saves, and the song keeps its name: " + name(r));
     tapNotes(r);
     for (int i = 0; i < 5; ++i) press(r, Key::SongK);
     ok(r.sv.card[0] != first && !r.ui->edited(), "UNDO after more notes takes the notes back");
@@ -515,10 +529,13 @@ void noSinglePressLosesASong() {
                         if (sh) shifted(r, (Key)k);
                         else press(r, (Key)k);
                         ++presses;
+                        // a tape gives it a name of its own
+                        const bool saved = !r.ui->edited() && r.ui->loadedSlot() >= 0 && !nameOfFirmware(r.pj->name);
                         // PLAY on a tape: UNDO of a whole song asks first while it plays
-                        if (name(r) != "PORCH LIGHT" && r.tp.playing) press(r, Key::Stop);
-                        if (name(r) != "PORCH LIGHT") press(r, Key::SongK);
-                        const bool kept = name(r) == "PORCH LIGHT" && r.sv.card[0] == card;
+                        if (!saved && name(r) != "PORCH LIGHT" && r.tp.playing) press(r, Key::Stop);
+                        if (!saved && name(r) != "PORCH LIGHT") press(r, Key::SongK);
+                        const bool kept =
+                            (name(r) == "PORCH LIGHT" || !nameOfFirmware(r.pj->name)) && r.sv.card[0] == card;
                         ok(kept,
                            std::string(row.name) + " face " + std::to_string(f + 1) + ": key " + std::to_string(k) +
                                (sh ? " with SHIFT" : "") + " loses a song");
@@ -620,7 +637,8 @@ void aLoadAndThePlug() {
     toRow(*b.ui, 1);
     press(b, Key::Ok);
     wait(b, 2000);
-    ok(name(b) == name(r) && projectMark(*b.pj) == projectMark(r.ui->clean()) && !b.ui->edited() &&
+    ok(!nameOfFirmware(b.pj->name) && b.pj->name != first &&
+           !memcmp(b.pj->grounds, r.ui->clean().grounds, sizeof(b.pj->grounds)) && !b.ui->edited() &&
            b.sv.card[2].empty(),
        "a song nobody saved, the next day: " + name(b));
 }

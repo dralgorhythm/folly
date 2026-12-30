@@ -963,16 +963,17 @@ void readKeep() {
     r.wait(2000);
     r.is(r.sv.keeps > 0, "with nothing playing and the hands still, the song is kept");
     r.at("To save it, press");
-    const std::string first = name(r);
+    const std::string was = name(r);
     r.press("PROJECTS");
     r.with("SHIFT", "OK");
-    r.is(!r.sv.card[0].empty() && r.ui->loadedSlot() == 0, "it goes into the first empty slot");
+    const std::string first = name(r);
+    r.is(!r.sv.card[0].empty() && r.ui->loadedSlot() == 0 && first != was,
+         "it goes into the first empty slot and gets a name: " + first);
     r.turn("ROW", 1);
     r.with("SHIFT", "OK");
     r.is(!r.sv.card[1].empty() && name(r) == first + " 2", "a copy gets a number after its name: " + name(r));
-    r.turn("CURSOR", 1);
-    r.turn("CHARACTER", 1);
-    r.is(name(r) != first + " 2", "and a song a name of its own: " + name(r));
+    r.turn("NAME", 1);
+    r.is(name(r) != first + " 2", "and a turn is another: " + name(r));
     const std::string mine = name(r);
     r.with("SHIFT", "OK");
     r.press("OK");
