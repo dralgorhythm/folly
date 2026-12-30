@@ -2151,7 +2151,13 @@ static void testSongFile(bool playing) {
         for (int b = 0; b < 100; ++b) r.block();
     };
     static_cast<Panel&>(*r.ui).openSong("PACK/TWO.DBP");   // another one before it lands: the last one chosen comes
-    if (playing) ok(strcmp(r.pj->name, "SECOND"), "it waits for its bar");
+    if (playing) {
+        ok(strcmp(r.pj->name, "SECOND"), "it waits for its bar");
+        r.ui->exportSession().setKind(app::EXPORT_PACK);
+        static_cast<Panel&>(*r.ui).exportSong();
+        ok(!r.ui->exporting() && has(r.toast(), "NEXT SONG COMES IN FIRST"),
+           "no pack of a song that leaves: " + r.toast());
+    }
     for (int b = 0; b < 3; ++b) r.block();
     static_cast<Panel&>(*r.ui).openSong("PACK/ONE.DBP");
     waits();

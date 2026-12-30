@@ -7841,6 +7841,15 @@ static void testFilesMoveMeets(int what) {
         const std::string k = keyOf(*r.pj);
         ok(k.size() > 1 && there(k.c_str() + 1) && !r.lib->items[r.pj->sounds[2].params[0]].gone,
            "UNDO finds its file under a name a deleted one had: " + k);
+    } else if (what == 4) {
+        rename(1000);
+        pass(5);
+        r.memory();
+        r.turn(4, kFactoryProjects + kCardSlots);
+        r.turn(6, 5);
+        r.key(Key::Ok);
+        ok(d.moving() >= 0 && !r.ui->exporting() && has(r.toast(), "MOVING IT"),
+           "no pack while a file is copied, as the card makes one copy at a time: " + r.toast());
     } else {
         r.sv.songUses.assign(300, app::SongUse());
         rename(3);
@@ -14427,7 +14436,7 @@ int main() {
     testFilesDelete();
     testFilesMove();
     testSongPack();
-    for (int what = 0; what < 4; ++what) testFilesMoveMeets(what);
+    for (int what = 0; what < 5; ++what) testFilesMoveMeets(what);
     testRecordFixes();
     testNames();
     testTypes();

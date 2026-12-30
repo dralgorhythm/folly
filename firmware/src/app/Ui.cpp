@@ -2312,6 +2312,15 @@ void Ui::songTurnedBack() {
 }
 
 void Ui::exportSong() {
+    if (exportSess_.kind() == EXPORT_PACK) {   // it copies through what a move uses, and is one song from start to end
+        const Toast why = browse().dig().moving() >= 0 ? Toast::FileMoving
+            : songs_.coming()                          ? Toast::SongFirst
+                                                       : Toast::None;
+        if (why != Toast::None) {
+            say(why);
+            return;
+        }
+    }
     if (tp_.playing && !exportsBeside(exportSess_.kind())) stop();
     lightsOut();
     exportSess_.setSong(projectMode_.exportSong());
