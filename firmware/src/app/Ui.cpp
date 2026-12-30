@@ -1,4 +1,5 @@
 #include "core/capacity/Hand.h"
+#include "app/SongNames.h"
 #include "app/Ui.h"
 #include "core/Crc32.h"
 #include "app/KeyMap.h"
@@ -2528,11 +2529,9 @@ void Ui::saveGoes() {
     char was[sizeof(pj_.name)];
     memcpy(was, pj_.name, sizeof(was));
     Str<16> name;
-    if (pj_.name[0] && strcmp(pj_.name, "PROJECT")) {
-        if (had) name.add(pj_.name);
-        else copyName(pj_.name, name);
-    } else if (had) name.add(prev.name);
-    else name.add("PROJECT ").num(i + 1);
+    if (!own && nameOfFirmware(pj_.name)) nextName(cardSlots_, projectMark(clean()), 1, name);
+    else if (had) name.add(pj_.name);
+    else copyName(pj_.name, name);
     memset(pj_.name, 0, sizeof(pj_.name));
     memcpy(pj_.name, name.c_str(),
            name.size() < (int)sizeof(pj_.name) - 1 ? (size_t)name.size() : sizeof(pj_.name) - 1);

@@ -29,7 +29,8 @@ class ProjectMode final : public ModeController {
         PackAt,
         TaughtAt,
         TaughtKnob,
-        VersionAt
+        VersionAt,
+        NameMade
     };
     static constexpr int kNameLen = (int)sizeof(Project::name) - 1;
     int exportSong() const;   // kRowSong, or a Ground
@@ -66,6 +67,9 @@ class ProjectMode final : public ModeController {
     int firstFree() const;   // after the last song on the card
     Panel& p_;
     int cur_ = 0;
+    char nameOwn_[16] = {}, nameLast_[16] = {};   // before NAME's first turn; as its last turn left it
+    uint32_t nameFrom_ = 0;
+    int nameAt_ = 0;   // from nameFrom_; 0: the song's own
     SlotInfo before_;   // of Panel::before_
 };
 

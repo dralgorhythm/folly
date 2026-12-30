@@ -1,5 +1,6 @@
 #include "app/SongLoads.h"
 
+#include "app/SongNames.h"
 #include "app/KitSwap.h"
 #include "app/Panel.h"
 #include "app/ProjectFile.h"
@@ -145,7 +146,8 @@ bool SongLoads::takesSlot(Project& song) {
     fresh_.row = b.slot;
     fresh_.tape = b.tape;
     Str<16> name;
-    host_.copyName(song.name, name);
+    if (nameOfFirmware(song.name)) nextName(p.cardSlots(), projectMark(song), 1, name);
+    else host_.copyName(song.name, name);
     memset(song.name, 0, sizeof(song.name));
     memcpy(song.name, name.c_str(), name.size());
     p.cardSlots().takes(to, song);
@@ -175,18 +177,32 @@ void SongLoads::foundAgain() {
     char was[sizeof(pj_.name)];
     memcpy(was, pj_.name, sizeof(was));
     p.cardSlots().ensureRead();
-    for (int at = 0; at < kCardSlots; ++at) {
-        SlotInfo si;
-        if (!p.cardSlots().info(at, si) || (began ? !nameOf(si.name, was) : strcmp(si.name, was) != 0)) continue;
-        memset(pj_.name, 0, sizeof(pj_.name));
-        memcpy(pj_.name, si.name, strnlen(si.name, sizeof(pj_.name) - 1));
-        if (!card_.slotHas(at, p.clean())) continue;
-        undo_.beside.slot = (int8_t)at;
-        promised(p.clean());
-        undo_.saved(at);
-        return;
+    // the song under the name of the slots `fits` says yes to
+    const auto isIn = [&](auto&& fits) {
+        for (int at = 0; at < kCardSlots; ++at) {
+            SlotInfo si;
+            if (!p.cardSlots().info(at, si) || !fits(si.name)) continue;
+            memset(pj_.name, 0, sizeof(pj_.name));
+            memcpy(pj_.name, si.name, strnlen(si.name, sizeof(pj_.name) - 1));
+            if (!card_.slotHas(at, p.clean())) continue;
+            undo_.beside.slot = (int8_t)at;
+            promised(p.clean());
+            undo_.saved(at);
+            return true;
+        }
+        memcpy(pj_.name, was, sizeof(was));
+        return false;
+    };
+    if (isIn([&](const char* n) { return began ? nameOf(n, was) : !strcmp(n, was); }) || !nameOfFirmware(was)) return;
+    // the names it would have got, up to the first that is free: that one it did not get
+    uint32_t at = projectMark(p.clean());
+    for (int tries = 0; tries < kNamesMade; ++tries, ++at) {
+        Str<16> made;
+        if (!nameAt(at, made)) continue;
+        if (nameIsFree(p.cardSlots(), made.c_str()) ||
+            isIn([&](const char* n) { return !strcmp(n, made.c_str()); }))
+            return;
     }
-    memcpy(pj_.name, was, sizeof(was));
 }
 void SongLoads::aside(bool on) {
     aside_ = on;
