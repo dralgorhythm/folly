@@ -7735,6 +7735,126 @@ static void testFilesMove() {
     setSampleLib(nullptr);
 }
 
+// What comes between a file and its new name: 0 it is put on a lane and saved, 1 DEMO, 2 a deleted file had the name, 3
+// another card
+static void testFilesMoveMeets(int what) {
+    Rig r;
+    static std::vector<std::string> room;
+    room.clear();
+    room.reserve(16);
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 ? room.emplace_back((size_t)bytes, 0).data() : nullptr; };
+    r.sv.lib = r.lib;
+    setSampleLib(r.lib);
+    r.sv.withKits();
+    r.sv.moreFiles = {"A/one.wav", "A/two.wav", "B/three.wav"};
+    static Rig* card;
+    card = &r;
+    r.lib->onCard = [](const char* path) {
+        for (const std::string& s : card->sv.moreFiles)
+            if (!strcasecmp(s.c_str(), path + (*path == '/'))) return true;
+        return false;
+    };
+    const Dig& d = r.ui->browse().dig();
+    const auto pass = [&](int n) {
+        for (; n > 0; --n) {
+            r.sv.now += 20;
+            r.ui->tick();
+        }
+    };
+    const auto there = [&](const char* path) {
+        for (const std::string& s : r.sv.moreFiles)
+            if (s == path) return true;
+        return false;
+    };
+    const auto keyOf = [&](const Project& pj) {
+        char k[96] = "";
+        r.lib->keyOf(pj.sounds[2].params[0], k, sizeof k);
+        return std::string(k);
+    };
+    const auto on = [&](const char* name) {
+        for (int i = 0; i < 9; ++i) r.key(Key::Left);
+        for (int i = 0; i < 9 && strcmp(d.name(d.row()), name); ++i) r.key(Key::Right);
+        pass(20);
+    };
+    const auto rename = [&](int pieces) {   // to uwo.wav
+        r.sv.copyPieces = pieces;
+        r.marked(Key::Copy);
+        r.marked(Key::Paste);
+        r.turn(2, 1);
+        r.key(Key::Ok);
+    };
+    r.ui->layerDown(2);
+    r.ui->layerUp(2);
+    r.key(Key::PartK);
+    for (int i = 0; i < 40; ++i) r.turn(0, -1);
+    pass(3);
+    r.key(Key::Ok);
+    pass(3);
+    on("two.wav");
+    static Project kept;
+    if (what == 0) {
+        r.sv.songUses.assign(3, app::SongUse());
+        rename(200);
+        pass(60);
+        r.key(Key::Ok);
+        pass(3);
+        kept = *r.pj;
+        const std::string was = keyOf(kept);
+        r.sv.songUses[0].uses = true;
+        makeDemo(*r.pj);
+        r.ui->undoing().start();
+        pass(300);
+        ok(was == "/A/two.wav" && there("A/uwo.wav") && there("A/two.wav") && d.moving() < 0,
+           "a song saved while it was copied keeps its file: " + was);
+    } else if (what == 1) {
+        strcpy(r.pj->name, "MY SONG");
+        r.pj->bpm = 77;
+        r.ui->undoing().start();
+        rename(100000);
+        r.home();
+        pass(60);
+        kept = *r.pj;
+        ok(r.ui->startShow(), "(DEMO starts)");
+        for (int i = 0; i < 3000 && !r.tp.playing; ++i) pass(1);
+        r.sv.copyPieces = 1;
+        pass(50);
+        ok(r.tp.playing && !memcmp(&kept, &r.sv.draft(), sizeof kept), "the song that waits behind DEMO is whole");
+        ok(there("A/two.wav"), "and nothing goes while it plays");
+        r.key(Key::Play);
+        pass(60);
+        ok(!strcmp(r.pj->name, "MY SONG") && r.pj->bpm == 77 && there("A/uwo.wav") && !there("A/two.wav"),
+           std::string("then the song is back, and the file has moved: ") + r.pj->name);
+    } else if (what == 2) {
+        r.key(Key::Ok);
+        pass(3);
+        on("one.wav");
+        r.key(Key::Ok);
+        pass(3);
+        r.sv.sampleAt("A/uwo.wav", true);
+        r.lib->items[r.lib->find("/A/uwo.wav")].gone = 1;
+        on("two.wav");
+        rename(3);
+        pass(60);
+        r.home();
+        r.key(Key::SongK);
+        pass(3);
+        const std::string k = keyOf(*r.pj);
+        ok(k.size() > 1 && there(k.c_str() + 1) && !r.lib->items[r.pj->sounds[2].params[0]].gone,
+           "UNDO finds its file under a name a deleted one had: " + k);
+    } else {
+        r.sv.songUses.assign(300, app::SongUse());
+        rename(3);
+        pass(50);
+        ok(there("A/uwo.wav") && d.moving() >= 0, "(copied, the songs are asked)");
+        r.sv.moreFiles = {"A/two.wav"};
+        ++r.sv.cardStarts;
+        r.sv.songUses.assign(300, app::SongUse());
+        pass(600);
+        ok(there("A/two.wav") && d.moving() < 0, "another card keeps its own file of that name");
+    }
+    setSampleLib(nullptr);
+}
+
 // FILES deletes: it asks with who else plays the file, and UNDO has it back while the page is open
 static void testFilesDelete() {
     Rig r;
@@ -14307,6 +14427,7 @@ int main() {
     testFilesDelete();
     testFilesMove();
     testSongPack();
+    for (int what = 0; what < 4; ++what) testFilesMoveMeets(what);
     testRecordFixes();
     testNames();
     testTypes();
