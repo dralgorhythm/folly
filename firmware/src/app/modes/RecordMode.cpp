@@ -343,13 +343,17 @@ void RecordMode::keepTake(bool toLane) {
     SpreadRoom* const apart = m ? toldApart(n, bars) : nullptr;
     tuned_ = ofLine && !apart ? tuneOfLive(p_.project(), p_.transport(), li) : fx::lane::Record{core::kNoUnit, {}};
     if (apart) {
-        const Spread& s = apart->spread;
+        Spread& s = apart->spread;
+        s.place(frames, bars, swing_);
         uint32_t mine = 0;
         for (int k = 0; k < s.lanes; ++k) mine |= 1u << s.lane[k];
         for (int k = 0; k < s.lanes && toLane; ++k)
             toLane = takesLane(s.lane[k], n, bars, m, mine, landed, muted, last);
-        const AudioHold hold(p_.engine());
-        toLane = toLane && p_.transport().soundsLanded() == landed && s.write(p_.project(), *m, frames, bars, swing_);
+        for (int g = 0; g < cap::kGrounds && toLane; ++g) {   // all of them in one hold are 0.7 ms
+            const AudioHold hold(p_.engine());
+            toLane = p_.transport().soundsLanded() == landed;
+            if (toLane) s.write(p_.project(), *m, g);
+        }
         Str<40> t;
         p_.undoing().name(t.add("TAKE ON ").num(s.lanes).add(" LANES").c_str());
     } else if (toLane) toLane = takesLane(li, n, bars, m, 1u << li, landed, muted, last);
