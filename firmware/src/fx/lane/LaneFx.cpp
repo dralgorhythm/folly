@@ -19,11 +19,8 @@ extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter,
 
 // Append a row, in the order the choosing face lists them.
 static const EffectDesc* const kEffects[] = {
-    &kDelay,     &kRoom,    &kChorus, &kCrush, &kAmp,    &kPhaser, &kStutter,
-    &kResonator, &kBadLine, &kIce,    &kLamp,  &kCrease, &kSinger, &kShortwave,
-#if DBOY_VOICE_TUNE   // staged: firmware/CMakeLists.txt
-    &kVoiceTune,
-#endif
+    &kDelay,   &kRoom, &kChorus, &kCrush,  &kAmp,    &kPhaser,    &kStutter,   &kResonator,
+    &kBadLine, &kIce,  &kLamp,   &kCrease, &kSinger, &kShortwave, &kVoiceTune,
 };
 int count() { return (int)(sizeof(kEffects) / sizeof(kEffects[0])); }
 const EffectDesc* at(int i) { return kEffects[i]; }
