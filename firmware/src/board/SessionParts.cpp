@@ -15,6 +15,7 @@
 #include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "board/CardTimes.h"
+#include "board/Cards.h"
 #include "board/LoadScenes.h"
 #include "board/SessionViews.h"
 #include "engines/Registry.h"
@@ -1037,16 +1038,24 @@ struct List {
     const Part* part;
     int n;
 };
-#define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
+template <SessionParts P, int N>
+constexpr List listOf(const Part (&t)[N]) {
+    return kPlayed<P> ? List{t, N} : List{nullptr, 0};
+}
 // by PartTour::Kind
-constexpr List kLists[] = {DBOY_PARTS(kSongs),     DBOY_PARTS(kMoves),       DBOY_PARTS(kAtOnce),
-                           DBOY_PARTS(kVending),   DBOY_PARTS(kMirror),      {kSlotList.part, kSlotParts},
-                           DBOY_PARTS(kTwelve),    DBOY_PARTS(kNewFx),       DBOY_PARTS(kNewWorld),
-                           DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys),        DBOY_PARTS(kFills),
-                           DBOY_PARTS(kWorlds),    DBOY_PARTS(kSampleLists), DBOY_PARTS(kCables),
-                           DBOY_PARTS(kUnplugged), DBOY_PARTS(kNewKnobs),    DBOY_PARTS(kSaves),
-                           DBOY_PARTS(kOpens),     DBOY_PARTS(kLive),        DBOY_PARTS(kNewest),
-                           DBOY_PARTS(kFiles)};
+constexpr List kLists[] = {
+    listOf<SessionParts::Songs>(kSongs),       listOf<SessionParts::Moves>(kMoves),
+    listOf<SessionParts::AtOnce>(kAtOnce),     listOf<SessionParts::Vending>(kVending),
+    listOf<SessionParts::Mirror>(kMirror),     listOf<SessionParts::Slots>(kSlotList.part),
+    listOf<SessionParts::Twelve>(kTwelve),     listOf<SessionParts::NewFx>(kNewFx),
+    listOf<SessionParts::NewWorld>(kNewWorld), listOf<SessionParts::NewEngine>(kNewEngine),
+    listOf<SessionParts::Keys>(kKeys),         listOf<SessionParts::Fills>(kFills),
+    listOf<SessionParts::Worlds>(kWorlds),     listOf<SessionParts::Lists>(kSampleLists),
+    listOf<SessionParts::Cables>(kCables),     listOf<SessionParts::Unplugged>(kUnplugged),
+    listOf<SessionParts::NewKnobs>(kNewKnobs), listOf<SessionParts::Saves>(kSaves),
+    listOf<SessionParts::Opens>(kOpens),       listOf<SessionParts::Live>(kLive),
+    listOf<SessionParts::Newest>(kNewest),     listOf<SessionParts::Files>(kFiles),
+};
 
 }   // namespace
 
