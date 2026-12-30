@@ -161,6 +161,13 @@ void note(Canvas& cv, const char* s) {
     cv.text(F::kDisplay600_16, 24, 95, s, kCapInk, Align::Left, kLs06);
 }
 
+bool hearsLive(Text& t, const Project& pj) {
+    if (!hearsNothing(pj)) return false;
+    sayHears(t, pj);
+    t.add(" IS LIVE: TURN HEARS");
+    return true;
+}
+
 void nothingFrom(Text& t, const Project& pj) {
     t.add("NOTHING FROM ");
     sayHears(t, pj);

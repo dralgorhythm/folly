@@ -1564,6 +1564,16 @@ inline const ScreenStateList& screenStates() {
                                r.engine(core::unit::Live, Key::Flt1, 0);
                                if (rec) r.shiftKey(Key::Rec);
                            }});
+        for (const bool body : {false, true})   // HEARS names another LIVE lane
+            all.push_back({body ? "live_deaf_body" : "live_deaf", [body](Rig& r) {
+                               static audio::Strip strip;
+                               static std::vector<int16_t> own(audio::Strip::kOwn);
+                               strip.init(own.data(), 48000);
+                               r.sv.heard = &strip;
+                               makeSound(r.pj->sounds[1], core::unit::Live, engines::paramsOf);
+                               r.pj->hears = 2;
+                               r.engine(core::unit::Live, body ? Key::Flt2 : Key::Flt1, 0);
+                           }});
         all.push_back({"sampler_sample_play", [](Rig& r) {
                            r.ui->layerDown(8);
                            r.ui->layerUp(8);

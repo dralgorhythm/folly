@@ -161,6 +161,7 @@ void note(Canvas& cv, const char* s);   // top left: what a page adds to the pla
 void footer(Canvas& cv, const char* s);
 void drawNeeds(Canvas& cv, const char* what,
                uint32_t acc);   // top right: what the turned knob waits for; null: nothing
+bool hearsLive(Text& t, const Project& pj);   // false, and nothing said: it hears no lane that plays what Folly hears
 void nothingFrom(Text& t, const Project& pj);   // what LIVE and REC listen to, when nothing came yet
 
 void drawPlay(Canvas&, const Ui&, const UiFrameState&, uint32_t);
