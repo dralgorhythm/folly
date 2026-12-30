@@ -71,12 +71,11 @@ class HostServices : public app::Services {
     app::SampleLib* lib = nullptr;
     const app::HotSet* hot = nullptr;   // role scroll's alternates
     const app::HotSet* hotSet() const override { return hot; }
-    bool dims = false;   // as the board: a screen and key lights that can be dimmed
+    bool dims = false;   // as the board: a screen and key lights that can be dimmed, headphones with a level
     app::Brightness light;
     const app::Brightness* brightness() override { return dims ? &light : nullptr; }
     void setBrightness(const app::Brightness& b) override { light = b; }
-    bool phones = false;
-    bool hasPhones() const override { return phones; }
+    bool hasPhones() const override { return dims; }
     const app::HitRing* ring = nullptr;
     const app::HitRing* hitRing() override { return ring; }
     const audio::Strip* heard = nullptr;

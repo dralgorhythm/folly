@@ -227,7 +227,7 @@ endif()
 # The load control spends that spare block too (always, since #1956): it judges the average, not the one heaviest block, and so gives up fewer effects. See audio/AheadLoad.h.
 
 # PHONES behind KNOBS on CABLES: the codec's headphone amplifier turned by itself (app/roles/Brightness.h, codec/Dac.cpp).
-option(DBOY_PHONES "A level of their own for the headphones" OFF)
+option(DBOY_PHONES "A level of their own for the headphones" ON)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PHONES=$<BOOL:${DBOY_PHONES}>)
 
 # What the pages and the keys are like when sound takes more of the processor than any song does today: every block that ends sooner than DBOY_FILL_PERCENT of
