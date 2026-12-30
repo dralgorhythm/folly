@@ -77,6 +77,7 @@ class Dig {
     bool names(int row, Names& out) const;
     bool songPlays(const Names& n) const;   // the song in hand
     __attribute__((noinline)) bool plays(const char* path) const;   // its names lie on the stack only while it asks
+    __attribute__((noinline)) bool mayGo();
     void hide(const char* path, bool on);
     static constexpr uint32_t kReadMs = 600;   // a press counts once the answer can have been read
     uint32_t knownAt_ = 0;

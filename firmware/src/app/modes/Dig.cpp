@@ -264,6 +264,17 @@ void Dig::asks() {
     asksSounds_ = false;
 }
 
+// Whether the file under the cursor may be deleted, and says why not. Its names lie on the stack only while it asks.
+bool Dig::mayGo() {
+    Names n;
+    const Toast why = kind(row_) != FileKind::Wav || !names(row_, n) ? Toast::NotAWav
+        : !strncasecmp(n.path(), "FOLLY/", 6) ? Toast::ShippedStays   // an update brings them back
+        : songPlays(n)                        ? Toast::SongPlaysIt
+                                              : Toast::None;
+    if (why != Toast::None) p_.say(why);
+    return why == Toast::None;
+}
+
 void Dig::clear() {
     if (naming_) {
         move(0);
@@ -277,19 +288,7 @@ void Dig::clear() {
         p_.say(Toast::NothingToClear);
         return;
     }
-    Names n;
-    if (kind(row_) != FileKind::Wav || !names(row_, n)) {
-        p_.say(Toast::NotAWav);
-        return;
-    }
-    if (!strncasecmp(n.path(), "FOLLY/", 6)) {   // an update brings them back
-        p_.say(Toast::ShippedStays);
-        return;
-    }
-    if (songPlays(n)) {
-        p_.say(Toast::SongPlaysIt);
-        return;
-    }
+    if (!mayGo()) return;
     const uint32_t now = p_.clock().nowMs();
     if (ask_ == Ask::Looks) p_.say(Toast::LooksInSongs);
     else if (ask_ == Ask::Known && now - knownAt_ < kReadMs) return;
@@ -297,7 +296,7 @@ void Dig::clear() {
         ask_ = Ask::No;
         p_.card().busy(Toast::Deleting);
         if (gone_[0] && !goes(true)) return;
-        strcpy(gone_, n.path());
+        path(row_, gone_, sizeof gone_);
         goneAt_ = p_.undoing().newest();
         if (!strcasecmp(from_, gone_)) from_[0] = 0;
         hide(gone_, true);
