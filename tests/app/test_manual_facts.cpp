@@ -245,7 +245,7 @@ std::string facts() {
             {"card moves", cap::kMintFx},
             {"worlds at once", cap::kWorldSlots},
             {"shared effects", cap::kSendSlots},
-            {"samples", kMaxSamples},
+            {"samples", kCardSamples},
             {"sample folders", kMaxSampleCats},
         };
         for (const auto& r : kRows) s.row() << q(r.name) << ": " << r.v;

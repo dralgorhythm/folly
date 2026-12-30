@@ -4,7 +4,8 @@
 
 `Card::indexSamples` reads `FOLLY/SAMPLES`, then `Sample`, at the start. What does not fit is counted and said once:
 
-- SAMPLES ON THE CARD LEFT OUT: the list (`kMaxSamples`) or the 160 KB of paths is full, or a path is over 255 characters.
+- SAMPLES ON THE CARD LEFT OUT: the list (`kCardSamples`) or its 152 KB of paths is full, or a path is over 255 characters.
+  The last 128 places and 8 KB are for takes and for samples a song names that the list lacks.
 - SAMPLE FOLDERS NOT READ: the same, or one would not open.
 - SAMPLE FOLDERS SHARING MORE: there are more than `kMaxSampleCats`, and the last ones share one, MORE.
 

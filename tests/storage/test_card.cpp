@@ -2186,7 +2186,7 @@ static void testStripRoom() {
                 pool = at + n - all;
                 ++lent;
             }
-        } else if (lib->count < kMaxSamples - 1 && step % 5 == 0 && takes < 20) {   // a take beside it
+        } else if (lib->count < kCardSamples - 1 && step % 5 == 0 && takes < 20) {   // a take beside it
             size_t room = 0;
             int16_t* const at = board::card.lendPool(room);
             const uint32_t n = 5000;
@@ -3390,7 +3390,7 @@ static void testFullSampleList() {
     baseCard();
     CHECK(boot());
     SampleLib* lib = new SampleLib;
-    const int had = board::card.indexSamples(*lib);
+    board::card.indexSamples(*lib);
     static FATFS fs;
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
     constexpr int kFiles = kMaxSamples + 3, kFolder = 100;
@@ -3406,16 +3406,64 @@ static void testFullSampleList() {
     CHECK(boot());
     new (lib) SampleLib;
     sd::resetCounts();
-    CHECK(board::card.indexSamples(*lib) == kMaxSamples && lib->count == kMaxSamples);
-    CHECK(board::card.samplesIgnored() == had + kFiles - kMaxSamples);
+    CHECK(board::card.indexSamples(*lib) == kCardSamples && lib->count == kCardSamples);
+    // files of a folder not opened aren't counted
+    CHECK(board::card.samplesIgnored() > 0 && board::card.foldersIgnored() > 0);
     int lost = 0, unsorted = 0;
     for (int i = 0; i < lib->count; ++i) {
         lost += lib->find(lib->items[i].path) != i;
         unsorted += i > 0 && strcmp(lib->items[i - 1].path, lib->items[i].path) >= 0;
     }
     CHECK(lost == 0 && unsorted == 0);
-    printf("  a full list: %d samples, %d told as ignored, %ld sectors read\n", lib->count,
-           board::card.samplesIgnored(), (long)sd::stats.sectorsRead);
+
+    // a song's samples that found no place in the list are kept, and play
+    CHECK(f_mkdir("Sample/F00/Mine") == FR_OK);
+    for (int l = 0; l < cap::kLanes; ++l) {
+        char p[48];
+        snprintf(p, sizeof p, "Sample/F00/Mine/%d.wav", l);
+        wav(p, (int16_t)(100 * (l + 1)), 500);
+    }
+    SampleLib* small = new SampleLib;
+    makeDefaultProject(*pj);
+    for (int l = 0; l < cap::kLanes; ++l) {
+        char p[24];
+        snprintf(p, sizeof p, "F00/Mine/%d.wav", l);
+        small->pathRoom = lib->pathRoom;
+        pj->sounds[l].engine = core::unit::Sampler;
+        pj->sounds[l].params[0] = (int16_t)small->addMissing(p);
+        CHECK(pj->sounds[l].params[0] == l && lib->find(p) < 0);
+    }
+    CHECK(board::card.saveSlot(6, *pj, *small));
+    delete small;
+    int missing = 0;
+    for (int round = 0; round < 2; ++round) {
+        CHECK(boot());
+        new (lib) SampleLib;
+        CHECK(board::card.indexSamples(*lib) == kCardSamples);
+        board::card.openPool();
+        CHECK(board::card.loadSlot(6, *pj, *scratch, *lib, missing) && missing == cap::kLanes);
+        for (int l = 0; l < cap::kLanes; ++l) {
+            const int i = pj->sounds[l].params[0];
+            CHECK(i >= kCardSamples && board::card.ensureLoaded(*lib, i) == board::Card::Load::Ok &&
+                  lib->items[i].data[0] == 100 * (l + 1));
+        }
+        CHECK(board::card.loadSlot(6, *pj, *scratch, *lib, missing) && missing == 0);
+        ++pj->bpm;
+        CHECK(board::card.saveSlot(6, *pj, *lib));
+    }
+
+    // the paths' memory is full before the list: the same places are kept
+    baseCard();
+    CHECK(boot() && f_mkdir("Sample/Long") == FR_OK);
+    const std::string tail(200, 'x');
+    for (int i = 0; i < 800; ++i) putFile(("Sample/Long/" + std::to_string(i) + tail + ".wav").c_str(), {'R'});
+    CHECK(boot());
+    new (lib) SampleLib;
+    CHECK(board::card.indexSamples(*lib) < 800 && board::card.samplesIgnored() > 0);
+    for (int i = 0; i < 128; ++i)
+        CHECK(lib->addMissing(
+                  ("Gone/A sample of some fifty letters, a long name " + std::to_string(i) + ".wav").c_str()) >= 0);
+    printf("  a full list: its last places keep a song's missing samples\n");
     delete lib;
 }
 
@@ -3798,7 +3846,7 @@ static void testShippedFolder() {
     CHECK(loadPhrases(pb, *scratch, 0, 0, &skipped) == 2 && skipped == 0 && !strcmp(pb.at(0).name, "NEW") &&
           !strcmp(pb.at(1).name, "MINE"));
     new (lib) SampleLib;
-    lib->count = kMaxSamples - 4;   // exactly these four: a file in both folders takes one place
+    lib->count = kCardSamples - 4;   // exactly these four: a file in both folders takes one place
     CHECK(board::card.indexSamples(*lib) == 4);
     new (lib) SampleLib;
     CHECK(board::card.indexSamples(*lib) == 4);
@@ -4524,7 +4572,7 @@ static void testFullStart() {
         samples += wav;
     }
     constexpr int kFolder = 80;
-    for (int i = 0; samples < kMaxSamples; ++samples, ++i) {
+    for (int i = 0; samples < kCardSamples; ++samples, ++i) {
         char at[64];
         snprintf(at, sizeof at, "Sample/Folder %02d/Sample name %03d.wav", i / kFolder, i % kFolder);
         put(at, {1});
@@ -4550,7 +4598,7 @@ static void testFullStart() {
     static SampleLib all;
     ms();
     CHECK(board::card.mount());
-    CHECK(board::card.indexSamples(all) == kMaxSamples);
+    CHECK(board::card.indexSamples(all) == kCardSamples);
     const double list = ms();
     board::card.beginKits(bank);
     const double kitList = ms();

@@ -458,6 +458,7 @@ static int byPath(const void* a, const void* b) {
 
 static constexpr const char* kTagsFile = "TAGS.TXT";
 static constexpr size_t kTagsBuf = 1024;
+static constexpr size_t kKeptPaths = 8u * 1024u;   // for the entries past kCardSamples
 static void readTags(SampleLib& lib, int first, int end, const char* dirPath, char* buf) {
     if (first >= end) return;
     char path[kFolderPath + sizeof("/TAGS.TXT")];
@@ -542,7 +543,7 @@ void Card::readFolders(SampleLib& lib, const char* from, bool again) {
         strcat(at, folder);
         const char* const name = strrchr(at, '/') + 1;
         const size_t folderLen = strlen(folder), inFolder = folderLen ? folderLen + 1 : 0;
-        if (++folders > kMaxFolders || lib.count >= kMaxSamples || f_opendir(&dir, at) != FR_OK) {
+        if (++folders > kMaxFolders || lib.count >= kCardSamples || f_opendir(&dir, at) != FR_OK) {
             foldersIgnored_ += folderLen != 0;
             continue;
         }
@@ -591,7 +592,7 @@ void Card::readFolders(SampleLib& lib, const char* from, bool again) {
                 lib.items[listed].untagged = 0;
                 continue;
             }
-            if (lib.count >= kMaxSamples) {
+            if (lib.count >= kCardSamples || pathsUsed_ + need + kKeptPaths > pathsCap_) {
                 ++samplesIgnored_;
                 continue;
             }
