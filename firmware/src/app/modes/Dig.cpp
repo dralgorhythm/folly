@@ -679,7 +679,7 @@ void Dig::cell(Knob k, Cell& c) const {
             c.value.add(!on                                  ? "-"
                             : kind(row_) == FileKind::Folder ? "OPENS IT"
                             : kind(row_) == FileKind::Wav    ? "PUTS IT ON"
-                            : kind(row_) == FileKind::Song   ? "PLAYS IT"
+                            : kind(row_) == FileKind::Song   ? "OPENS IT"
                                                              : "NOT A WAV");
             c.ro = true;
             return;
