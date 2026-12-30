@@ -378,6 +378,9 @@ void RecordMode::keepTake(bool toLane) {
         else p_.say(Toast::ToLane, name, li + 1);
         if (muted)
             p_.toasts().then(muted > 1 ? ToastMsg{Toast::LanesMuted, muted} : ToastMsg{Toast::LaneMuted, last + 1});
+        bool dry = tuned_.effect != core::kNoUnit;
+        for (const fx::lane::Record& r : p_.project().sounds[li].slots.rec) dry = dry && r.effect != tuned_.effect;
+        if (dry) p_.toasts().then({Toast::TakeUntuned});
     } else p_.say(Toast::TakeKept, name);
 }
 

@@ -299,6 +299,7 @@
     X(TakeDropped, "TAKE DROPPED") \
     X(TakeNotKept, "TAKE NOT KEPT") \
     X(TakeKept, "@ KEPT IN REC") \
+    X(TakeUntuned, "NO SLOT: VOICE TUNE") \
     X(RecDisarmed, "REC DISARMED") \
     X(NothingHeardYet, "NOTHING TO KEEP YET") \
     X(NoRoomForTakes, "NO ROOM FOR TAKES") \
