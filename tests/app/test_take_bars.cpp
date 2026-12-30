@@ -722,6 +722,13 @@ void sungThroughVoiceTune(bool bars, bool onLive, bool ofLane, bool full = false
         if (r.effect == tune.effect) ++has, same += !memcmp(&r, &tune, sizeof r);
     if (full) {
         ok(!has && laneEffects(*p.pj) == cap::kLaneFxRunning, "no more effects than a song may have");
+        bool said = false;
+        for (int i = 0; i < 100 && !said; ++i) {
+            p.run(0.1);
+            const char* t = p.ui->toast();
+            said = t && strstr(t, "NO SLOT: VOICE TUNE");
+        }
+        ok(said, "and the screen says why the take is not tuned");
         return;
     }
     ok(s.engine == core::unit::Sampler && has == !ofLane && same == has,
