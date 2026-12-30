@@ -199,8 +199,7 @@ void SongLoads::foundAgain() {
     for (int tries = 0; tries < kNamesMade; ++tries, ++at) {
         Str<16> made;
         if (!nameAt(at, made)) continue;
-        if (nameIsFree(p.cardSlots(), made.c_str()) ||
-            isIn([&](const char* n) { return !strcmp(n, made.c_str()); }))
+        if (nameIsFree(p.cardSlots(), made.c_str()) || isIn([&](const char* n) { return !strcmp(n, made.c_str()); }))
             return;
     }
 }

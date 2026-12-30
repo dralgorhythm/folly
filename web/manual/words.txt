@@ -412,6 +412,7 @@ CURSOR: Which letter of the song's name to change. Save a new song first.
 CHARACTER: Changes that letter. Save to keep the new name.
 ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, EXPORT. With KNOBS held it jumps from one of these to the next.
 PACK: Jumps to the next Starter Pack.
+NAME: Another made-up name. Save to keep it.
 VERSION: `NEWEST`, or the save before it.
 EXPORTS: What to export: the song, once its SONG page has a slot, or one Ground.
 EXPORT: A WAV, stems, or a MIDI file.

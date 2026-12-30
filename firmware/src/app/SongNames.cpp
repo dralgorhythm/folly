@@ -3,7 +3,6 @@
 #include <cstring>
 
 #include "app/CardSlots.h"
-#include "app/FactoryProjects.h"
 
 namespace app {
 namespace {

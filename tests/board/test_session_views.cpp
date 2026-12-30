@@ -12,6 +12,7 @@
 
 #include "app/ScreenStates.h"
 #include "app/ProjectFile.h"
+#include "app/SongNames.h"
 #include "engines/Fm.h"
 #include "engines/Modal.h"
 #include "engines/String.h"
@@ -398,24 +399,22 @@ int main() {
         makeDemo(*r.pj);
         playParts(r, board::PartTour::Opens);   // its song is in slot 1 when the next run saves there
         SlotInfo si;
-        check(r.ui->slotInfo(0, si) && !strcmp(si.name, "DEMO"), "PROJECTS first, then a song saved");
+        check(r.ui->slotInfo(0, si) && !nameOfFirmware(si.name), "PROJECTS first, then a song saved");
         makeDemo(*r.pj);
         const std::vector<PartSeen> parts = playParts(r, board::PartTour::Saves);
         for (const PartSeen& p : parts) {
             const bool keep = p.name == "KEPT WHILE IT PLAYS";
             check(p.playing && (keep || p.place == Place::Memory), p.name + ": plays, on PROJECTS");
-            if (p.name.rfind("SAVE ", 0) == 0) check(p.name == "SAVE " + p.song, p.name + ": saved " + p.song);
-            if (p.name.rfind("LOAD ", 0) == 0)
-                check(p.song == "KITE SEASON" || p.song == "VENDING MACHINE", p.name + ": " + p.song);
+            if (p.name.rfind("SAVE ", 0) == 0) check(!nameOfFirmware(p.song.c_str()), p.name + ": saved " + p.song);
+            if (p.name == "LOAD SAVED SONGS") check(!nameOfFirmware(p.song.c_str()), p.name + ": " + p.song);
         }
-        const auto named = [&](int slot, const char* name) {
-            return r.ui->slotInfo(slot, si) && !strcmp(si.name, name);
-        };
-        check(r.sv.playKeeps > 0 && named(0, "KITE SEASON") && named(1, "VENDING MACHINE"),
-              "a keep, and two songs on the card, one over what was there");
+        std::set<std::string> names;
+        for (int slot = 0; slot < 6; ++slot)
+            if (r.ui->slotInfo(slot, si) && !nameOfFirmware(si.name)) names.insert(si.name);
+        check(r.sv.playKeeps > 0 && names.size() == 3,
+              "a keep, two songs on the card, one over what was there, and a Starter with new notes in a slot once: " +
+                  std::to_string(names.size()));
         check(!r.sv.left[0].empty() && !r.sv.left[1].empty(), "both were left with changes");
-        check(named(2, "KITE SEASON 2") && named(5, "KITE SEASON 5"),
-              "and Starters with new notes are in the four slots after them");
     }
     {
         Rig r;

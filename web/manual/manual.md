@@ -98,7 +98,7 @@ You can also do steps 1 to 4 as a lesson, in your browser: [Make a beat](online.
 
 Folly saves the song you're on by itself, so it's there when you switch on again. Stop the music and wait a few seconds before you switch off, and you won't lose anything.
 
-To save it, press {{key:SHIFT}} + {{key:OK}} on any page. `DEMO` or a new song goes into the first empty slot; one you saved before keeps its last save too. To name it, open {{key:PROJECTS}}, turn {{knob:PROJECTS/CURSOR}} and {{knob:PROJECTS/CHARACTER}} on its row, then save it again. {{ref:projects}} has the rest.
+To save it, press {{key:SHIFT}} + {{key:OK}} on any page. `DEMO` or a new song goes into the first empty slot and gets a name, such as `PAPER TRAM`. For another, turn {{knob:PROJECTS/NAME}} on {{key:PROJECTS}}, then save again. {{ref:projects}} has the rest.
 
 ## sheet | The cheat sheet
 

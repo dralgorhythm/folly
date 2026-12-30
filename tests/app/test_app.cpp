@@ -20,6 +20,7 @@
 #include "PresetHost.h"
 #include "HostServices.h"
 #include "ToRow.h"
+#include "app/SongNames.h"
 #include "app/KnobWords.h"
 #include "app/LaneNotes.h"
 #include "app/StepNote.h"
@@ -5063,16 +5064,16 @@ static void testSongNames() {
         SlotInfo si;
         return r.sv.slotInfo(slot, si) ? std::string(si.name) : std::string("-");
     };
-    snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT");
+    snprintf(r.pj->name, sizeof r.pj->name, "WINTER COAT");
     for (int i = 0; i < 3; ++i) {
         r.memory(i);
         r.saves();
     }
-    ok(name(0) == "PORCH LIGHT" && name(1) == "PORCH LIGHT 2" && name(2) == "PORCH LIGHT 3",
+    ok(name(0) == "WINTER COAT" && name(1) == "WINTER COAT 2" && name(2) == "WINTER COAT 3",
        "copies are numbered: " + name(0) + ", " + name(1) + ", " + name(2));
     r.memory(2);
     r.saves();
-    ok(name(2) == "PORCH LIGHT 3", "saved again where it is, it keeps its name: " + name(2));
+    ok(name(2) == "WINTER COAT 3", "saved again where it is, it keeps its name: " + name(2));
     snprintf(r.pj->name, sizeof r.pj->name, "FIFTEEN LETTERS");
     r.memory(3);
     r.saves();
@@ -5118,7 +5119,8 @@ static void testProjectFile() {
     r.key(Key::Ok);
     ok(has(r.toast(), "SLOT 3 IS EMPTY"), "loading an empty slot says so");
     r.shiftKey(Key::Ok);
-    ok(!r.sv.card[2].empty() && has(r.toast(), "SAVED: PROJECT 3"), "SHIFT + OK saves the whole project to slot 3");
+    ok(!r.sv.card[2].empty() && has(r.toast(), "SAVED: ") && !nameOfFirmware(r.pj->name),
+       "SHIFT + OK saves the whole project to slot 3");
     ok(r.ui->loadedSlot() == 2 && r.val(4) == "3", "the slot is no longer empty");
     const int bpm = r.pj->bpm, root = laneEd(*r.pj, 0, 0).root, cut = partEd(*r.pj, 0).pages[PG_FLT1][1];
     r.pj->bpm = 77;
@@ -5129,14 +5131,14 @@ static void testProjectFile() {
     ok(r.pj->bpm == bpm && laneEd(*r.pj, 0, 0).root == root && partEd(*r.pj, 0).pages[PG_FLT1][1] == cut &&
            laneEd(*r.pj, 0, 7).sample() != 3,
        "OK loads it back: tempo, lanes, sounds, samples");
-    ok(has(r.toast(), "PROJECT 3 AS SAVED"), "says what was loaded: " + r.toast());
+    ok(has(r.toast(), " AS SAVED"), "says what was loaded: " + r.toast());
     r.key(Key::SongK);
     ok(r.pj->bpm == 77 && laneEd(*r.pj, 0, 0).root == 30, "UNDO undoes the load");
     r.okLoad();
     // UNDO never touches a file: a save over the slot stays saved
     r.pj->bpm = 99;
     r.saves();
-    ok(has(r.toast(), "SAVED: PROJECT 3") && !r.ui->asking(), "over its own earlier save it needs no second press");
+    ok(has(r.toast(), "SAVED: ") && !r.ui->asking(), "over its own earlier save it needs no second press");
     r.undoes();
     {
         SlotInfo si;
@@ -5149,7 +5151,7 @@ static void testProjectFile() {
         r.ui->startedOn({2, false});
         r.memory(2);
         r.saves();
-        ok(!older.empty() && r.sv.before[2] == older && has(r.toast(), "SAVED: PROJECT 3"),
+        ok(!older.empty() && r.sv.before[2] == older && has(r.toast(), "SAVED: "),
            "nothing changed: SAVED, and nothing is written");
         r.key(Key::Ok);
         ok(has(r.toast(), "SAVED: "), "three bars straight after a save does nothing");
@@ -9878,12 +9880,12 @@ static void testFactoryProjects() {
        "and it cannot be deleted: " + r.toast());
     r.pj->bpm = 140;
     r.saves();
-    ok(r.ui->slot() == 0 && has(r.toast(), "SAVED: PORCH LIGHT"),
+    ok(r.ui->slot() == 0 && has(r.toast(), "SAVED: ") && !has(r.toast(), "PORCH LIGHT"),
        "a save on its row goes to the first empty slot: " + r.toast());
     {
         SlotInfo si;
-        ok(r.sv.slotInfo(0, si) && std::string(si.name) == "PORCH LIGHT" && si.bpm == 140 && r.ui->loadedSlot() == 0,
-           "a changed copy goes to a slot under its own name");
+        ok(r.sv.slotInfo(0, si) && !nameOfFirmware(si.name) && si.bpm == 140 && r.ui->loadedSlot() == 0,
+           "a changed copy goes to a slot under a name of its own");
     }
     toRow(*r.ui, kCardSlots - 1);
     ok(r.ui->slot() == kCardSlots - 1 && r.val(4) == "30 EMPTY", "thirty slots: " + r.val(4));
@@ -9910,7 +9912,7 @@ static void testDeleteSlot() {
     laneEd(*r.pj, 0, 0).root = 31;
 
     r.marked(Key::Clear);
-    ok(r.ui->deleteAsked() == 2 && has(r.toast(), "AGAIN DELETES PROJECT 3") && r.sv.card[2] == saved,
+    ok(r.ui->deleteAsked() == 2 && has(r.toast(), "AGAIN DELETES ") && r.sv.card[2] == saved,
        "the first press only asks: " + r.toast());
     r.marked(Key::Clear);
     ok(r.sv.card[2] == saved && r.ui->deleteAsked() == 2, "a bounce of that press is not the second one");
@@ -13254,16 +13256,17 @@ static void testTapeCopy() {
     r.key(Key::File);
     row(0);
     r.shiftKey(Key::Ok);
-    ok(name(0) == "PORCH LIGHT", "a song in slot 1: " + name(0));
+    const std::string first = name(0);
+    ok(!nameOfFirmware(first.c_str()), "a song in slot 1: " + first);
     r.marked(Key::Paste);
     ok(has(r.toast(), "NO SONG COPIED"), "nothing held: " + r.toast());
     r.pj->bpm = 140;
     const Ground before = r.pj->grounds[0];
     r.marked(Key::Copy);
-    ok(has(r.toast(), "PORCH LIGHT COPIED"), "COPY holds the song on the row: " + r.toast());
+    ok(has(r.toast(), (first + " COPIED").c_str()), "COPY holds the song on the row: " + r.toast());
     row(3);
     r.marked(Key::Paste);
-    ok(has(r.toast(), "SAVED TO SLOT 4") && name(3) == "PORCH LIGHT 2" && r.ui->slot() == 3,
+    ok(has(r.toast(), "SAVED TO SLOT 4") && name(3) == first + " 2" && r.ui->slot() == 3,
        "PASTE makes a second one there: " + r.toast() + " " + name(3));
     Project* const read = new Project;
     int missing = 0;
@@ -13272,7 +13275,7 @@ static void testTapeCopy() {
        "the song in memory is as it was, and still slot 1's");
     row(0);
     r.marked(Key::Paste);
-    ok(name(0) == "PORCH LIGHT" && name(1) == "PORCH LIGHT 3" && r.ui->slot() == 1,
+    ok(name(0) == first && name(1) == first + " 3" && r.ui->slot() == 1,
        "onto a song: beside it, in the first empty slot: " + name(1));
     row(5);
     r.marked(Key::Copy);
@@ -13349,8 +13352,9 @@ static void testLeavesUnsaved() {
     r.key(Key::Ok);
     second();
     r.key(Key::File);
+    const std::string dealt = r.pj->name;
     r.turn(1, 1);
-    ok(std::string(r.pj->name) != "PORCH LIGHT", "renamed");
+    ok(r.pj->name != dealt, "renamed");
     const std::string name = r.pj->name;
     r.turn(4, rowOfSong("BELL TOWER") - r.ui->slot());
     r.key(Key::Ok);
@@ -13362,8 +13366,26 @@ static void testLeavesUnsaved() {
     ok(r.pj->name == name, "UNDO brings it back, with its name");
     r.key(Key::File);
     r.key(Key::Ok);
-    ok(!has(second(), "NOT SAVED") && !strcmp(r.pj->name, "PORCH LIGHT"),
+    ok(!has(second(), "NOT SAVED") && r.pj->name == dealt,
        "loading the same song again is going back to the save, on purpose");
+    r.key(Key::File);
+    ok(r.label(3) == "NAME" && r.val(3) == "ITS OWN", "NAME: " + r.val(3));
+    std::vector<std::string> on;
+    for (int i = 0; i < 5; ++i) {
+        r.turn(3, 1);
+        on.push_back(r.pj->name);
+        ok(on.back() != dealt && !nameOfFirmware(r.pj->name) && r.val(3) == "MADE UP", "another: " + on.back());
+    }
+    for (int i = 3; i >= 0; --i) {
+        r.turn(3, -1);
+        ok(r.pj->name == on[(size_t)i], "back is the one before: " + std::string(r.pj->name));
+    }
+    r.turn(3, -1);
+    ok(r.pj->name == dealt && r.val(3) == "ITS OWN" && !r.ui->edited(), "and then its own");
+    r.turn(3, -1);
+    ok(r.pj->name != dealt && std::find(on.begin(), on.end(), r.pj->name) == on.end(), "the other way are others");
+    r.turn(3, 1);
+    ok(r.pj->name == dealt, "back again");
 }
 
 int main() {

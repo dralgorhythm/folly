@@ -65,7 +65,7 @@ Leave any of these for a better page. A place may stay empty (DBOY_CONTROLS_ADD=
 | WHOLE MIX | PUMP | any | PUSHED BY · LENGTH · FOLLOW · DEPTH | ATTACK · HOLD · TAILS · PUMP 1 |
 | SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE | SCROLL · SCROLL x3 · BRIGHT · LENGTH |
 | HAND | HAND | any | TEMPO · ALL FILTER · ENERGY · MAIN | CARD 1 · SWING · TEMP RELEASE · TEMP LAND |
-| PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · *VERSION* · — | ROW · PACK · — · — |
+| PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · *VERSION* · *NAME* | ROW · PACK · — · — |
 | HARMONY | HARMONY | any | CHORD · STACK · BARS · PUSH | BASS · VOICING · SPREAD · OCTAVE |
 | SONG | SONG | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · BARS G1 · TEMPO G1 · ROUND |
 | FINDS | FINDS | any | PLACE · FIND · — · — | — · — · — · — |
