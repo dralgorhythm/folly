@@ -47,7 +47,7 @@ from gen_itcm import ALIGN, ITCM_LD, write_list
 from mem_ratchet import itcm_budget
 
 # cycles
-COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "axi.code": 15, "flash": 60}
+COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "axi.code": 15, "sdram.code": 130, "flash": 60}
 BLOCK = 520e6 * 32 / 44100
 LATE, AHEAD = 0.93, 0.75  # of a block: with only its own time; the mean over a quarter of a second
 QUARTER = 344              # blocks
@@ -81,7 +81,7 @@ ITCM_KEPT = ("_ZN7engines5prism12_GLOBAL__N_16renderEPKPviPKvRKNS_5ModInEPfSA_i"
 # --order: blocks of a song played and looked at, orders tried, starts
 ORDER_BLOCKS, ORDER_LOOKED, ORDER_TURNS, ORDER_SEEDS = 3000, 40, 300_000, 4
 CODE_ORDER = os.path.join(qk.ROOT, "firmware/platform/code_order.ld")
-RAM_CODE = ("_sd1code", "_ed1code", "d1_code.ld"), ("_sd2code", "_ed2code", "d2_code_choice.ld"), ("_sd3code", "_ed3code", "d3_code_choice.ld")
+RAM_CODE = ("_sd1code", "_ed1code", "d1_code.ld"), ("_sd2code", "_ed2code", "d2_code_choice.ld"), ("_sd3code", "_ed3code", "d3_code_choice.ld"), ("_srare", "_erare", "rare_code.ld")
 CACHE_WAY = 16384  # bytes: addresses this far apart share a set of the instruction cache
 
 
@@ -137,7 +137,7 @@ class Board:
                 a = int(p[0], 16) & (~1 if p[2] in "tTwW" else ~0)
                 place[p[3]] = a
                 self.symbols.append((a, a + int(p[1], 16), p[3]))
-        self.plugin = f"{at('boardmem.so')},clock={place['boardClock'] & ~1:x},mark={place['boardMark']:x},rest={place.get('boardRest', 0):x},itcm0={place['itcm0']:x},itcm1={place['itcm1']:x},d10={place['_sd1code0']:x},d11={place['_sd1code1']:x}," + \
+        self.plugin = f"{at('boardmem.so')},clock={place['boardClock'] & ~1:x},mark={place['boardMark']:x},rest={place.get('boardRest', 0):x},itcm0={place['itcm0']:x},itcm1={place['itcm1']:x},d10={place['_sd1code0']:x},d11={place['_sd1code1']:x},s0={place['_srare0']:x},s1={place['_srare1']:x}," + \
             ",".join(f"{k}={v}" for k, v in COSTS.items())
 
     def run(self, args, plugin=None):
@@ -391,7 +391,7 @@ def why(board, tmp, row, block, blocks, slots, control, cards, knobs, fill):
             continue
         kinds[kind] += n
         code[board.name(pc)] += cost
-        if kind not in ("flash", "axi.code"):
+        if kind not in ("flash", "axi.code", "sdram.code"):
             data[board.name(a)] += cost
     print("lines fetched:", ", ".join(f"{k} {n:.0f}" for k, n in kinds.most_common()), f"= {100 * sum(code.values()) / BLOCK:.1f}% of a block")
     for title, count in ((f"code that ran, {100 * sum(ran.values()) / BLOCK:.1f}% of a block", ran), ("code that waited", code), ("data it waited for", data)):

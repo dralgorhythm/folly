@@ -2,7 +2,7 @@
 // replacement, instructions 2-way) in front of SDRAM, AXI SRAM and flash, with DTCM and ITCM free, and keeps a running total of cycles: so
 // much an instruction, so much a line fetched. The probe reads that total by calling boardClock(), whose literal this rewrites.
 //
-//   boardmem.so,clock=ADDR,mark=ADDR,rest=ADDR,itcm0=ADDR,itcm1=ADDR[,d10=ADDR,d11=ADDR][,cold=1][,<kind>=CYCLES...][,from=N,to=N,log=FILE[,only=FILE][,used=1]]
+//   boardmem.so,clock=ADDR,mark=ADDR,rest=ADDR,itcm0=ADDR,itcm1=ADDR[,d10=ADDR,d11=ADDR][,s0=ADDR,s1=ADDR][,cold=1][,<kind>=CYCLES...][,from=N,to=N,log=FILE[,only=FILE][,used=1]]
 //     d10, d11: the code that runs from RAM_D1 in the firmware. A line of it comes from the same memory over the same bus as a line of data there
 //     cold: every block starts with an empty instruction cache, as if the main loop had run all of its own code in between: the most it can take
 //     mark: a function the probe calls before each block. from, to, log: write what blocks N..N fetched and ran, a line each: "<pc> <address> <kind> <times>".
@@ -36,8 +36,8 @@ uint64_t qemu_plugin_insn_vaddr(const struct qemu_plugin_insn*);
 void* qemu_plugin_insn_haddr(const struct qemu_plugin_insn*);
 _Bool qemu_plugin_mem_is_store(uint32_t);
 
-enum { INSN, SD_LOAD, SD_STORE, SD_BACK, AXI_LOAD, AXI_STORE, AXI_CODE, FLASH, KINDS };   // SD_BACK: a changed line written back to SDRAM
-static const char* const kNames[KINDS] = {"insn", "sdram.load", "sdram.store", "sdram.back", "axi.load", "axi.store", "axi.code", "flash"};
+enum { INSN, SD_LOAD, SD_STORE, SD_BACK, AXI_LOAD, AXI_STORE, AXI_CODE, SDRAM_CODE, FLASH, KINDS };   // SD_BACK: a changed line written back to SDRAM
+static const char* const kNames[KINDS] = {"insn", "sdram.load", "sdram.store", "sdram.back", "axi.load", "axi.store", "axi.code", "sdram.code", "flash"};
 static double cycles[KINDS];
 static double total;
 
@@ -45,7 +45,7 @@ enum { LINE_BITS = 5, DSETS = 256, DWAYS = 4, ISETS = 512, IWAYS = 2, SDRAM = 0x
 static uint32_t dtag[DSETS][DWAYS], itag[ISETS][IWAYS];   // a line's number + 1; 0: empty
 static uint8_t dirty[DSETS][DWAYS], oldest[ISETS];
 static uint32_t dice = 1;
-static uint32_t clockAt, markAt, restAt, itcm0, itcm1, d10, d11, cold, used;
+static uint32_t clockAt, markAt, restAt, itcm0, itcm1, d10, d11, s0, s1, cold, used;
 static uint32_t* clockWord;
 
 enum { SEEN = 1 << 18 };
@@ -122,7 +122,8 @@ static void onRun(unsigned cpu, void* p) {
         if (itag[set][0] == line + 1 || itag[set][1] == line + 1) continue;
         itag[set][oldest[set]] = line + 1;
         oldest[set] ^= 1;
-        fetched(r->at[i], line, r->at[i] >= d10 && r->at[i] < d11 ? AXI_CODE : FLASH);
+        const uint32_t a = r->at[i];
+        fetched(a, line, a >= d10 && a < d11 ? AXI_CODE : a >= s0 && a < s1 ? SDRAM_CODE : FLASH);
     }
 }
 
@@ -171,6 +172,8 @@ EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_t* info, int
         else if (!strcmp(argv[i], "itcm1")) itcm1 = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "d10")) d10 = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "d11")) d11 = strtoul(v, 0, 16);
+        else if (!strcmp(argv[i], "s0")) s0 = strtoul(v, 0, 16);
+        else if (!strcmp(argv[i], "s1")) s1 = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "cold")) cold = atoi(v);
         else if (!strcmp(argv[i], "used")) used = atoi(v);
         else if (!strcmp(argv[i], "from")) from = atoi(v);

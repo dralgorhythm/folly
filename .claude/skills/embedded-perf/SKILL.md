@@ -20,7 +20,7 @@ How to measure, and how far to trust a number: `docs/PERFORMANCE.md`. The chip, 
 | SDRAM | 16 MB, cached | What the pages remember (`.sdram_bss`, the main loop's alone), the heap (the picture's list first), the effects' lines, the samples; at its end the texts, tables and code only the main loop uses (`memory/Packed.h`) |
 | Flash | 896 KB, cached, 3 wait states | Everything else an interrupt runs or reads, and the packed form of what start-up unpacks |
 
-- **What an interrupt runs or reads never lies in SDRAM's packed part**, and nothing uses unpacked code or tables before `memory::unpack()`: `tools/pack_image.py` checks.
+- **What an interrupt runs or reads never lies in SDRAM's packed part**, but for what the sound runs now and then (`firmware/platform/rare_code.ld`, a list by function). Nothing uses unpacked code or tables before `memory::unpack()`: `tools/pack_image.py` checks.
 - **A line of SDRAM costs about 130 cycles** and is gone by the next block. Bandwidth is plentiful; waiting inside the render is the cost.
 - **One stack** serves the main loop and the interrupts, and nothing stops it at its end. `tools/stack_check.py` adds up the deepest chains and fails
   under 3 KB to spare. A picture's column array is `gfx/WaveScratch.h`'s, a copy of a `Sound` or `FxSettings` lives in a short scope, and a new table of function pointers goes in the tool's `CALLS`.
