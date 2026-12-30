@@ -336,7 +336,18 @@ int SampleLib::fileAt(const char* path, bool stay) {
     if (const int i = find(key); i >= 0) return i;
     if (stay) {
         const int i = addMissing(key);
-        if (i >= 0) items[i].gone = 0;
+        if (i < 0) return i;
+        SampleItem& it = items[i];
+        it.gone = 0;
+        // what was read to be heard goes along: the lane that takes the file plays it at once
+        for (int k = 0; k < kShownSamples; ++k)
+            if (const SampleItem& was = items[kMaxSamples + k]; was.data && !strcmp(shown_[k], key)) {
+                it.length = was.length;
+                it.rate = was.rate;
+                it.partial = was.partial;
+                __atomic_signal_fence(__ATOMIC_SEQ_CST);
+                it.data = was.data;
+            }
         return i;
     }
     const int k = (int)(++shows % kShownSamples);

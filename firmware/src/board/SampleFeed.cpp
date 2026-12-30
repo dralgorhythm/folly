@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app/PresetFile.h"
+#include "app/PresetSound.h"
 #include "app/SongSwap.h"
 #include "app/StripRoom.h"
 #include "app/Toasts.h"
@@ -26,11 +27,53 @@ static int16_t laneHeard[app::kLanes];   // the sample each lane last had in mem
 static int auditionWanted = -1;
 static bool auditionHeard = true;
 static board::Card::Load auditionLoad = board::Card::Load::Ok;
+static struct {
+    int lane, preset;   // the lane that waits for the sample, + 1; 0: none
+    uint32_t fadesFrom;
+    bool fades;   // hits that read what is written next
+} gTrial;
+
+// As the sound is made outside the hold, the interrupt waits for a copy of it only. The preset must be read: with this
+// much on the stack, the card is too deep.
+__attribute__((noinline)) static bool presetOnTrial() {
+    app::Sound so;
+    app::FxSettings fx;
+    if (!app::presetSound(*project, gTrial.lane - 1, gTrial.preset, so, fx)) return false;
+    boardServices().trySound(gTrial.lane - 1, so, fx);
+    return true;
+}
+static void sampleOnTrial(int sample) {
+    const app::AudioHold hold(boardServices());
+    instrument.trySample(gTrial.lane - 1, sample);
+}
+
 bool auditionPump() {
     if (auditionWanted < 0) return false;
+    if (gTrial.fades) {
+        if (!instrument.stopsTaken()) gTrial.fadesFrom = HAL_GetTick();
+        if (HAL_GetTick() - gTrial.fadesFrom < 8) return false;
+        gTrial.fades = false;
+    }
+    // a sample just put on a lane leaves the buffer before it is written over
+    if (const int own = board::card.auditionHolds(*samples, *project); own >= 0 && !recording()) {
+        need(own);
+        if (board::card.reading()) return false;
+    }
     const board::Card::Load r = board::card.auditionSome(*samples, auditionWanted);
-    if (r == board::Card::Load::More) return false;
-    if (r == board::Card::Load::Ok && auditionHeard) instrument.auditionSample(auditionWanted);
+    if (r == board::Card::Load::More) {
+        const int16_t *lo, *hi;
+        if (board::card.auditionTook(lo, hi)) {
+            instrument.stopReading(lo, hi, false);
+            gTrial.fades = true;
+            gTrial.fadesFrom = HAL_GetTick();
+        }
+        return false;
+    }
+    const bool there = r == board::Card::Load::Ok;
+    if (gTrial.lane) {
+        const bool sound = there && gTrial.preset >= 0 && app::presetLoad(gTrial.preset) && presetOnTrial();
+        if (!sound) sampleOnTrial(there && gTrial.preset < 0 ? auditionWanted : -1);
+    } else if (there && auditionHeard) instrument.auditionSample(auditionWanted);
     auditionLoad = r;
     auditionWanted = -1;
     return true;
@@ -39,7 +82,14 @@ void auditionStart(int s, bool heard) {
     auditionLoad = board::Card::Load::Ok;
     auditionWanted = s;
     auditionHeard = heard;
+    gTrial.lane = 0;
 }
+void auditionTry(int s, int part, int preset) {
+    auditionStart(s, false);
+    gTrial.lane = part + 1;
+    gTrial.preset = preset;
+}
+void auditionUntried() { gTrial.lane = 0; }
 app::Toast auditionProblem() {
     switch (auditionLoad) {
         case board::Card::Load::Ok: return app::Toast::None;

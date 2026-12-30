@@ -180,6 +180,11 @@ class Panel {
     // or chord for the sample before (`was`) loses its role, so the new one sounds as recorded.
     void sampleGivesRole(int lane, int was);
     void sampleRests();   // once its knob has stopped (Ui::tick)
+    // SOUNDS stands on a sample: a sampler lane that plays tries it in the beat, else it is heard by itself. `preset`:
+    // the sound of YOURS it is from, or -1. Nothing of a trial is written: three bars does that
+    void hearSoon(int sample, int preset = -1);
+    void triedSample();   // each pass (Ui::tick): ends a trial that is no longer what SOUNDS stands on
+    uint32_t tryIn_ = 0;   // Transport::soundsLanded as it began
     void giveRole(int lane, uint8_t role);   // a sampler's ROOT and note length go with it; a synth's were set by ear
 
     const SliceMap* shownSlices() const;   // nullptr: none
@@ -261,6 +266,9 @@ class Panel {
     void samplesChanged() { cardSlots_.samplesChanged(); }   // the list has more, or some are back
     bool readSlot() { return cardSlots_.readOne(); }   // call once a main-loop pass. False: all were read
 
+    virtual bool onTried() const {
+        return false;
+    }   // SOUNDS still stands on the sample tried last, or the next is on its way
     virtual bool showing() const { return false; }   // the player's song waits in the draft: no clean()
     virtual void setMode(Mode m, int page = -1) = 0;
     virtual void goBack() = 0;

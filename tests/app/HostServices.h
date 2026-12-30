@@ -140,6 +140,14 @@ class HostServices : public app::Services {
         const HeapOpen own;
         auditions.push_back(s);
     }
+    struct Trial {
+        int part, sample, preset;
+    };
+    std::vector<Trial> trials;   // samples tried on a lane
+    void trySample(int part, int s, int preset) override {
+        const HeapOpen own;
+        trials.push_back({part, s, preset});
+    }
     app::Toast auditionWhy = app::Toast::None;
     app::Toast auditionProblem() override { return auditionWhy; }
     void auditionSlice(int s, int k) override {
