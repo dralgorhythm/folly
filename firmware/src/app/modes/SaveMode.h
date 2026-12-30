@@ -48,6 +48,7 @@ class SaveMode final : public ModeController {
     Panel& p_;
     char name_[kPresetNameMax + 1] = {};
     Str<24> song_;   // what the song is called, or will be
+    uint32_t songAt_ = 0;   // Transport::soundsLanded then
     NameTurn made_;
     int cur_ = 0, cat_ = 0, src_ = -1;   // cat_: an index for soundRoleAt
     bool over_ = false, edited_ = false, touched_ = false;
