@@ -107,6 +107,8 @@ struct MemStore : PresetStorage {
     }
     bool failFileWrite = false;
     int fileWrites = 0;
+    bool failRemove = false;
+    bool removeFile(const char* name) override { return !failRemove && files.erase(name) == 1; }
     bool fileExists(const char* name) override { return files.count(name) != 0; }
     bool writeFile(const char* name, const uint8_t* buf, size_t n) override {
         if (failFileWrite) return false;
@@ -187,7 +189,7 @@ static void testFormat() {
         {"engine 0", 8, 0},
         {"engine 1 (CATHODE, gone)", 8, 1},
         {"engine 2 (no table)", 8, 2},
-        {"engine 3 (the sampler, no table yet)", 8, 3},
+        {"engine 3 (the sampler: its values are not a synth's)", 8, 3},
         {"engine 13 (COLOUR)", 8, 13},
         {"role ARP (a phrase KIND, no sound's role)", 10, (uint8_t)Role::Arp},
         {"role 200", 10, 200},
@@ -327,14 +329,16 @@ static void testNames() {
     buf[28] = '/';
     ok(!decodePresetIndexEntry(buf, g), "an entry whose file name has a separator is refused");
     uint8_t h[kPresetIndexHeader];
-    encodePresetIndexHeader(131, 0xDEADBEEF, h);
+    uint16_t past[2] = {1007, 20003};
+    encodePresetIndexHeader(131, 0xDEADBEEF, past, h);
     int c = 0;
     uint32_t fp = 0;
-    ok(decodePresetIndexHeader(h, c, fp) && c == 131 && fp == 0xDEADBEEF, "the index header reads back");
-    encodePresetIndexHeader(kPresetCap + 1, 1, h);
-    ok(!decodePresetIndexHeader(h, c, fp), "a count above the limit is refused");
+    ok(decodePresetIndexHeader(h, c, fp, past) && c == 131 && fp == 0xDEADBEEF && past[0] == 1007 && past[1] == 20003,
+       "the index header reads back");
+    encodePresetIndexHeader(kPresetCap + 1, 1, past, h);
+    ok(!decodePresetIndexHeader(h, c, fp, past), "a count above the limit is refused");
     h[0] = 'Q';
-    ok(!decodePresetIndexHeader(h, c, fp), "wrong index magic");
+    ok(!decodePresetIndexHeader(h, c, fp, past), "wrong index magic");
 }
 
 static std::string fname(int id, const char* n) {
@@ -784,8 +788,8 @@ static void testSave() {
     bad.role = (uint8_t)Role::Arp;
     ok(presetSave(bad, -1, id) == PresetSave::BadPreset, "a role no sound has (ARP) is refused");
     bad = makeRec(0, "Bad");
-    bad.engine = core::unit::Sampler;
-    ok(presetSave(bad, -1, id) == PresetSave::BadPreset, "a sampler sound is refused (no table yet)");
+    bad.engine = core::unit::Live + 100;
+    ok(presetSave(bad, -1, id) == PresetSave::BadPreset, "an engine this build lacks is refused");
     bad = makeRec(0, "Bad");
     bad.name[0] = 0;
     ok(presetSave(bad, -1, id) == PresetSave::BadPreset, "an empty name is refused");
@@ -812,13 +816,13 @@ static void testSave() {
     ok(presetSave(full, -1, id) == PresetSave::NoCard && presetNextId() == -1, "no card");
     freshLibrary();
     MemStore st2;
-    st2.put(makeRec(31999, "High"), fname(31999, "High"));
+    st2.put(makeRec(19998, "High"), fname(19998, "High"));
     presetsOpen(st2);
     PresetRecord h = makeRec(0, "H1");
-    ok(presetSave(h, -1, id) == PresetSave::Ok && id == 32000, "id 32000 is the last");
+    ok(presetSave(h, -1, id) == PresetSave::Ok && id == 19999, "id 19999 is the last");
     PresetRecord h2 = makeRec(0, "H2");
     ok(presetSave(h2, -1, id) == PresetSave::Ok && id == 1000, "at the top, the first free id from 1000 is used");
-    ok(st2.files.count("32000 H1.PRS") == 1, "five-digit ids keep all their digits in the file name");
+    ok(st2.files.count("19999 H1.PRS") == 1, "five-digit ids keep all their digits in the file name");
     {
         MemStore st3;
         st3.put(makeRec(32000, "Top"), fname(32000, "Top"));
@@ -878,24 +882,24 @@ static void testOwners() {
            " wrong");
 
     MemStore st;
-    for (const int id : {32767, 1000, 32001, 10, 31000, 899})
+    for (const int id : {32767, 1000, 32001, 10, 19000, 899})
         st.put(makeRec(id, ("P" + std::to_string(id)).c_str()), fname(id, "P"));
     freshLibrary();
     presetsOpen(st);
-    const std::vector<int> want = {10, 899, 32001, 32767, 1000, 31000};
-    ok(cardIds() == want && presetIdAt(4) == kPresetBuiltinFirst && presetIdAt(presetCount() - 1) == 31000,
+    const std::vector<int> want = {10, 899, 32001, 32767, 1000, 19000};
+    ok(cardIds() == want && presetIdAt(4) == kPresetBuiltinFirst && presetIdAt(presetCount() - 1) == 19000,
        "the factory's two ranges stand together, the player's are last");
     bool all = true;
     for (const int id : want)
         all = all && presetExists(id) && presetLoad(id) && "P" + std::to_string(id) == presetName(id);
     ok(all, "each is found by its number and loads");
-    ok(presetNextId() == 31001, "the player's next number goes on from the player's own largest");
+    ok(presetNextId() == 19001, "the player's next number goes on from the player's own largest");
     int id = -1;
     PresetRecord r = makeRec(0, "Mine");
     ok(presetSave(r, 32001, id) == PresetSave::Missing, "a factory sound of the second range cannot be replaced");
-    ok(presetSave(r, -1, id) == PresetSave::Ok && id == 31001, "a save takes it");
+    ok(presetSave(r, -1, id) == PresetSave::Ok && id == 19001, "a save takes it");
     freshLibrary();
-    ok(!presetsOpen(st).rebuilt && cardIds() == std::vector<int>({10, 899, 32001, 32767, 1000, 31000, 31001}),
+    ok(!presetsOpen(st).rebuilt && cardIds() == std::vector<int>({10, 899, 32001, 32767, 1000, 19000, 19001}),
        "the index keeps that order");
     // index version 4: a build before the second range writes one over the same files
     st.index[4] = 4;
@@ -907,11 +911,12 @@ static void testOwners() {
     freshLibrary();
     presetsOpen(only);
     ok(presetNextId() == 1000, "the first save is 1000, whatever the factory has");
-    only.put(makeRec(32000, "Top"), fname(32000, "Top"));
+    only.put(makeRec(19999, "Top"), fname(19999, "Top"));
     only.put(makeRec(1000, "First"), fname(1000, "First"));
     freshLibrary();
     presetsOpen(only);
     ok(presetNextId() == 1001, "at the player's top, the first free number of the player's");
+    ok(presetNextId(true) == kPresetFirstSample, "a sampler sound has numbers of its own");
     freshLibrary(2);
     presetsOpen(only);
     ok(cardIds() == std::vector<int>({32001, 1000}), "a full list keeps the factory's");
@@ -1084,6 +1089,84 @@ static void testEngines() {
        "and loads back on a DRUM sound from the index and its file");
 }
 
+// A sampler lane's sound: every knob, MASTER and the sample's whole name; and a sound deleted and put back.
+static PresetRecord sampled(const char* name, const char* sample) {
+    PresetRecord r = makeRec(0, name);
+    r.engine = core::unit::Sampler;
+    r.voices = 8;
+    memset(r.v, 0, sizeof r.v);
+    for (int i = 0; i < kPresetSamplerKnobs; ++i) {
+        const SamplerKnob& k = samplerKnob(i);
+        r.v[i] = i == 0 ? 0 : i % 2 ? k.min : k.max;
+    }
+    for (int i = 0; i < kParamsPerPage; ++i) r.v[kPresetSamplerMaster + i] = pageDef(PG_GLOB).p[i].def;
+    r.v[kPresetSamplerMaster] = 71;
+    strcpy(r.sample, sample);
+    return r;
+}
+static void testSampled() {
+    bool byte = true;
+    for (int i = 1; i < kPresetSamplerKnobs; ++i)
+        byte = byte && samplerKnob(i).min >= -128 && samplerKnob(i).max <= 127;
+    ok(byte, "each knob of a sampler fits its byte");
+    const std::string longest(kPresetSampleMax, 'w');
+    const PresetRecord a = sampled("Clap", longest.c_str());
+    PresetRecord got;
+    PresetRecord as = a;
+    as.id = kPresetFirstSample;
+    const std::vector<uint8_t> bytes = bytesOf(as);
+    ok(parseBytes(bytes, &got) == PresetParse::Ok && !memcmp(got.v, a.v, sizeof a.v) && got.sample == longest &&
+           got.voices == 8 && got.engine == core::unit::Sampler,
+       "a sampler's sound reads back as it was written, with the longest name");
+    int wild = 0;
+    for (int i = 0; i < kPresetSamplerValues; ++i)
+        for (const int v : {0, 0x7f, 0x80, 0xff}) {
+            std::vector<uint8_t> b = bytes;
+            b[(size_t)(kPresetOffValues + i)] = (uint8_t)v;
+            refix(b);
+            if (parseBytes(b, &got) != PresetParse::Ok) continue;
+            for (int k = 0; k < kPresetSamplerKnobs; ++k)
+                wild += got.v[k] < samplerKnob(k).min || got.v[k] > samplerKnob(k).max;
+            wild += got.v[kPresetSamplerMaster] < 0 || got.v[kPresetSamplerMaster] > 127;
+        }
+    ok(!wild, "no byte takes a knob past its ends: " + std::to_string(wild));
+
+    MemStore st;
+    freshLibrary();
+    presetsOpen(st);
+    int id = -1, synth = -1;
+    PresetRecord rec = sampled("Clap", "CLAP/one.wav"), plain = makeRec(0, "Bass");
+    ok(presetSave(rec, -1, id) == PresetSave::Ok && id == kPresetFirstSample, "its number is of its own range");
+    ok(presetSave(plain, -1, synth) == PresetSave::Ok && synth == kPresetFirstUser, "a synth's goes on in the other");
+    ok(presetLoad(id) && presetEngine(id) == core::unit::Sampler && !strcmp(presetName(id), "Clap"), "it is listed");
+    const auto files = st.files.size();
+    st.failRemove = true;
+    ok(presetDrop(id) == PresetDrop::Failed && presetExists(id) && st.files.size() == files,
+       "a card that refuses keeps it");
+    st.failRemove = false;
+    ok(presetDrop(id) == PresetDrop::Gone && !presetExists(id) && presetExists(synth) && st.files.size() == files - 1,
+       "deleted: its file and its row");
+    ok(presetNextId(true) == kPresetFirstSample + 1, "its number is not given again: a song may name it");
+    freshLibrary();
+    ok(!presetsOpen(st).rebuilt && !presetExists(id) && presetExists(synth), "the index says so too");
+    st.files["1500 New.PRS"] = st.files["1000 Bass.PRS"];   // from a computer: the index no longer fits
+    freshLibrary();
+    ok(presetsOpen(st).rebuilt && presetNextId(true) == kPresetFirstSample + 1, "nor after another start");
+    ok(presetBack() == -1, "another start has nothing to put back");
+    PresetRecord again = sampled("Clap", "CLAP/one.wav");
+    ok(presetSave(again, -1, id) == PresetSave::Ok, "saved");
+    const std::vector<uint8_t> second = st.files["20001 Clap.PRS"].data;
+    ok(presetDrop(id) == PresetDrop::Gone, "and deleted");
+    st.failFileWrite = true;
+    ok(presetBack() == -1 && !presetExists(id), "a card that refuses puts nothing back");
+    st.failFileWrite = false;
+    ok(presetBack() == id && presetLoad(id) && st.files["20001 Clap.PRS"].data == second, "back, byte for byte");
+    ok(presetBack() == -1, "once");
+    ok(presetDrop(kPresetBuiltinFirst) == PresetDrop::Unread, "the built-in ones stay");
+    freshLibrary();
+    ok(!presetsOpen(st).rebuilt && presetExists(id), "the index has it again");
+}
+
 // For tools/preset_owner_lint.py --against
 static int printOwners() {
     const char* const names[] = {"none", "factory", "built in", "player"};   // in PresetOwner's order
@@ -1111,6 +1194,7 @@ int main(int argc, char** argv) {
     testSave();
     testOwners();
     testEngines();
+    testSampled();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

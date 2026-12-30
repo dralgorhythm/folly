@@ -25,10 +25,12 @@ ROLES = ["NONE", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD",
 # = core/Id.h (the engines with presets)
 ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM", 28: "GRAIN", 63: "BOW", 84: "LIVE"}
 NAME_MAX = 20
+SAMPLER = 3              # a player's own only: its "v" is the file's 29 places, two knobs a place (PresetFile.h)
 SAMPLE_ENGINES = (28,)  # = core/Id.h playsSample: value 0 is a sample, a card one by its name after the values
 SAMPLE_MAX = 63          # = PresetFile.h kPresetSampleMax
 VOICES_MAX = 5
 FIRST_USER_ID = 1000
+FIRST_SAMPLE_ID = 20000  # a sampler sound's (PresetFile.h kPresetFirstSample)
 # Whose a preset is, by its number (PresetFile.h presetOwner). Everything else asks owner()
 # (tools/preset_owner_lint.py).
 OWNERS = ((10, 899, "factory"), (900, 999, "built in"), (FIRST_USER_ID, 32000, "player"), (32001, 32767, "factory"))
@@ -97,15 +99,15 @@ def decode_v2(b):
              colour=list(struct.unpack_from(f"<{nc}h", b, 76)), v=list(struct.unpack_from(f"<{nv}h", b, 108)), sends=list(b[40:43]), mask=b[43],
              amp=list(b[44:52]), delay=list(b[52:60]), reverb=list(b[60:68]), chorus=list(b[68:76]), place=list(b[14:16]))
     check_id(p["id"])
-    if p["engine"] not in ENGINES:
+    if p["engine"] not in ENGINES and p["engine"] != SAMPLER:
         raise PresetError(f"engine {p['engine']} has no presets")
     if p["role"] >= len(ROLES) or ROLES[p["role"]] == "ARP":
         raise PresetError(f"role {p['role']} is no sound's")
-    if not (1 <= p["voices"] <= VOICES_MAX) or nv > 72 or nc > 16 or p["mask"] & ~63:
+    if not (1 <= p["voices"] <= (8 if p["engine"] == SAMPLER else VOICES_MAX)) or nv > 72 or nc > 16 or p["mask"] & ~63:
         raise PresetError("a field is out of range")
-    if p["engine"] in SAMPLE_ENGINES:
+    if p["engine"] in (*SAMPLE_ENGINES, SAMPLER):
         at = 108 + 2 * nv
-        p["sample"] = bytes(b[at:min(at + SAMPLE_MAX, BODY2 - 4)]).split(b"\0")[0].decode("ascii", "replace")
+        p["sample"] = bytes(b[at:min(at + SAMPLE_MAX, BODY2 - 4)]).split(b"\0")[0].decode("latin-1")
     if len(b) == MOVING:
         each = b[BODY2 - 3]
         rows = [struct.unpack_from(MOVER_PACK, b, BODY2 - 2 + i * each) for i in range(min(b[BODY2 - 4], MOVERS_MAX))]
@@ -133,8 +135,8 @@ def encode_v2(p):
     struct.pack_into(f"<{len(p['colour'][:OF_SOUND])}h", b, 76, *p["colour"][:OF_SOUND])
     struct.pack_into(f"<{len(p['v'])}h", b, 108, *p["v"])
     if p.get("sample"):
-        sb = p["sample"].encode("ascii")
-        if p["engine"] not in SAMPLE_ENGINES or len(sb) > SAMPLE_MAX or 108 + 2 * len(p["v"]) + len(sb) > BODY2 - 5:
+        sb = p["sample"].encode("latin-1")
+        if p["engine"] not in (*SAMPLE_ENGINES, SAMPLER) or len(sb) > SAMPLE_MAX or 108 + 2 * len(p["v"]) + len(sb) > BODY2 - 5:
             raise PresetError("a sample's name goes with an engine that plays one, at most %d characters" % SAMPLE_MAX)
         at = 108 + 2 * len(p["v"])
         b[at:at + len(sb)] = sb
@@ -178,7 +180,7 @@ def load_dir(d, strict=True):
 def cmd_show(files):
     for f in files:
         p = decode(open(f, "rb").read())
-        print(f"{p['id']:5d}  {ENGINES[p['engine']]:8s} {ROLES[p['role']]:6s} voices {p['voices']}  {p['name']}   sends {p['sends']} fx mask {p['mask']:04b}")
+        print(f"{p['id']:5d}  {ENGINES.get(p['engine'], 'SAMPLER'):8s} {ROLES[p['role']]:6s} voices {p['voices']}  {p['name']}   sends {p['sends']} fx mask {p['mask']:04b}")
 
 
 def near_doubles(roles):
@@ -231,7 +233,7 @@ def cmd_new(spec_file, d, want_id=None):
     used = {p["id"] for _, p in load_dir(d, strict=False)} if os.path.isdir(d) else set()
     pid = want_id  # an export's "id" is only information
     if pid is None:
-        pid = FIRST_USER_ID
+        pid = FIRST_SAMPLE_ID if isinstance(s, dict) and s.get("engine") == SAMPLER else FIRST_USER_ID
         while pid in used:
             pid += 1
     elif pid in used:

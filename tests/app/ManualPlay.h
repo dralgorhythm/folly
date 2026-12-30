@@ -2409,7 +2409,7 @@ void readSounds() {
     r.lane(1);
     r.press("SOUNDS");
     r.is(r.ui->mode() == Mode::Browse, "the shelf");
-    r.at("and stop, and you hear that sound");
+    r.at("and stop: you hear it");
     r.turnTo("ROLE", "ALL", -1);
     r.turn("SCROLL", 2);
     {
@@ -2420,7 +2420,7 @@ void readSounds() {
     }
     r.press("HOME");
     r.press("SOUNDS");
-    r.at("Leave without {{key:OK}}");
+    r.at("Leave without it");
     r.turnTo("ROLE", "ALL", -1);
     const int all = r.ui->browseCount();
     r.press("PLAY");
@@ -2467,7 +2467,7 @@ void readSounds() {
         r.press("LANE UP");
         r.is(r.ui->sel() == l, "and back");
     }
-    r.at("look by ear");
+    r.at("On a synth lane, {{knob:SOUNDS/BRIGHT}}");
     r.press("HOME");
     r.press("SOUNDS");
     r.turnTo("ROLE", "ALL", -1);
@@ -2604,6 +2604,8 @@ void readSounds() {
     r.sv.withKits();
     r.press("HOME");
     r.press("SOUNDS");
+    r.turnTo("ENGINE", "YOURS", -1);
+    r.is(r.ui->browse().yours(), "the shelf of your own");
     r.turnTo("ENGINE", "KITS", -1);
     r.marked("PRINT");
     r.is(r.knob("CHARACTER") && r.ui->browse().keepRow(r.ui->browseIdx()), "it has a name, from any row");
@@ -2618,7 +2620,7 @@ void readSounds() {
     r.turn("CHARACTER", 1);
     r.is(made != r.ui->browseKitName(r.ui->browseIdx()), "CURSOR and CHARACTER");
     r.turn("SCROLL", -1);
-    r.at("**Delete a kit of yours**");
+    r.at("**Delete a kit or a sound of yours**");
     r.marked("CLEAR");
     r.is(r.sv.kitBank.count() == 1, "it asks");
     r.marked("CLEAR");

@@ -375,6 +375,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int exportKind() const { return exportSess_.kind(); }
     int deleteAsked() const { return deleteAsked_; }   // -1: none
     int browseCat() const override { return browseMode_.cat(); }
+    int shownSample() override { return ps.mode == Mode::Browse ? browseMode_.shownSample() : -1; }
     void browseReselect(int id) override { browseMode_.show(id); }
     void soundKept(int part) override { finds_.soundKept(part); }
     void kitPosted() override { finds_.kitPosted(); }

@@ -330,6 +330,9 @@ static struct CacheSlot {
     volatile int32_t id;   // -1: empty
 }* gCache = nullptr;
 static uint32_t gCacheTick = 0;
+static int gGone = -1;   // deleted, and in the last slot
+// one past the highest deleted, of synth and of sampler sounds: a song may still name it, so it is not given again
+static uint16_t gPast[2];
 
 static int listFind(int id) {
     int lo = 0, hi = gListN - 1;
@@ -382,7 +385,8 @@ static void cacheDrop(int id) {
 }
 
 void presetsInit(PresetInfo* mem, int capacity) {
-    if (!gCache) gCache = new CacheSlot[kPresetCache];
+    if (!gCache) gCache = new CacheSlot[kPresetCache + 1];   // the last: what presetBack puts back
+    gGone = -1;
     gList = mem;
     gListCap = capacity < 0 ? 0 : capacity > kPresetCap ? kPresetCap : capacity;
     gListN = 0;
@@ -521,7 +525,9 @@ const char* soundName(UnitId engine, int preset, int role) {
 bool presetReady(int id) { return builtin(id) || (id >= 0 && cacheFind(id) != nullptr); }
 
 // At each load: a card put back moves the numbers
-static void findSample(PresetRecord& rec) { rec.sampleAt = (int16_t)(rec.sample[0] ? listedSample(rec.sample) : -1); }
+static void findSample(PresetRecord& rec) {
+    rec.sampleAt = (int16_t)(rec.sample[0] ? listedSample(rec.sample, true) : -1);
+}
 
 bool presetLoad(int id) {
     if (id < 0) return false;
@@ -684,7 +690,7 @@ static uint32_t gIndexPrint = 0;
 static bool writeIndexFile(PresetStorage& st, uint32_t fp) {
     IndexWriter w(st);
     uint8_t hdr[kPresetIndexHeader], ent[kPresetIndexEntry], tail[4];
-    encodePresetIndexHeader(gListN, fp, hdr);
+    encodePresetIndexHeader(gListN, fp, gPast, hdr);
     w.put(hdr, sizeof(hdr), true);
     for (int i = 0; i < gListN; ++i) {
         encodePresetIndexEntry(gList[i], ent);
@@ -709,6 +715,8 @@ PresetOpen presetsOpen(PresetStorage& st) {
     gListN = 0;
     listChanged();
     gStorage = nullptr;
+    gGone = -1;
+    gPast[0] = gPast[1] = 0;
     cacheClear();
     if (!gList) return res;
     bool listed = false;
@@ -723,7 +731,7 @@ PresetOpen presetsOpen(PresetStorage& st) {
     uint8_t hdr[kPresetIndexHeader];
     if (st.indexSize(total) && total >= kPresetIndexHeader + 4) {
         IndexReader rd(st, total);
-        if (rd.get(hdr, sizeof(hdr), true) && decodePresetIndexHeader(hdr, cnt, stored) &&
+        if (rd.get(hdr, sizeof(hdr), true) && decodePresetIndexHeader(hdr, cnt, stored, gPast) &&
             total == presetIndexSize(cnt) && stored == fp && cnt <= gListCap) {
             good = true;
             int32_t last = -1;
@@ -765,20 +773,54 @@ void presetsWriteIndex() {
     if (gIndexWanted && gStorage && writeIndexFile(*gStorage, gIndexPrint)) gIndexWanted = false;
 }
 
-// One past the player's largest, so a deleted id is not reused; at the top, the first free one.
-int presetNextId() {
+// One past the largest of its kind, so a deleted id is not reused; at the top, the first free one.
+int presetNextId(bool sampler) {
     if (!gStorage || !gList || gListN >= gListCap) return -1;
-    int id = gListN && presetOwner(gList[gListN - 1].id) == PresetOwner::Player ? gList[gListN - 1].id + 1
-                                                                                : kPresetFirstUser;
-    if (presetOwner(id) == PresetOwner::Player) return id;
-    id = kPresetFirstUser;
-    for (int k = listSplit(); k < gListN && gList[k].id == id; ++k) ++id;
-    return presetOwner(id) == PresetOwner::Player ? id : -1;
+    const int first = sampler ? kPresetFirstSample : kPresetFirstUser,
+              last = sampler ? kPresetUserMax : kPresetFirstSample - 1;
+    const auto in = [&](int id) { return id >= first && id <= last; };
+    int id = in(gPast[sampler]) ? gPast[sampler] : first, free = first;
+    for (int k = listSplit(); k < gListN; ++k) {
+        const int has = gList[k].id;
+        if (!in(has)) continue;
+        if (has >= id) id = has + 1;
+        if (has == free) ++free;
+    }
+    return in(id) ? id : in(free) ? free : -1;
 }
 static void indexFollows() {
     bool listed = false;
     const uint32_t fp = folderFingerprint(*gStorage, listed, nullptr);
     gIndexWanted = !(listed && writeIndexFile(*gStorage, fp));   // if it fails the next start reads the files again
+}
+
+PresetDrop presetDrop(int id) {
+    if (!gStorage || !gList) return PresetDrop::NoCard;
+    // unread, UNDO could not put it back
+    if (presetOwner(id) != PresetOwner::Player || !presetLoad(id)) return PresetDrop::Unread;
+    const int k = listFind(id);
+    if (!gStorage->removeFile(gList[k].file)) return PresetDrop::Failed;
+    gCache[kPresetCache].rec = cacheFind(id)->rec;
+    gGone = id;
+    if (uint16_t& past = gPast[presetEngine(id) == core::unit::Sampler]; id >= past) past = (uint16_t)(id + 1);
+    cacheDrop(id);
+    memmove(&gList[k], &gList[k + 1], (size_t)(gListN - k - 1) * sizeof(PresetInfo));
+    --gListN;
+    listChanged();
+    indexFollows();
+    return PresetDrop::Gone;
+}
+bool presetCanBack() { return gGone >= 0 && gStorage; }
+int presetBack() {
+    if (gGone < 0 || !gStorage || presetExists(gGone) || gListN >= gListCap) return -1;
+    PresetRecord& rec = gCache[kPresetCache].rec;
+    char file[kPresetFileMax + 1];
+    presetFileNameFor(gGone, rec.name, file);
+    uint8_t body[kPresetMoving];
+    if (!gStorage->writeFile(file, body, presetFileOf(rec, body))) return -1;
+    listAdd(rec, file, true);
+    indexFollows();
+    return gGone;
 }
 
 bool presetLibraryOpen() { return gStorage && gList; }
@@ -793,7 +835,7 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
         id = overwriteId;
         strcpy(oldFile, gList[k].file);
     } else {
-        id = presetNextId();
+        id = presetNextId(rec.engine == core::unit::Sampler);
         if (id < 0) return PresetSave::Full;
     }
     rec.id = (uint16_t)id;

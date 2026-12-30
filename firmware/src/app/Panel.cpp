@@ -39,10 +39,7 @@ bool Panel::laneHasContent(int ln) const {
     return false;
 }
 
-constexpr int kSamplerStartLoud = 18;   // COLOUR LOUD: the middle of the sample packs' (content/kits/card.json)
-// 0.1 dB, from the packs' level of a role (tools/sample_pack.py LEVELS) to its level in a song
-// (content/engines/presets.json "targets").
-static int samplerStartTrim(uint8_t role) {
+int samplerStartTrim(uint8_t role) {
     switch ((Role)role) {
         case Role::Kick: return 45;
         case Role::Tom: return 35;

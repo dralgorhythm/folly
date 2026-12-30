@@ -478,6 +478,7 @@ const char* Ui::verbMarks() const {
         : onTaught()                                     ? "ROW"
         : ps.mode == Mode::Browse && browseKits()        ? "KIT"
         : ps.mode == Mode::Browse && browseMode_.files() ? "FILE"
+        : ps.mode == Mode::Browse && browseMode_.yours() ? "SOUND"
         : ps.mode == Mode::Mixer && mixPages().beside()  ? "RESET"
                                                          : nullptr;
 }

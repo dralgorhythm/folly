@@ -92,10 +92,10 @@ void SampleLib::sortCategories(int from) {
 static SampleLib* gLib = nullptr;
 void setSampleLib(SampleLib* lib) { gLib = lib; }
 const SampleLib* sampleLib() { return gLib; }
-int listedSample(const char* key) {
+int listedSample(const char* key, bool missing) {
     if (!gLib) return -1;
     const int i = gLib->find(key);
-    return i >= 0 || gLib->lacks(key) ? i : gLib->addMissing(key);
+    return i >= 0 || key[0] == '*' || (!missing && gLib->lacks(key)) ? i : gLib->addMissing(key);
 }
 
 void SampleLib::keyOf(int i, char* out, int size) const {

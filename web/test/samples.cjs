@@ -88,7 +88,7 @@ const TONAL = "Doum Organ", NOTE = 60, VEL = 100, BLOCK = 128, SECONDS = 1.5, WI
   const LAST_GROUP = "HANDS";   // KITS stand by group (app/Kit.h kKitGroups), the card's after the ones built in; only the player's own come later
   const press = (k) => { M._wb_key(k, 1); render(4); M._wb_key(k, 0); render(4); };
   press(SOUNDS);
-  for (let i = 0; i < 2; ++i) M._wb_turn(FIRST, -1);   // past ALTERNATES: KITS
+  for (let i = 0; i < 3; ++i) M._wb_turn(FIRST, -1);   // past YOURS and ALTERNATES: KITS
   for (let i = 0; i < 64; ++i) M._wb_turn(SCROLL, 1);  // to KEEP AS KIT, the last row
   M._wb_turn(SCROLL, -1);
   press(OK);
