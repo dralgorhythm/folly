@@ -58,8 +58,8 @@ int recorded(double seconds) {
     RecSettings s;
     s.autoCapture = 0;
     s.stop = 0;
-    W->sv.recListen(s, true);
-    W->sv.recStart(s);
+    W->sv.recListen(s, REC_LINE, true);
+    W->sv.recStart(s, REC_LINE);
     render(seconds);
     W->sv.recStop();
     render(0.05);

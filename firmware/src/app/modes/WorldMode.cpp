@@ -4,10 +4,10 @@
 
 #include "app/Fmt.h"
 #include "app/Harmony.h"
+#include "app/Hears.h"
 #include "app/Mover.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
-#include "engines/Registry.h"
 #include "worlds/Registry.h"
 
 namespace app {
@@ -120,10 +120,7 @@ bool WorldMode::rides() const {
 }
 
 // Its sounds are found by listening, so a World that plays it may hear it too
-bool WorldMode::finds(int lane) const {
-    const engines::EngineDesc* const d = engines::find(p_.project().sounds[lane].engine);
-    return d && d->flags & engines::kReadsStrip;
-}
+bool WorldMode::finds(int lane) const { return playsHeard(p_.project(), lane); }
 
 // C2's coupling order: a slot never hears a lane that it or a higher slot plays
 int WorldMode::hearable(int slot, int from, int dir) const {

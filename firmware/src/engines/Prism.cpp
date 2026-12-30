@@ -2103,6 +2103,8 @@ DBOY_COLD const char* needs(const int16_t* v, int p) {
         case STACK_MIX: return !wt ? "WAVETABLE MODEL" : v[STACK] >= 2 ? nullptr : "STACK";
         case FDECAY: return v[FENV] || v[ENV_TIMB] || (v[F2_TYPE] && v[F2_ENV]) ? nullptr : "ENV";
         case ATK_CURVE: return v[ATTACK] > 0 ? nullptr : "ATTACK";
+        case DECAY: return dsp::decayNeeds(v[SUSTAIN]);
+        case RELEASE: return v[GATE] ? nullptr : v[SUSTAIN] <= 0 ? "SUSTAIN OR GATE" : nullptr;
         case GATE: return v[SUSTAIN] <= 0 ? nullptr : "SUSTAIN AT 0";
         case F2_CUT:
         case F2_RESO:

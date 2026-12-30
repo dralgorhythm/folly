@@ -163,7 +163,7 @@ int main() {
     g.plays = "................";
     constexpr int kHeard = 3;
     p.ui->turn(0, -200);
-    ok(!p.pj->hears && p.ui->recSettings().source == REC_LINE, "HEARS begins at LINE IN");
+    ok(!p.pj->hears && p.ui->recFrom() == REC_LINE, "HEARS begins at LINE IN");
     p.ui->turn(1, -20), p.ui->turn(1, 4), p.ui->turn(4, 2);
     ok(p.pj->lineGain == 4 && p.pj->lineSide == 2, "GAIN and INPUT are the song's");
     p.ui->turn(1, -20), p.ui->turn(4, -2);
@@ -187,10 +187,10 @@ int main() {
     ok(p.pj->hears == kHeard + 1, "HEARS is lane 4: " + std::to_string(p.pj->hears));
     p.run(2.0);
     p.ui->turn(0, 200);
-    ok(p.ui->recSettings().source == REC_FOLLY && p.pj->hears == kHeard + 1, "FOLLY leaves the song's own as it was");
+    ok(p.ui->recFrom() == REC_FOLLY && p.pj->hears == kHeard + 1, "FOLLY leaves the song's own as it was");
     p.ui->turn(0, -1);
     p.ui->turn(0, -6);
-    ok(p.pj->hears == kHeard + 1 && p.ui->recSettings().source == REC_LANE, "and back to the lane");
+    ok(p.pj->hears == kHeard + 1 && p.ui->recFrom() == REC_LANE, "and back to the lane");
     makeSound(p.pj->sounds[kHeard], core::unit::Drum, engines::paramsOf);
     p.pj->sounds[kHeard].mute = 0;
     Ground& gr = p.pj->grounds[p.tp->pat];

@@ -118,6 +118,14 @@ struct Rig {
     }
 };
 
+// As RecordMode::keepTake
+bool writes(Spread& s, Project& pj, SliceMap& m, const Beat& b, int bars, int swing) {
+    if (!s.fits(pj, bars)) return false;
+    s.place((uint32_t)b.take.size(), bars, swing);
+    for (int g = 0; g < cap::kGrounds; ++g) s.write(pj, m, g);
+    return true;
+}
+
 void asItWas(int swing) {
     const std::string name = "swing " + std::to_string(swing) + ": ";
     const Beat b = beat(swing);
@@ -138,7 +146,7 @@ void asItWas(int swing) {
         defaultSampler(r.pj->sounds[s.lane[k]].params);
         audio::sounds::pagesOf(r.pj->sounds[s.lane[k]])[lanePageIndex(PG_SMP)][0] = (int16_t)r.sample;
     }
-    ok(s.write(*r.pj, *m, (uint32_t)b.take.size(), b.bars, swing), name + "written");
+    ok(writes(s, *r.pj, *m, b, b.bars, swing), name + "written");
     const std::vector<float> out = r.play(3 * (int)b.take.size() + 4096);
     // The second time round, against the take, sixteenth by sixteenth. A tick falls between two samples, so what is
     // compared is the mean of eight: a hiss a sample late is no fault.
@@ -183,7 +191,7 @@ void lanes() {
     SliceMap* m = sliceMapFor(*r.pj, r.sample);
     memcpy(was.get(), r.pj.get(), sizeof *was);
     if (g.nLocks > cap::kGroundLocks - s.n)
-        ok(!s.write(*r.pj, *m, (uint32_t)b.take.size(), 2, 0) && !memcmp(was.get(), r.pj.get(), sizeof *was),
+        ok(!writes(s, *r.pj, *m, b, 2, 0) && !memcmp(was.get(), r.pj.get(), sizeof *was),
            "no room for its locks: nothing changes");
 }
 
@@ -203,7 +211,7 @@ void tooLong() {
         SliceMap* m = sliceMapFor(*r.pj, r.sample);
         std::unique_ptr<Project> was{new Project};
         memcpy(was.get(), r.pj.get(), sizeof *was);
-        const bool goes = bars <= Spread::kBarsMost, went = s.write(*r.pj, *m, (uint32_t)b.take.size(), bars, 0);
+        const bool goes = bars <= Spread::kBarsMost, went = writes(s, *r.pj, *m, b, bars, 0);
         ok(s.lanes == 3 && goes == went && goes == s.fits(*was, bars), std::to_string(bars) + " bars on three lanes");
         if (!goes) ok(!memcmp(was.get(), r.pj.get(), sizeof *was), std::to_string(bars) + " bars: nothing changes");
     }
