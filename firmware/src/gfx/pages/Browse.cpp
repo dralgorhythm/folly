@@ -166,7 +166,7 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         return;
     }
     const int n = ui.browseCount(), sel = ui.browseIdx();
-    const bool sm = ui.isSamplerPart(ui.part());
+    const bool sm = ui.browse().ofSamples();
     const Project& pj = ui.project();
     const SampleLib& lib = ui.samples();
     auto sleeveOf = [&](int idx, Sleeve& s) {
@@ -181,6 +181,16 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             s.sub.add(roleDesc((uint8_t)h->role).name).add("  ").add(engineName(h->sound.engine));
             if (it == ui.browseAltOn()) s.tag.add(ui.browseKitWaiting() ? "AT THE BAR" : "ON");
             s.on = it == ui.browseAltOn() && !ui.browseKitWaiting();
+        } else if (ui.browse().yours()) {
+            if (it < 0) return false;
+            s.role = presetRole(it);
+            s.name = presetName(it);
+            s.sub.add(roleDesc((uint8_t)s.role).name).add("  ").add(engineName(presetEngine(it)));
+            for (int k = 0; k < kSounds; ++k)
+                if (ui.browseOn(k, it)) {
+                    s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1);
+                    s.on = true;
+                }
         } else if (ui.browseKits()) {
             s.kind = 2;
             s.name = ui.browseKitName(it);

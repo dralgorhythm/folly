@@ -15,7 +15,8 @@ A preset's number is its **id**. Songs store it, so it never changes meaning and
 | 500-596 | `content/presets2` | the same | the second round |
 | 800-879 | `content/prism` | `tools/prism_presets.py` | PRISM's own |
 | 900-999 | in the firmware | `app/Params.cpp` | the engines' built-in rows. Never a card file's |
-| 1000-32000 | the card only | SAVE on the panel, `tools/prs.py new` | the player's |
+| 1000-19999 | the card only | SAVE on the panel, `tools/prs.py new` | the player's |
+| 20000-32000 | the card only | SAVE on a sampler lane, or on a sample in SOUNDS or FILES | the player's, a sample with its knobs |
 | 32001-32024 | `content/engines` | `tools/engine_presets.py` from `presets.json` | BOW's |
 | 32025-32048 | `content/engines` | `tools/engine_presets.py` | sounds for the empty places of the shelf (short dark percussion and chords, short bright leads), none on PRISM |
 | 32073-32080 | `content/engines` | `tools/engine_presets.py` | what FM's BEND, IDX HOLD and KEY IDX and METAL's VEL BRIGHT do |
@@ -49,7 +50,11 @@ Copy a `.PRS` into `/MY FOLLY/PRESETS` on the card and restart. The panel's SAVE
 - **A sound brings its own movers** (MOD): its waves, and VEL, VALUE, WHEEL and TOUCH, in place of the last sound's. A mover on a World or the bar is the song's: it stays on the lane and is not saved with a preset. In `presets.json` a preset lists them under `movers`, as a card kit does; `card_kits.py check` fails one nobody hears.
   A preset that has movers is 320 bytes, one that has none 256.
 - **Bad files are skipped, not trusted**: size, magic, version, checksum, id, engine, role, voices, name, file name. A message at start-up counts them. A sound for an engine this build lacks (CATHODE was 1) is skipped the same way. Two files with one id: the smaller file name wins. A bus error while reading writes no index, so the next start reads everything again.
-- **Saving** (SHIFT + OK, three bars, on a sound page or SOUNDS): NEW takes the next of the player's numbers; REPLACE rewrites one of the player's own where it lies, through a journal, and asks twice. Not saved: step locks, chords, the lane's level.
+- **A sampler lane's sound** is the same file with the sampler as its engine: its 56 knobs and MASTER, a byte each, then the sample's name as a song has it. The SLICE page is left at its defaults, as slices are the song's. A Folly from before 1.3
+  skips the file, and as these numbers are their own range, it gives none of them to a new sound.
+- **YOURS**, left of ALL on SOUNDS' first knob, lists the player's own on any lane, the newest first; loading one brings its engine. Deleting takes the `.PRS` and never the WAV; no song loses anything, as a song holds a sound's values. The last one
+  deleted is kept in memory, and UNDO writes it again under its number.
+- **Saving** (PRINT + OK, on a sound page or SOUNDS): NEW takes the next of the player's numbers; REPLACE rewrites one of the player's own where it lies, through a journal, and asks twice. Not saved: step locks, chords, the lane's level.
 
 ## Wavetables
 

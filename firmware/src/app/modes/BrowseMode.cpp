@@ -24,13 +24,14 @@
 
 namespace app {
 
+bool BrowseMode::ofSamples() const { return !yours_ && p_.isSamplerPart(p_.curSound()); }
+
 int BrowseMode::catCount() const {
-    return p_.isSamplerPart(p_.curSound()) ? (p_.samples().catCount > 0 ? p_.samples().catCount : 1)
-                                           : 1 + soundRoleCount();
+    return ofSamples() ? (p_.samples().catCount > 0 ? p_.samples().catCount : 1) : 1 + soundRoleCount();
 }
 
 const char* BrowseMode::catName(int c) const {
-    if (p_.isSamplerPart(p_.curSound())) return p_.samples().catCount > 0 ? p_.samples().cats[c] : "ALL";
+    if (ofSamples()) return p_.samples().catCount > 0 ? p_.samples().cats[c] : "ALL";
     return c <= 0 ? "ALL" : roleDesc((uint8_t)soundRoleAt(c - 1)).name;
 }
 
@@ -42,9 +43,10 @@ bool BrowseMode::any(int cat) const {
 }
 
 void BrowseMode::show(int id) {
+    if (files_ || kits_ || alts_ || ofSamples()) return;
     const int at = presetPlaceOf(id);
     if (rows().rowOf(at) < 0) eng_ = cat_ = asked_ = 0;
-    if (const int row = rows().rowOf(at); row >= 0) idx_ = row;
+    if (const int row = rows().rowOf(at); row >= 0) idx_ = yours_ ? rows().count() - 1 - row : row;
 }
 
 void BrowseMode::emptyLine(Text& why, Text& todo) const {
@@ -53,7 +55,12 @@ void BrowseMode::emptyLine(Text& why, Text& todo) const {
         todo.add("TURN THE FIRST KNOB RIGHT");
         return;
     }
-    if (!p_.isSamplerPart(p_.curSound())) {
+    if (yours_ && !cat_) {
+        why.add("NOTHING OF YOURS YET");
+        todo.add(GLYPH_KEEP " + " GLYPH_OK " KEEPS A SOUND");
+        return;
+    }
+    if (!ofSamples()) {
         why.add("NO SOUNDS HERE");
         return;
     }
@@ -70,8 +77,8 @@ const SampleRows& BrowseMode::rows() const {
     static_assert(soundRoleCount() < kMaxSampleCats, "rowsCats_ has a bit for each");
     static_assert(kPresetCap + kPresetBuiltins <= kMaxSamples, "SampleRows has a bit for each");
     const SampleLib& lib = p_.samples();
-    const bool smp = p_.isSamplerPart(p_.curSound());
-    const int now[4] = {smp, cat_, smp ? srole_ : eng_, smp ? lib.count : (int)presetsStamp()};
+    const bool smp = ofSamples();
+    const int now[4] = {yours_ ? 2 : smp, cat_, smp ? srole_ : eng_, smp ? lib.count : (int)presetsStamp()};
     if (!memcmp(now, rowsOf_, sizeof now)) return rows_;
     memcpy(rowsOf_, now, sizeof now);
     rowsCats_.reset();
@@ -79,7 +86,9 @@ const SampleRows& BrowseMode::rows() const {
         const UnitId e = engineFilter();
         rows_.make(presetCount(), [&](int k) {
             const PresetRow p = presetRowAt(k);
-            if (e != core::kNoUnit && p.engine != e) return false;
+            if (yours_ ? presetOwner(p.id) != PresetOwner::Player
+                       : p.engine == core::unit::Sampler || (e != core::kNoUnit && p.engine != e))
+                return false;
             const int cat = soundRoleIndex(p.role) + 1;
             rowsCats_[(size_t)cat] = true;
             return cat_ == 0 || cat == cat_;
@@ -269,6 +278,60 @@ void BrowseMode::clearKit() {
     p_.dirty();
 }
 
+// A song has a sound's values, not its file: none loses anything.
+void BrowseMode::clearOwn() {
+    const uint32_t now = p_.clock().nowMs();
+    const int id = item(idx_);
+    if (id < 0) {
+        p_.say(Toast::NothingToClear);
+        return;
+    }
+    if (ask_ != id || (int32_t)(now - askUntil_) >= 0) {
+        ask_ = id;
+        askUntil_ = now + kAskMs;
+        p_.say(Toast::TakeAgain, presetName(id));
+        p_.dirty();
+        return;
+    }
+    ask_ = -1;
+    Str<24> name;
+    name.add(presetName(id));
+    p_.card().busy(Toast::Deleting);
+    const PresetDrop r = presetDrop(id);
+    if (r == PresetDrop::Gone) {
+        ownGone_ = true;
+        ownGoneAt_ = p_.undoing().newest();
+        hasGone_ = false;
+        heardN_ = 0;
+        p_.say(Toast::KitDeleted, name.c_str());
+    } else p_.say(r == PresetDrop::Unread ? Toast::PresetUnreadable : p_.cardFailure());
+    p_.dirty();
+}
+
+bool BrowseMode::ownBack() {
+    // something was done since, and UNDO is for that
+    ownGone_ = ownGone_ && presetCanBack();   // the card has been out since
+    if (!ownGone_ || ownGoneAt_ != p_.undoing().newest()) return false;
+    p_.card().busy(Toast::Saving);
+    const int id = presetBack();
+    if (id < 0) {
+        p_.say(p_.cardFailure());
+        return true;
+    }
+    ownGone_ = false;
+    show(id);
+    p_.say(Toast::KitBack, presetName(id));
+    p_.dirty();
+    return true;
+}
+
+int BrowseMode::shownSample() {
+    if (files_) return dig_.shown();
+    if (kits_ || alts_ || !ofSamples()) return -1;
+    const int it = item(idx_);
+    return it == p_.laneSample(p_.curLaneIndex()) ? -1 : it;
+}
+
 bool BrowseMode::kitBack() {
     if (!hasGone_) return false;
     hasGone_ = false;
@@ -409,8 +472,9 @@ int BrowseMode::count() const {
 int BrowseMode::item(int row) const {
     if (files_) return -1;
     if (kits_ || alts_) return row >= 0 && row < count() ? row : -1;
+    if (yours_) return presetIdAt(rows().at(rows().count() - 1 - row));   // the newest first
     const int at = rows().at(row);
-    return p_.isSamplerPart(p_.curSound()) ? at : presetIdAt(at);
+    return ofSamples() ? at : presetIdAt(at);
 }
 
 bool BrowseMode::sounds() const { return list() && !p_.isSamplerPart(p_.curSound()); }
@@ -592,7 +656,7 @@ void BrowseMode::fix() {
 void BrowseMode::open(bool kits) {
     if (kits) {
         open();
-        setBank(-2);
+        setBank(-3);
         return;
     }
     varyOver();
@@ -605,6 +669,7 @@ void BrowseMode::open(bool kits) {
     srole_ = 0;
     kits_ = false;
     alts_ = false;
+    yours_ = false;
     if (files_) dig_.shut();
     files_ = false;
     heardN_ = 0;
@@ -632,8 +697,7 @@ void BrowseMode::catMove(int dir) {
     if (to < 0 || to >= catCount()) return;
     cat_ = asked_ = to;
     idx_ = 0;
-    if (!p_.isSamplerPart(p_.curSound())) return;
-    if (!p_.samples().count) return;
+    if (!ofSamples() || !p_.samples().count) return;
     Panel::Pick p = p_.pickAt(p_.curLaneIndex(), -1);
     const int now = p.own;
     p_.browser().setSoundsFolder(p.lane, cat_, now);   // not the sound page's, which names what the lane plays
@@ -659,6 +723,16 @@ void BrowseMode::preview() {
     if (kits_ || alts_) return;
     const int it = item(idx_);
     if (it < 0) return;
+    if (yours_ && (p_.isSamplerPart(p_.curSound()) || presetEngine(it) == core::unit::Sampler)) {
+        // a trial needs a synth's sound on a synth lane: a sample is heard by itself
+        p_.previewPending_ = -1;
+        heardN_ = 0;
+        bool unread = false;
+        const int sample = presetEngine(it) == core::unit::Sampler ? presetPlays(it, unread) : -1;
+        if (sample < 0) return;
+        if (const ToastMsg why = p_.browser().auditionSoon(sample)) p_.say(why);
+        return;
+    }
     if (p_.isSamplerPart(p_.curSound())) {
         p_.browser().remember(it);
         if (const ToastMsg why = p_.browser().auditionSoon(it)) p_.say(why);
@@ -760,9 +834,9 @@ void BrowseMode::varyOver() {
 void BrowseMode::load() {
     const int it = item(idx_);
     if (it < 0) {
-        p_.say(!p_.isSamplerPart(p_.curSound()) ? Toast::NoPresetsHere
-                   : !p_.samples().count        ? Toast::NoSamplesOnCard
-                                                : Toast::ShiftForSynth);
+        p_.say(!ofSamples()              ? Toast::NoPresetsHere
+                   : !p_.samples().count ? Toast::NoSamplesOnCard
+                                         : Toast::ShiftForSynth);
         return;
     }
     if (p_.transport().songKit.on) {
@@ -774,7 +848,7 @@ void BrowseMode::load() {
         return;
     }
     Project& pj = p_.project();
-    if (p_.isSamplerPart(p_.curSound())) {
+    if (ofSamples()) {
         const int li = p_.curLaneIndex();
         const int was = p_.laneSample(li);
         if (!p_.setLaneSample(li, it)) return;
@@ -804,15 +878,17 @@ void BrowseMode::load() {
 }
 
 int BrowseMode::bankNow() const {
-    return files_ ? -3 : kits_ ? -2 : alts_ ? -1 : p_.isSamplerPart(p_.curSound()) ? srole_ : eng_;
+    return files_ ? -4 : kits_ ? -3 : alts_ ? -2 : yours_ ? -1 : p_.isSamplerPart(p_.curSound()) ? srole_ : eng_;
 }
 
 void BrowseMode::setBank(int to) {
     const bool smp = p_.isSamplerPart(p_.curSound());
-    if (files_ && to != -3) dig_.shut();
-    files_ = to == -3;
-    kits_ = to == -2;
-    alts_ = to == -1;
+    if (files_ && to != -4) dig_.shut();
+    files_ = to == -4;
+    kits_ = to == -3;
+    alts_ = to == -2;
+    yours_ = to == -1;
+    ask_ = -1;
     if (files_) {
         dig_.open();
         return;
@@ -825,11 +901,14 @@ void BrowseMode::setBank(int to) {
     }
     if (kits_) {
         keepNamed();
-        ask_ = -1;
         idx_ = kitOn_ >= 0 ? clampi(rowOf(kitOn_), 0, count() - 1) : 0;
         return;
     }
-    (smp ? srole_ : eng_) = to;   // back from KITS: ALL
+    if (yours_) {
+        cat_ = idx_ = 0;
+        return;
+    }
+    (smp ? srole_ : eng_) = to;   // back from YOURS: ALL
     cat_ = any(asked_) ? asked_ : 0;   // asked_ stays for the next stop that has it
     idx_ = 0;
 }
@@ -847,7 +926,7 @@ void BrowseMode::bindings(Bind b[8]) const {
     setBind(b, 4, Scroll);
     setBind(b, 5, Scroll3);
     setBind(b, 6, sounds() ? Bright : BrowseOk);
-    setBind(b, 7, sounds() ? (p_.ps.knobKey ? Vary : Length) : kits_ || alts_ ? BrowsePreview : LaneRole);
+    setBind(b, 7, sounds() ? (p_.ps.knobKey ? Vary : Length) : kits_ || alts_ || yours_ ? BrowsePreview : LaneRole);
 }
 
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
@@ -943,7 +1022,17 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
             default: break;
         }
     switch (bd.id) {
+        case BrowsePreview:
+            c.label.add(GLYPH_RING " + " GLYPH_OK);
+            c.value.add("DELETES IT");
+            c.ro = true;
+            return true;
         case Bank:
+            if (yours_) {
+                c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE");
+                c.value.add("YOURS");
+                return true;
+            }
             if (p_.isSamplerPart(part)) {
                 c.label.add("ROLE");
                 c.value.add(srole_ <= 0 ? "ALL" : roleDesc((uint8_t)soundRoleAt(srole_ - 1)).name);
@@ -953,7 +1042,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
             c.value.add(eng_ <= 0 ? "ALL" : engineName(engineFilter()));
             return true;
         case Category:
-            c.label.add(p_.isSamplerPart(part) ? "CATEGORY" : "ROLE");
+            c.label.add(ofSamples() ? "CATEGORY" : "ROLE");
             c.value.add(catName(cat_));
             return true;
         case BrowseLane:
@@ -1036,7 +1125,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
         case Bank: {
             const int was = bankNow();
             const int to =
-                clampi(was + sg, -3, p_.isSamplerPart(p_.curSound()) ? soundRoleCount() : presetEngineCount());
+                clampi(was + sg, -4, p_.isSamplerPart(p_.curSound()) ? soundRoleCount() : presetEngineCount());
             if (to != was) setBank(to);
             return true;
         }
@@ -1104,7 +1193,7 @@ bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case FileScroll3: return dig_.place(value, lo, hi);
         case Bank:
             value = bankNow();
-            lo = -3;
+            lo = -4;
             hi = p_.isSamplerPart(p_.curSound()) ? soundRoleCount() : presetEngineCount();
             return true;
         case Category:
@@ -1170,9 +1259,11 @@ bool BrowseMode::key(Key k) {
         case Key::Clear:
             if (files_) dig_.clear();
             else if (kits_) clearKit();
+            else if (yours_) clearOwn();
             else return false;
             return true;
-        case Key::SongK: return !p_.ps.shift && ((kits_ && kitBack()) || (files_ && dig_.back()));
+        case Key::SongK:
+            return !p_.ps.shift && ((kits_ && kitBack()) || (files_ && dig_.back()) || (yours_ && ownBack()));
         default: return false;
     }
 }
