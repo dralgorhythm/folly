@@ -37,7 +37,8 @@ OK sets the lane's TRIM so that the take is as loud as it was heard, with LEVEL 
 it to 1 dB). A take of a lane is made before that lane's LEVEL and MAIN, so it goes round there, through them and the song's mix, and the kept one's TRIM allows for that
 lane's LEVEL. Until it is kept or dropped Folly hears that lane, wherever HEARS is turned. With the sample list full, or too little memory for the bars, REC does not start.
 
-A take is saved as `Sample/REC/RECnnnn.wav` and read back before it counts as saved. If that fails it stays in memory only, named UNSAV01 and on, and
+A take plays from memory as soon as it is kept, and its file, `Sample/REC/RECnnnn.wav`, is written behind it and read back, some 4 KB a piece between other work
+(`Card::takeSome`); the song that names it is kept after that. If it fails the take stays in memory only, named UNSAV01 and on, says why, and
 is written before the next save, the next load, or at the first STOP after a card is put back (`Card::keepLateTakes`). A power-off before that loses
 it, and so does a load with no card.
 

@@ -90,13 +90,13 @@ class Card {
     // the sample just refused as Full, once nothing is left to evict, would fit without the top
     bool fitsWithoutTop() const { return top_ && refused_ <= cacheFrames_ - cacheUsed_; }
     uint32_t movedAt() const { return movedAt_; }   // HAL_GetTick when a sample last came, went or moved
-    // A recording in the lent memory becomes a sample, saved if there is a card. Returns its number, or -1.
+    // A recording in the lent memory becomes a sample, its number returned, or -1. takeSome writes its file.
     int keepRecording(app::SampleLib& lib, uint32_t frames, uint32_t rate);
     // Writes the takes that did not reach the card; returns how many still wait. `anew`: only if the card was started
     // again since the last try (or a full card would be filled at every STOP).
     bool hasLateTakes(const app::SampleLib& lib, bool anew = false) const;
     int keepLateTakes(app::SampleLib& lib);
-    int lastSaveError() const { return saveError_; }   // 0: the last take reached the card
+    int lastSaveError() const { return saveError_; }   // 0: the last take reached the card, or is on its way
 
     // held open for audio::WaveBanks; nullptr: none
     storage::NpkSource* openBanks();
@@ -153,6 +153,10 @@ class Card {
     // `stays`: nobody writes to `pj`, so it isn't copied at once. Call packRest() before reusing its memory.
     bool beginKeep(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib, bool stays = false);
     void packRest();
+    // The last take's file, 4 KB a call: as keepSome. Idle too while it waits for the card's check. Failed: it is one
+    // of the late takes.
+    Keep takeSome(bool now = false);
+    bool takeGoes() const;
     bool packing() const;
     // what keepSome does next: 0 nothing, 1 packs, 2 and 3 look at the files, 4 reads the last one, 5 opens, 6 writes 4
     // KB or closes, 7 reads back
@@ -206,8 +210,9 @@ class Card {
 
    private:
     void allocate();
-    bool writeWav(const char* path, const int16_t* data, uint32_t frames, uint32_t rate);
-    bool writeTake(const app::SampleLib& lib, app::SampleItem& it);
+    bool beginTake(app::SampleLib& lib, int i);
+    void letGoTake(int why);
+    bool finishTake();
     // `cut`: a longer one gives its first `capacity` frames instead of Full.
     Load beginRead(const app::SampleLib& lib, int i, int16_t* out, size_t capacity, bool cut);
     Load readMore();   // for kReadMs
