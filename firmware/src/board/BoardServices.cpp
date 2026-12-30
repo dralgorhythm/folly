@@ -486,6 +486,9 @@ class BoardServices : public app::Services {
     app::FilesRead readFolder(app::FileRows& rows) override { return board::card.readFolder(rows); }
     bool lookAt(const char* path, app::FileLook& out) override { return board::card.fileLook(path, out); }
     int sampleAt(const char* path, bool stay) override { return samples->fileAt(path, stay); }
+    bool songUse(int at, const char* key, app::SongUse& out) override { return board::card.songUse(at, key, out); }
+    app::FilesRead dropFile(const char* path, bool now) override { return board::card.dropFile(path, now); }
+    void hideFile(const char* path, bool on) override { samples->hide(path, on); }
     int64_t bytesLeft() override { return board::card.bytesLeft(); }
     app::Toast cardProblem() override {   // the fault itself goes to NEMDIAG
         return board::card.problem();

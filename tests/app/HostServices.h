@@ -464,6 +464,26 @@ class HostServices : public app::Services {
         return true;
     }
     int sampleAt(const char* path, bool stay) override { return lib && !pulled ? lib->fileAt(path, stay) : -1; }
+    std::vector<app::SongUse> songUses;   // what each place says of any sample
+    bool songUse(int at, const char*, app::SongUse& out) override {
+        if (at >= (int)songUses.size()) return false;
+        out = songUses[(size_t)at];
+        return true;
+    }
+    bool dropWaits = false, dropFails = false;
+    std::vector<std::string> dropped;
+    app::FilesRead dropFile(const char* path, bool now) override {
+        const HeapOpen own;
+        if (dropWaits && !now) return app::FilesRead::More;
+        if (dropFails || pulled) return app::FilesRead::Failed;
+        dropped.push_back(path);
+        for (size_t i = moreFiles.size(); i-- > 0;)
+            if (!strcasecmp(moreFiles[i].c_str(), path)) moreFiles.erase(moreFiles.begin() + (long)i);
+        return app::FilesRead::Whole;
+    }
+    void hideFile(const char* path, bool on) override {
+        if (lib) lib->hide(path, on);
+    }
     int64_t bytesLeft() override { return cardLeft; }
     app::Toast cardFault = app::Toast::None;
     app::Toast cardProblem() override { return cardFault; }

@@ -13,6 +13,13 @@ struct FileLook {
     uint8_t bits = 0, channels = 0;
 };
 
+// One of the songs on the card, both its saves and what was left of it, asked whether it names a sample.
+struct SongUse {
+    char name[16] = "";   // of the save that does
+    uint8_t song = 0;   // the places of one song say the same
+    bool uses = false, unread = false;
+};
+
 enum class FilesRead : uint8_t { More, Whole, Failed };
 
 // The card as folders and files (FILES on SOUNDS). A path runs from the card's root, with no "/" before it. Main loop
@@ -26,6 +33,11 @@ class CardFiles {
     virtual FilesRead readFolder(FileRows& rows) { return FilesRead::Failed; }
     virtual bool lookAt(const char* path, FileLook& out) { return false; }
     virtual int sampleAt(const char* path, bool stay) { return -1; }   // SampleLib::fileAt
+    // By the sample's key in a song's file. False: no song has the place `at`, nor any after it
+    virtual bool songUse(int at, const char* key, SongUse& out) { return false; }
+    // Deletes a file. More: not yet, as the card is still being checked or the file is read; `now` waits for the check
+    virtual FilesRead dropFile(const char* path, bool now) { return FilesRead::Failed; }
+    virtual void hideFile(const char* path, bool on) {}   // SampleLib::hide
     virtual int64_t bytesLeft() { return -1; }   // on the card; -1: not known yet
 };
 

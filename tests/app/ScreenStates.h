@@ -1143,6 +1143,16 @@ inline const ScreenStateList& screenStates() {
         // a project with no kit has no ALTERNATES: the page says so
         {"browse-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); }},
         {"browse-files", [](Rig& r) { filesPage(r); }},
+        {"browse-files-used", [](Rig& r) {
+             filesPage(r);
+             r.sv.songUses.assign(1, SongUse());
+             strcpy(r.sv.songUses[0].name, "PAPER TRAM");
+             r.sv.songUses[0].uses = true;
+             r.key(Key::Right);
+             filesTick(r, 20);
+             r.markedKey(Key::Clear);
+             filesTick(r, 20);
+         }},
         {"browse-files-folder", [](Rig& r) { filesPage(r); r.key(Key::Left); r.key(Key::Left); r.key(Key::Left); filesTick(r, 3); }},
         {"browse-no-lead", [](Rig& r) {
              r.ui->layerDown(7); r.ui->layerUp(7); r.key(Key::PartK);

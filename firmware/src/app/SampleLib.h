@@ -63,6 +63,7 @@ struct SampleLib {
     // A file by its path from the card's root, which begins with no "/": its place in the list. One not listed joins it
     // with `stay`, else it takes a shown place until the call after next. -1: no room, or the path is too long.
     int fileAt(const char* path, bool stay);
+    void hide(const char* path, bool on);   // a file about to be deleted: no lane may play it
     static bool keyOfFile(const char* path, char (&key)[kSamplePathMax]);   // false: too long
     uint32_t shows = 0;   // counts the shown ones
     // Whether the card has a key that begins with "/": those are never in the list by themselves. Unset: no

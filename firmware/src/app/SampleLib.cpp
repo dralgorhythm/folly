@@ -261,6 +261,11 @@ bool SampleLib::keyOfFile(const char* path, char (&key)[kSamplePathMax]) {
     return true;
 }
 
+void SampleLib::hide(const char* path, bool on) {
+    char key[kSamplePathMax];
+    if (const int i = keyOfFile(path, key) ? find(key) : -1; i >= 0) items[i].gone = on;
+}
+
 int SampleLib::fileAt(const char* path, bool stay) {
     char key[kSamplePathMax];
     if (!keyOfFile(path, key)) return -1;

@@ -4972,7 +4972,43 @@ static void testFiles() {
     lib->keyOf(pj->sounds[1].params[0], key, sizeof key);
     CHECK(!strcmp(key, "/MUSIC/kicks/Deep.wav"));
     CHECK(board::card.ensureLoaded(*lib, pj->sounds[1].params[0]) == board::Card::Load::Ok);
-    CHECK(f_unlink("MUSIC/kicks/Deep.wav") == FR_OK);
+    // who names it: both saves of a song, one of them older; damage is said
+    app::SongUse use;
+    const auto users = [&](const char* of) {
+        std::string all;
+        for (int at = 0; board::card.songUse(at, of, use); ++at) {
+            if (use.uses) all += std::to_string(use.song) + ":" + use.name + " ";
+            if (use.unread) all += std::to_string(use.song) + "? ";
+        }
+        return all;
+    };
+    const std::string one = "1:" + std::string(pj->name) + " ";
+    CHECK(users("/music/KICKS/deep.wav") == one && users("/MUSIC/top.wav").empty() && users("Deep.wav").empty());
+    const int sample = pj->sounds[1].params[0];
+    pj->sounds[1].params[0] = 0;
+    CHECK(board::card.saveSlot(1, *pj, *lib));
+    CHECK(users("/MUSIC/kicks/Deep.wav") == one);   // the save before
+    pj->sounds[1].params[0] = (int16_t)sample;
+    ++pj->bpm;
+    CHECK(board::card.saveSlot(1, *pj, *lib));
+    putFile("MY FOLLY/KEPT.DBP", {1, 2, 3});
+    CHECK(users("/MUSIC/kicks/Deep.wav").find(one) == 0 && users("/MUSIC/top.wav").find("? ") != std::string::npos);
+    CHECK(f_unlink("MY FOLLY/KEPT.DBP") == FR_OK);
+    // deleted, but never before the card has been checked
+    start();
+    CHECK(board::card.dropFile("MUSIC/top.wav", false) == app::FilesRead::More);
+    FILINFO there;
+    CHECK(f_stat("MUSIC/top.wav", &there) == FR_OK);
+    while (board::card.checkSome(2)) {}
+    CHECK(board::card.dropFile("MUSIC/top.wav", false) == app::FilesRead::Whole);
+    CHECK(f_stat("MUSIC/top.wav", &there) == FR_NO_FILE);
+    FIL held;
+    CHECK(f_open(&held, "MUSIC/kicks/Third.wav", FA_READ) == FR_OK);
+    CHECK(board::card.dropFile("MUSIC/kicks/Third.wav", false) == app::FilesRead::More);
+    CHECK(board::card.dropFile("MUSIC/kicks/Third.wav", true) == app::FilesRead::Failed);
+    f_close(&held);
+    CHECK(board::card.dropFile("MUSIC/kicks/Third.wav", true) == app::FilesRead::Whole);
+    CHECK(board::card.dropFile("MUSIC/kicks/Deep.wav", true) == app::FilesRead::Whole);
     start();
     CHECK(board::card.samplesMissing(1, false, *lib) == 1);
     CHECK(board::card.loadSlot(1, *pj, *scratch, *lib, missing) && missing == 1);

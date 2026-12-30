@@ -125,6 +125,8 @@ bool readHeader(ByteSource& in, FileHeader& h);   // checks magic, version, size
 void headerInfo(const FileHeader& h, SlotInfo& out);
 // What ProjectReader::missing() will say, from the file's start. Reads SMPL alone and checks no CRC. 0: no song too.
 int samplesMissing(ByteSource& in, const SampleLib& lib);
+// Whether a song's or a kit's file, from its start, names a sample by this key. False in `whole`: it does not read
+bool namesSample(ByteSource& in, const char* key, char (&name)[16], bool& whole);
 
 bool packMore(ProjectPack& pack, const Project& pj, const SampleLib* lib);
 using ProjectHeader = FileHeader;   // what the slot list reads

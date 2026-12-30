@@ -398,7 +398,7 @@ With a little {{knob:WORLD RUNS/MISCHIEF}}, no two bars are quite alike.
 
 {{worlds}}
 
-> About Aftershock: Like Owls and Pawnshop, it makes no sound without a lane to listen to. It starts on the first lane that plays; {{knob:WORLD RUNS/HEARS}} moves it to another. Each hit comes back as a run of answers, and {{knob:WORLD/PART}} picks which ones your lane plays: the `FIRST`, the `SECOND`, or the `TAIL`, every one after those.
+> About Aftershock: Like Owls and Pawnshop, it makes no sound without a lane to listen to. It starts on the first lane that plays; {{knob:WORLD RUNS/HEARS}} moves it to another. Each hit comes back as a run of answers, and {{knob:WORLD/PART}} picks which ones your lane plays: the `FIRST`, the `SECOND`, or the `TAIL`, all the rest.
 
 > About Switchyard: It has no hits of its own. A lane that goes in plays its own steps, in the order the trams stand. To put all the drums on at once, without waiting for the bar line, hold {{key:WORLD}} and tap them.
 
@@ -480,7 +480,9 @@ The big one is what you hear, ringed in amber while on trial.
 - `ALTERNATES` offers other sounds for the same job, picked to suit the kit.
 
 ### Any file on the card
-Turn the first knob left past `KITS` for `FILES`: the card's folders, as a computer shows them. Stop on a WAV to hear it. {{key:OK}} opens a folder, or puts the WAV on the lane, a synth lane too. `FOLDER` goes up to the left and in to the right, and `LETTER` to the next letter. The song plays the file from where it is, so don't move it.
+Turn the first knob left past `KITS` for `FILES`: the card's own folders. Stop on a WAV to hear it. {{key:OK}} opens a folder, or puts the WAV on the lane, a synth lane too. `FOLDER` goes up to the left and in to the right, and `LETTER` to the next letter. The song plays the file from where it is, so leave it there.
+
+To delete a WAV, hold {{key:CLEAR}} and press {{key:OK}}. Folly looks for what else plays it; {{key:OK}} again deletes it. {{key:UNDO}} brings it back until you leave `FILES`.
 
 ### Save your own
 - **A sound**: on {{key:SOUNDS}} or any sound page, hold {{key:PRINT}} and press {{key:OK}}. {{key:OK}} again saves it as `Paper Bass`, after the song. Yours is replaced, after another press; `SAVE AS` makes a new one.
@@ -889,7 +891,7 @@ A small red dot before the page's name, in the line at the bottom, means the son
 - **Pick a slot**: {{key:FACE BACK}} and {{key:FACE ON}}.
 - **Add one**: {{key:OK}} puts a copy of the picked slot after it. On an empty song it starts with the Ground you were on.
 - **Move or remove one**: {{key:CLEAR}}, {{key:COPY}} or {{key:PASTE}} held with {{key:OK}}. {{key:PASTE}} puts it after the slot you stand at.
-- **Let Folly write the next part**: turn {{knob:SONG/NEXT PART}} to `CHORUS`, `BREAKDOWN`, `DROP` or `BRIDGE` and press {{key:OK}}. It is made from the picked Ground's own lanes, chords and phrases, in the next empty Ground, and goes after this one. {{key:UNDO}} takes it back. Past `BRIDGE` the knob is `STARTER`, which replaces what is on this slot's Ground with a Starter, unless that Ground is playing or comes next.
+- **Let Folly write the next part**: turn {{knob:SONG/NEXT PART}} to `CHORUS`, `BREAKDOWN`, `DROP` or `BRIDGE` and press {{key:OK}}. It is made from the picked Ground's lanes, chords and phrases, in the next empty Ground, and goes after this. {{key:UNDO}} takes it back. Past `BRIDGE` the knob is `STARTER`, which replaces what is on this slot's Ground with a Starter, unless that Ground is playing or comes next.
 - **Another kit for a slot**: {{knob:SONG/KIT}}. Your own sounds come back at a slot that says `YOURS` and when the song stops. Knobs you turn on that kit are not kept. If the card doesn't have it, the slot plays your own sounds.
 - **Lift a slot to another chord**: tap {{key:KNOBS}} and turn {{knob:SONG CHANGES/MOVE}}. At `+3 I>IV` a slot on I plays on IV: tunes, basses and chords go three steps up the scale. Drums and `OWN NOTES` lanes stay, and so does what you wrote.
 - **A tempo of its own for a Ground**: turn {{knob:SONG/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. At `OVER 4 BARS` the tempo slides there from the Ground before.
@@ -929,7 +931,7 @@ It takes the place of the song that was there, and {{key:UNDO}} brings that one 
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
-The files land on the card in `Export`, in a folder with the song's name. With nothing on its `SONG` page you get one Ground, once through.
+The files land on the card in `Export`, in a folder with the song's name. With nothing on its `SONG` page you get one Ground, once.
 
 ## finds | Things to find
 
@@ -954,16 +956,16 @@ There are {{word:finds}} things to try on Folly, such as throwing a lane into th
 
 The first time you switch on with a new card, it is evening, and somebody across the water knocks three times. Knock back on the lane keys, in any rhythm, and wait for an answer. Any other key takes you to {{key:HOME}} and does what it always does.
 
-It happens once. To hear it again, delete `KNOCK.TXT` from `MY FOLLY` on the card. Your lights are there too, in `FINDS.TXT`, and an update leaves them alone. Delete that file to put them all out.
+It happens once. To hear it again, delete `KNOCK.TXT` from `MY FOLLY` on the card. Your lights are in `FINDS.TXT`: delete that to put them out.
 
 <div id="show"></div>
 
 ### Let it play by itself
-For a shop window or a stand: stop the music, press {{key:SHIFT}} + {{key:PROJECTS}}, then {{key:OK}} twice. The demo goes round and round.
+For a shop window or a stand: stop the music, press {{key:SHIFT}} + {{key:PROJECTS}}, then {{key:OK}} twice. The demo goes round.
 
-Touch any key or knob to get your song and your page back. That first touch does nothing else.
+Any key or knob brings your song and your page back, and does nothing else.
 
-To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at the top of the card.
+An empty file `NEMSHOW.TXT` at the card's top starts it at power-on.
 
 ## midi | MIDI
 
@@ -984,7 +986,7 @@ A wire with nothing moving on it gets no signal. Bright runs are a clock, a smal
 On `CABLES`, {{key:UNDO}} takes back your last turn, and {{key:CLEAR}} held with {{key:OK}}, twice, sets every socket as on the first day. Hold {{key:KNOBS}} for `SCREEN`, its brightness, `KEY LIGHTS`, which can `DIM`, and `PHONES`, how loud the headphones are beside `LINE OUT`. Folly remembers all three.
 
 ### Play Folly from a keyboard
-Plug it in, and it plays the lane on screen, whatever channel it sends on, and pads on channel 10 play the drums.
+Plug it in: it plays the lane on screen, on any channel, and pads on channel 10 play the drums.
 
 For a sequencer that plays several lanes at once, turn {{knob:MIDI/KEYS PLAY}} to `BY CHANNEL`. Lanes that share a channel, like drums on 10, each answer to one note.
 
@@ -992,13 +994,13 @@ For a sequencer that plays several lanes at once, turn {{knob:MIDI/KEYS PLAY}} t
 
 1. Set {{knob:MIDI/SENDS TO}} to the other instrument's channel.
 2. To hear it only there, set {{knob:MIDI/PLAYS}} to `OUT ONLY`. The lane's shutters close, on HOME too, and a keyboard at MIDI IN plays that instrument.
-3. Pick its program with {{knob:MIDI/PATCH}}. If it was switched on late, turn that away and back. For a drum machine, set {{knob:MIDI/AS NOTE}} to the note that has the sound.
+3. Pick its program with {{knob:MIDI/PATCH}}. If that was switched on late, turn it away and back. For a drum machine, set {{knob:MIDI/AS NOTE}} to the note that has the sound.
 
 ### Keep time with another machine
-! Mind the plugs: SYNC IN takes pulses of 3.3 volts. Many small machines send 5 and modular systems send more, and that can damage Folly: put something between that brings them down to 3.3, or use MIDI. SYNC OUT sends 3.3 volts, on the tip. The MIDI sockets are small ones, type A, for a stereo plug with two black rings. A mono plug in MIDI OUT heats a part inside.
+! Mind the plugs: SYNC IN takes pulses of 3.3 volts. Many small machines send 5 and modular systems more, which can damage Folly: bring them down to 3.3 first, or use MIDI. SYNC OUT sends 3.3 volts, on the tip. The MIDI sockets are small ones, type A, for a stereo plug with two black rings. A mono plug in MIDI OUT heats a part inside.
 
 - **It leads, by MIDI**: turn {{knob:MIDI/CLOCK IN}} to `FOLLOW`, and its start, stop and continue work Folly too. {{key:PLAY}} joins a clock that is already running. With none there, Folly plays alone and leads. Whoever starts first leads, until you press {{key:STOP}}.
-- **It leads, by pulses**, as a pocket machine does: check its voltage first (above), turn {{knob:MIDI/PULSES IN}} to `FOLLOW`, press {{key:PLAY}}, then start the other machine. The screen says `WAITS ON SYNC` until a pulse comes. When the machine stops and starts again, Folly begins again at step 1. If Folly runs at half or double speed, turn {{knob:MIDI/RATE IN}}: two pulses a beat suits most small machines.
+- **It leads, by pulses**, as a pocket machine does: check its voltage first (above), turn {{knob:MIDI/PULSES IN}} to `FOLLOW`, press {{key:PLAY}}, then start the other machine. The screen says `WAITS ON SYNC` until a pulse comes. When the machine starts again, Folly begins at step 1. If Folly runs at half or double speed, turn {{knob:MIDI/RATE IN}}: two pulses a beat suits most small machines.
 - **Folly leads**: MIDI OUT sends a clock, start and stop with your notes. For a drum machine that plays its own beat, turn {{knob:MIDI/SENDS}} to `CLOCK+START`. SYNC OUT sends {{knob:MIDI/RATE OUT}} pulses to a beat while you play, or all the time with {{knob:MIDI/PULSES OUT}} at `ALWAYS`.
 - **Somebody took the cable**: turn {{knob:MIDI/CLOCK IN}} or {{knob:MIDI/PULSES IN}} back to `IGNORE`, and Folly plays on alone.
 
@@ -1044,7 +1046,7 @@ With a card it cannot use, Folly starts, plays the demo and says what is wrong. 
 - `PHRASES`: your own phrases, as short MIDI files.
 - `Export`: what you export.
 
-Folly writes only in `MY FOLLY`, `Sample/REC` and `Export`, and checks every save. Make a backup all the same.
+Folly writes only in `MY FOLLY`, `Sample/REC` and `Export`, deletes a file elsewhere only in `FILES`, and checks every save. Make a backup all the same.
 
 ### Your own samples
 Folly lists them when it starts, and when you put the card back with nothing playing, folders inside folders too. Folders of one name show as one; files in no folder are under `NO FOLDER`.
@@ -1061,7 +1063,7 @@ A MIDI file of chords brings its chords too: pick it on {{key:STEPS}} to see the
 
 ## trouble | When something is wrong
 
-If a message stays at the bottom of the screen, press any key and it goes.
+If a message stays on the screen, press any key and it goes.
 
 If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine. Press {{key:SHIFT}} + {{key:PROJECTS}}, then turn {{knob:MIDI/CLOCK IN}} and {{knob:MIDI/PULSES IN}} to `IGNORE`.
 

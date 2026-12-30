@@ -278,6 +278,7 @@ class Undo {
     }
     const Tag* next() const { return j_.redos() ? &j_.redoTag() : nullptr; }
     int undos() const { return j_.undos(); }
+    uint32_t newest() const { return j_.undos() ? j_.undoTag().opened : 0; }   // names what UNDO takes back next
     int redos() const { return j_.redos(); }
     size_t used() const { return j_.used(); }
     // `later`: Grounds nothing reads now, a bit each, left for `rest`, which the caller must call straight after.

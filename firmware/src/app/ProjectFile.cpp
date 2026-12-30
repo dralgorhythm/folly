@@ -5,6 +5,7 @@
 
 #include <stddef.h>
 #include <string.h>
+#include <strings.h>
 
 #include "app/CostBridge.h"
 #include "app/FxParams.h"
@@ -1462,10 +1463,10 @@ bool ByteSource::skip(size_t len) {
     return true;
 }
 
-constexpr int kMissingMost = 255;   // each looks through the whole list; SlotInfo::missing holds no more
-int samplesMissing(ByteSource& src, const SampleLib& lib) {
-    FileHeader h;
-    if (!readHeader(src, h)) return 0;
+// f(key) for each sample the file names, until it says false. False: the file does not read.
+template <class F>
+static bool eachSample(ByteSource& src, FileHeader& h, F f) {
+    if (!readHeader(src, h)) return false;
     uint32_t left = h.size - (uint32_t)kFileHeaderBytes;
     for (int k = 0; k < h.sections && left >= (uint32_t)kFrameBytes; ++k) {
         In in{&src, true, 0};
@@ -1475,23 +1476,38 @@ int samplesMissing(ByteSource& src, const SampleLib& lib) {
         frame.u16(0);   // flags
         const uint32_t len = frame.u32(0);
         left -= (uint32_t)kFrameBytes;
-        if (!in.ok || len > left) return 0;
+        if (!in.ok || len > left) return false;
         left -= len;
         if (t != kTagSamples || version != kSectionVersion) {
-            if (!src.skip(len)) return 0;
+            if (!src.skip(len)) return false;
             continue;
         }
         Cur c{&in, len};
         const int n = c.u16(0);
-        int missing = 0;
         char key[256];
-        for (int e = 0; e < n && c.left && in.ok && missing < kMissingMost; ++e) {
+        for (int e = 0; e < n && c.left && in.ok; ++e) {
             const int old = getSample(c, key);
-            missing += old >= 0 && old < kMaxSamples && lib.lacks(key);
+            if (old >= 0 && old < kMaxSamples && !f(key)) return true;
         }
-        return in.ok ? missing : 0;
+        return in.ok;
     }
-    return 0;
+    return true;
+}
+
+constexpr int kMissingMost = 255;   // each looks through the whole list; SlotInfo::missing holds no more
+int samplesMissing(ByteSource& src, const SampleLib& lib) {
+    FileHeader h;
+    int missing = 0;
+    const auto count = [&](const char* key) { return (missing += lib.lacks(key)) < kMissingMost; };
+    return eachSample(src, h, count) ? missing : 0;
+}
+
+bool namesSample(ByteSource& src, const char* key, char (&name)[16], bool& whole) {
+    FileHeader h;
+    bool named = false;
+    whole = eachSample(src, h, [&](const char* k) { return !(named = !strcasecmp(k, key)); });
+    if (named) memcpy(name, h.name, sizeof name);
+    return named;
 }
 
 void headerInfo(const FileHeader& h, SlotInfo& out) {
