@@ -7,13 +7,14 @@
 
 --check fails when:
     an interrupt can reach packed code or a packed table: it may cut in before the unpacking, and must not wait for
-        SDRAM
+        SDRAM. Only the sound's own may run what platform/rare_code.ld lists
     a static constructor, or what main() calls before the unpacking, reaches those, a table of RAM_D1 or a function in
         ITCM: both are packed too, and copied there
     packed code is called through a pointer that CALLED does not explain
     the firmware's own unpacking, run in an emulated core on the .bin, leaves anything but what the linker made
     the memory protection unit does not guard exactly that part
-    more than HELD_MOST bytes of packed code can run while the audio is held once (app::AudioHold)
+    more than HELD_MOST bytes of packed code can run while the audio is held once (app::AudioHold), HELD_ONCE for what
+        a hand asks for
 
 The packed form is a checksum, then what tools/squeeze.cpp makes. memory/PackedForm.h is what both ends share.
 """
@@ -39,6 +40,11 @@ STUCK = 3_000_000_000
 # bytes of packed code one AudioHold may run: 75 cache lines, 130 cycles each from SDRAM and 60 from flash, so the audio
 # waits an estimated 10 us longer, 1.4% of a block. What holds it every frame or pass stays in flash.
 HELD_MOST = 2400
+# ... and what a hand asks for once, by name: 220 lines, 30 us longer than from flash if all of it ran. Twenty minutes of
+# random hands came to 7 us more at most (modelled); UNDO holds for 124 us (card K28). Undo::look and tick run for some
+# passes after a change
+HELD_ONCE = 7000
+ONCE = r"^app::(Ui::(putTake|handKey|tempTurn)|RowMode::deal|Undo::(look|tick|(song|cards)OnOwn))\(|^board::BoardServices::previewPreset\("
 
 
 # Who calls packed code through a table, a virtual function or a callback, which the image does not show. A new one
@@ -186,7 +192,8 @@ def reached(elf):
     packed = lambda a: at["_spacked"] <= a < at["_epacked"]
     way, code = {}, []
 
-    def follow(roots):
+    def follow(roots, sound):
+        """`sound`: these are its own interrupts, which start after the unpacking and may run platform/rare_code.ld."""
         todo = [f for f in roots if f not in way]
         way.update((f, roots[f]) for f in todo)
         while todo:
@@ -194,18 +201,18 @@ def reached(elf):
             for t in image.calls[f]:
                 if t in image.name and t not in way:
                     way[t] = way[f] + (image.name[t],)
-                    if packed(t):
+                    if packed(t) and not (sound and (at["_srare"] <= t < at["_erare"] or image.name[t].endswith("_veneer"))):  # a stub of the linker's lies anywhere
                         code.append(way[t])
                     else:
                         todo.append(t)
     late = made_late(elf, at)
     early = {f: (n,) for f, n in image.name.items() if re.search(EARLY, n) and f not in late} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
     # first: what these reach may not read a table of RAM_D1
-    follow({f: w for f, w in early.items() if not re.search(SOUND, image.name[f])})
+    follow({f: w for f, w in early.items() if not re.search(SOUND, image.name[f])}, False)
     first = set(way)
     known = "|".join([ST_CALLS] + [who for who, _ in stack_check.CALLS])
     blind = [w for f, w in way.items() if f in image.pointer and not re.search(known, image.name[f])]
-    follow(early)
+    follow(early, True)
     # a text has no name of its own: an interrupt may hold a pointer to one
     table = {a: n for n, a in at.items() if packed(a) and n != "_spacked"}
     names, bytes_ = {a & ~1 for a in at.values()}, content(elf)
@@ -229,8 +236,8 @@ def reached(elf):
     found |= {(image.name[f], f"{a:#x} in .sdram_bss, which is the main loop's alone") for f, a in named(elf) if f in asked and notes[0] <= a < notes[1] and image.name[f] != "memory::sdramHeapEnable()"}
     raw = open(os.path.splitext(elf)[0] + ".bin", "rb").read()[at["_sidata"] - at["g_pfnVectors"]:][:at["_edata"] - at["_sdata"]]
     found |= {("a table in flash or RAM_D1, or .data,", f"{a:#x} in .sdram_bss, which an interrupt could reach through it") for a in set().union(*held.values(), (w for w, in struct.iter_unpack("<I", raw[:len(raw) & ~3]))) if notes[0] <= a < notes[1]}
-    # where it writes to
-    todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], *(at[s] for ends in COPIED for s in ends)))]
+    # where it writes to, and what it guards
+    todo = [(f, a) for f, a in named(elf) if f in way and image.name[f] != "memory::mpuSealPacked()" and (f != at[UNPACK] or a not in (at["_siitcm"], *(at[s] for ends in COPIED for s in ends)))]
     found |= {(image.name[f], f"a constant without a name at {a:#x}") for f, a in todo if packed(a) and nameless(f, a)}
     while todo:
         f, a = todo.pop()
@@ -244,7 +251,7 @@ def reached(elf):
 
 def handed(elf):
     """{what holds the address of a packed function (a table, a virtual table, a function that hands it on): every such
-    function}"""
+    function}, but for those the sound may run itself (platform/rare_code.ld)"""
     at, image, packed = symbols(elf), open(os.path.splitext(elf)[0] + ".bin", "rb").read(), content(elf)
     parts = fast_tables(elf, at), (at["g_pfnVectors"], image), (at["_sdata"], image[at["_sidata"] - at["g_pfnVectors"]:][:at["_edata"] - at["_sdata"]]), (at["_siitcm"], packed)
     lines = subprocess.run(["arm-none-eabi-readelf", "-sWC", elf], capture_output=True, text=True, check=True).stdout.splitlines()
@@ -258,7 +265,7 @@ def handed(elf):
                 holds += [(n, struct.unpack_from("<I", held, p - base)[0]) for p in range(a + 3 & ~3, min(a + size, base + len(held)) - 3, 4)]
     found = {}
     for n, v in holds:
-        if v in function and at["_spacked"] <= v < at["_epacked"]:
+        if v in function and at["_erare"] <= v < at["_epacked"]:
             found.setdefault(n, {})[v] = function[v]
     return found
 
@@ -453,10 +460,13 @@ def check(elf):
     if not holds:
         print("FAIL no app::AudioHold in the image: renamed, or inlined? tools/pack_image.py finds the code that runs while the audio waits by its calls")
         return 1
-    print(f"packed: at most {holds[0][0]} B of its code run while the audio is held once ({holds[0][2][:60]}), {HELD_MOST} may; {len(holds)} places hold it")
-    if holds[0][0] > HELD_MOST:
+    may = lambda f: HELD_ONCE if re.search(ONCE, f) else HELD_MOST
+    for limit in (HELD_ONCE, HELD_MOST):
+        most = next((h for h in holds if may(h[2]) == limit), (0, [], "nothing"))
+        print(f"packed: at most {most[0]} B of its code run while the audio is held once ({most[2][:60]}), {limit} may; {len(holds)} places hold it")
+    if any(bytes_ > may(f) for bytes_, _, f in holds):
         for bytes_, runs, f in holds:
-            if bytes_ > HELD_MOST:
+            if bytes_ > may(f):
                 print(f"FAIL {bytes_} B of packed code can run while {f[:90]} holds the audio:")
                 print("\n".join(f"  {n:6d}  {name[:110]}" for n, name in runs[:8]))
         print("Hold it for less, or move what runs there to a file that is not in firmware/platform/packed_*.ld.")
@@ -486,7 +496,7 @@ def check(elf):
     if got != content(elf):
         print("FAIL the firmware's unpacking (memory/Packed.cpp) does not give back what the linker made")
         return 1
-    print(f"packed: no interrupt reaches its code or tables; {len(got)} B unpack to what the linker made, in about {ran // 3 / 1e6:.0f} M instructions")
+    print(f"packed: no interrupt reaches its tables, nor its code but for the sound's rare_code.ld; {len(got)} B unpack to what the linker made, in about {ran // 3 / 1e6:.0f} M instructions")
     return 0
 
 

@@ -108,7 +108,8 @@ so neither is a way out. What is left costs load:
 
 - **Compiling the sound's code for size** is on for most of it (47 KB back). The sampler, GRAIN's voice, TAPE, PUNCH's recorder and PRISM's two loops stay at speed: cards K14 and K15 timed them
   up to 19% dearer.
-- **Running a third of it packed, from SDRAM,** gives as much back and failed on card K13: 9 to 18 points more at a song's peak.
+- **Running a third of it packed, from SDRAM,** gives as much back and failed on card K13: 9 to 18 points more at a song's peak. What the sound runs only now and then
+  (a MIDI key, a sound being tried) does lie there, by function: `firmware/platform/rare_code.ld`. A KB there gives a third of one back.
 - **All of it at a plain `-Os`** gives 66 KB, and the mean rises by 13 points with effects on four lanes.
 - **An order for the code left in flash** (`firmware/platform/code_order.ld`, `tools/board_cost.py --order`) is worth 0.2 points now, and it ages in a few merges, so the list is empty.
   Count it again if much of the sound's code goes back to flash.

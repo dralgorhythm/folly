@@ -300,24 +300,60 @@ int main() {
             if (has("SHORTWAVE")) check(p.fx == core::unit::LaneShortwave, "SHORTWAVE in the first lane");
         }
     }
-    {   // each part ends when its work does
+    {   // the parts that only wait for the card's work end with it
         Rig r;
         makeDemo(*r.pj);
+        r.sv.withKits();
+        static Project other;
+        r.tp.song.other = &other;
         r.ui->startedOn({kDemoRow, 0});
         r.play(400);
         board::PartTour t(board::PartTour::Files);
+        std::map<std::string, std::string> said;
+        const auto works = [&] {   // what CardTimes.h ends
+            const std::string n = t.name();
+            for (const char* w : {"UNDER", "MADE", "TAKEN AWAY", "READ,", "ROWS'", "WHO PLAYS"})
+                if (n.find(w) != n.npos) return true;
+            return false;
+        };
         int n = 0;
-        for (; !t.done() && n < 100; ++n) {
-            t.step(*r.ui, *r.pj, r.tp, r.sv.now);
-            if (!t.started()) break;
-            const std::string name = t.name();
-            const bool over = name.find("CHECK") == 0 || name.find("PLAYING") != name.npos || name.find("SAMPLES") == 0;
-            check(!r.tp.playing == !over, name + (over ? ": over a song" : ": stopped"));
-            check(!t.step(*r.ui, *r.pj, r.tp, r.sv.now), name + ": goes on");
-            t.cut();
-            check(t.step(*r.ui, *r.pj, r.tp, r.sv.now), name + ": ends with its work");
+        uint32_t from = 0;
+        for (int i = 0; i < 1000000 && !t.done(); ++i) {
+            if (r.tp.playing) r.play(8);
+            else {
+                r.sv.now += 21;
+                r.ui->tick();
+            }
+            if (t.at() >= 0 && works() && r.sv.now - from > 6000) t.cut();
+            const bool over = t.step(*r.ui, *r.pj, r.tp, r.sv.now);
+            r.ui->settle();
+            if (t.started()) {
+                ++n;
+                from = r.sv.now;
+                const std::string name = t.name();
+                const bool made = name.find("MADE") != name.npos || name.find("TAKEN") != name.npos;
+                check(!r.tp.playing == made, name + (made ? ": stopped" : ": over a song"));
+            }
+            if (t.at() < 0 || t.done()) continue;
+            if (const char* w = r.ui->toast())
+                if (said[t.name()].find(w) == std::string::npos) said[t.name()] += std::string(w) + "; ";
+            if (over) printf("part %-32s song %-14s %s\n", t.name(), r.pj->name, said[t.name()].substr(0, 260).c_str());
         }
         check(t.done() && n == board::CardTimes::kTimings, std::to_string(n) + " parts for the card's files");
+        const auto has = [&](const char* part, const char* what) {
+            check(said[part].find(what) != std::string::npos, std::string(part) + ": " + what);
+        };
+        has("SAVE UNDER THE CHECK", "SAVED");
+        has("SAVED TWICE, THEN LAST SAVE", "SAVED");
+        check(!r.sv.before[0].empty(), "and the save before stands");
+        check(r.sv.kitBank.count() == 1, "a kit kept");
+        int saved = 0;
+        for (int i = 0; i < kCardSlots; ++i) saved += !r.sv.card[i].empty();
+        check(saved == 13, std::to_string(saved) + " songs on the card");
+        has("SAVED TWICE, THEN LAST SAVE", "LAST SAVE");
+        has("TAKE 1 OF A NEW SONG", "REC: DEVICE ONLY");
+        has("TAKE 2", "REC: DEVICE ONLY");
+        check(r.ui->browse().dig().state() == Dig::State::Ready, "FILES is open");
     }
     for (const auto kind : {board::PartTour::Vending, board::PartTour::Mirror}) {
         Rig r;

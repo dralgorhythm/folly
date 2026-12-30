@@ -16,5 +16,7 @@ void sessionLoaded(const CrashRecord& crash, Card::Work work);
 void sessionPrepare();   // takes its memory
 
 void sessionService(uint32_t now, uint32_t presentMaxUs);   // main loop, once a pass
+// this part of a run leaves the card's check to the main loop, as a player's build does
+bool sessionChecks();
 
 }   // namespace board
