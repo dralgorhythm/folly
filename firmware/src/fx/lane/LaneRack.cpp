@@ -70,9 +70,9 @@ void LaneRack::sound(int lane, int midi, bool with) {
         }
 }
 
-DBOY_COLD void LaneRack::clear() {
+DBOY_COLD void LaneRack::clear(bool sameSong) {
     for (int i = 0; i < cap::kLanes; ++i) forget(i);
-    for (LaneChain& c : chain_) c.clear();
+    for (LaneChain& c : chain_) c.clear(sameSong);
     pool_.wipe();   // so a new song's effects are there from its first hit
     for (int l = 0; l < cap::kLanes; ++l) look(l);
 }

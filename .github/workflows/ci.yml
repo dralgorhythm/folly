@@ -210,7 +210,7 @@ jobs:
           cmake -S ../base/firmware -B ../base/firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build ../base/firmware/build -j"$(nproc)" 2>&1 | tee base-link.log
           cp ../base/firmware/build/*.map base-link.map   # memory per owner, against the base (tools/mem_owners.py)
-          python3 ../base/tools/qemu_kernels.py ../base/firmware/build > base-counts.txt   # so a PR answers for its own step (tools/qemu_kernels.py refused())
+          python3 ../base/tools/qemu_kernels.py ../base/firmware/build > base-counts.txt || grep -q '^stress' base-counts.txt   # so a PR answers for its own step (tools/qemu_kernels.py refused()). Main's own faults don't stop it, or the PR that mends them could never pass
       # The memory ratchet and the kernels' instructions per block under QEMU (against docs/LEDGER.md).
       - name: Memory ratchet, kernel instructions, slice report
         if: github.event_name == 'pull_request'

@@ -4892,6 +4892,64 @@ static void testChokeEngines(SampleLib* lib) {
        "a cut makes no click: jumps of " + std::to_string(choked) + ", uncut " + std::to_string(uncut));
 }
 
+// The file stays, so its first hit is as loud as the song's when the song was heard before: an AMP keeps the level it
+// learned (testAmpLevel). A song just loaded has none to keep.
+static void testExportAmp(SampleLib* lib) {
+    static Project pj, scratch;
+    static Transport tp;
+    static audio::Instrument inst;
+    constexpr int kBeat = 22050;   // samples, at 120 BPM
+    makeNewProject(pj);
+    pj.bpm = 120;
+    pj.swing = 0;
+    pj.grounds[0].bars = 1;
+    for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 7;
+    for (const int i : {0, 4, 8, 12}) laneEd(pj, 0, 7).st[i].ov = 1;
+    pj.sounds[7].slots.rec[1] = {core::unit::LaneAmp, {1000, 2, 900, 0, 0, 0, 400, 2, 0, 0}};
+    inst.init(44100.0, pj, tp, *lib);
+    // dB the file's first beat is over its third
+    const auto over = [&] {
+        MemFiles f;
+        audio::SongExport e(pj, tp, inst, *lib, scratch, f);
+        ExportStatus st;
+        if (!e.start(EXPORT_WAV, 0)) return 99.0f;
+        for (int n = 0; e.step(st) && n < 100000; ++n) {}
+        if (f.kept.size() != 1 || f.kept[0].bytes.size() < 44 + 4 * 4 * (size_t)kBeat) return 99.0f;
+        const auto peak = [&](int beat) {
+            int m = 1;
+            for (int i = beat * kBeat; i < (beat + 1) * kBeat; ++i) {
+                int16_t v;
+                memcpy(&v, &f.kept[0].bytes[44 + 4 * (size_t)i], 2);
+                m = std::max(m, abs((int)v));
+            }
+            return m;
+        };
+        return 20.0f * log10f((float)peak(0) / (float)peak(2));
+    };
+    const auto play = [&] {
+        tp.playing = 1;
+        ++tp.playGen;
+        float l[32], r[32];
+        for (int b = 0; b < 16 * kBeat / 32; ++b) {
+            inst.beginBlock();
+            inst.render(l, r, 32);
+        }
+        tp.playing = 0;
+    };
+    const float unheard = over();
+    inst.clearFx();
+    play();
+    const float heard = over(), again = over();
+    inst.clearFx();   // as a load does
+    const float loaded = over();
+    ok(fabsf(heard) < 1.0f && fabsf(again) < 1.0f,
+       "a song that was played exports with its AMP's first hit as loud as the rest: " + std::to_string(heard) +
+           " dB, and again " + std::to_string(again));
+    ok(unheard > 2.0f && loaded == unheard,
+       "one just loaded starts from nothing, not from the last song's: " + std::to_string(unheard) + " and " +
+           std::to_string(loaded));
+}
+
 static void testSongExport(SampleLib* lib) {
     static Project pj, scratch;
     static Transport tp;
@@ -6308,6 +6366,7 @@ int main() {
     testChokeLanes(&lib);
     testChokeEngines(&lib);
     testSongExport(&lib);
+    testExportAmp(&lib);
     testExportLateKit(&lib);
     testExportSlides(&lib);
     testStemsCoverTheSong();

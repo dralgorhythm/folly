@@ -111,8 +111,21 @@ bool FxAmp::process(const float* l, const float* r, float* ol, float* or_, int n
     return false;
 }
 
+void FxAmp::run(bool on) {
+    if (!on) song_ = ear;
+    else if (song_.outE > 0.0f) {
+        ear.inE = song_.inE;
+        ear.outE = song_.outE;
+        ear.back = true;
+    }
+}
+
 void FxAmp::reset() {
-    ear = Ear();
+    ear = song_ = Ear();
+    quiet();
+}
+
+void FxAmp::quiet() {
     amp_.reset();
     lite_.reset();
     quiet_ = 0;

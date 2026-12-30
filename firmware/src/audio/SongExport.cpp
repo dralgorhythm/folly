@@ -127,7 +127,7 @@ void SongExport::beginPass() {
 
 void SongExport::startSong() {
     drain_ = false;
-    inst_.clearFx();
+    inst_.clearFx(true);
     inst_.reseed();
     if (song_ == app::kRowSong) {   // the sequencer follows the row from its first slot (Sequencer::rowStart)
         tp_.songPlaying = 1;
@@ -226,7 +226,7 @@ void SongExport::finish(uint8_t result) {
         tp_.gstep = -1;
         tp_.shownStep = -1;
         inst_.stopAllSound();
-        inst_.clearFx();   // the rest of a given-up render must not be heard
+        inst_.clearFx(true);   // the rest of a given-up render must not be heard
         inst_.setRendering(false);
         inst_.setAutoDegrade(savedDegrade_);
     }
