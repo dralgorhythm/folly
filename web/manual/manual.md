@@ -66,8 +66,8 @@ It takes about ten minutes and a computer. [The install page](install.html) has 
 
 1. Switch on. The first time, it's evening and somebody knocks ({{ref:finds}}). Press any key but a lane key to go on. The song `DEMO` is loaded.
 2. Press {{key:PLAY}}.
-3. Tap the lane keys. Each one plays its sound and picks its lane.
-4. Hold {{key:FILL}} for a bar and let go. The band builds up, then drops back on the next bar.
+3. Tap the lane keys. Each plays and picks its lane.
+4. Hold {{key:FILL}} for a bar and let go. The band builds up, then drops back.
 5. Press {{key:FACE ON}}. The next Ground comes in when this one ends.
 6. Tap lane key 3 and press {{key:WORLD}}. Those fireflies are playing that lane.
 7. Turn `COUPLING` up. They start to blink together, and you hear it in the hat.
@@ -75,7 +75,7 @@ It takes about ten minutes and a computer. [The install page](install.html) has 
 You can't break anything. To start again, load `DEMO` from {{key:PROJECTS}}, or hold {{key:SHIFT}} while you switch on.
 
 :::web
-[The first lesson](online.html#play-it) goes through the same thing in a minute. If you don't have a Drumboy yet, you can [play online](online.html).
+[The first lesson](online.html#play-it) does the same in a minute. No Drumboy yet? [Play online](online.html).
 :::
 
 ## first | Make a first beat
@@ -86,9 +86,9 @@ You can't break anything. To start again, load `DEMO` from {{key:PROJECTS}}, or 
 4. {{key:SHIFT}} + lane key 2 picks the clap. Give it two hits, and turn {{knob:STEPS/ROTATE}} until they answer the kick.
 5. To change the sound, press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
 6. Pick a lane with nothing on it, press {{key:WORLD}} and turn {{knob:WORLD/LANE IN}} until you like the look of a world. It plays the lane now.
-7. When you hear something good, press {{key:PRINT}}. What the lane just played becomes steps you can edit.
+7. When you hear something good, press {{key:PRINT}}. What the lane just played becomes steps.
 
-To start from something, load a Starter. From `NEW 1` on, every song is one: a kit, an idea and a few cards. {{knob:PROJECTS/PACK}} goes through their six packs, {{key:OK}} loads one, and {{key:PLAY}} plays it. Bare Bones, in the pack `WORKBENCH`, is the plainest: a kick, a snare and a hat.
+To start from something, load a Starter, from `NEW 1` on: a kit, an idea and a few cards. {{knob:PROJECTS/PACK}} goes through their six packs, {{key:OK}} loads one, and {{key:PLAY}} plays it. Bare Bones, in `WORKBENCH`, is the plainest: kick, snare and hat.
 
 :::web
 You can also do steps 1 to 4 as a lesson, in your browser: [Make a beat](online.html#make-a-beat).
@@ -493,7 +493,7 @@ To delete a WAV: {{key:CLEAR}} + {{key:OK}}. Folly looks for what else plays it;
 - **Delete a kit or a sound of yours**: {{key:CLEAR}} + {{key:OK}} on it, twice. {{key:UNDO}} straight after brings it back.
 
 ### Three keys for one sound
-{{key:EXCITE}} is the sound source: a PRISM's oscillators, FM's ratio and depth, the sample, or the stick that strikes a bell. {{key:BODY}} is the envelope, with the filter on a PRISM or a sampler lane, and on MODAL and STRING the bar or string that rings. {{key:COLOUR}} is a filter, drive and a bitcrusher, the same on every lane.
+{{key:EXCITE}} is the sound source: a PRISM's oscillators, the sample, or the stick that strikes a bell. {{key:BODY}} is the envelope, with the filter on a PRISM or a sampler lane, and what rings on MODAL and STRING. {{key:COLOUR}} is a filter, drive and a bitcrusher, the same on every lane.
 
 ### Play it on the lane keys
 {{key:SHIFT}} + {{key:NOTES}} keeps the lane keys a keyboard on every page.
@@ -502,7 +502,7 @@ To delete a WAV: {{key:CLEAR}} + {{key:OK}}. Folly looks for what else plays it;
 - While the song plays, the lane's own steps wait until you have let go for a bar. With {{key:REC}} on they go on, and what you play is written with them. A step you play over loses its `PROB`, `ENERGY` and `CHORD`.
 - {{knob:NOTES/PITCH}} still counts: on `IN KEY` and `TO CHORD` a key outside the scale or chord plays the nearest note in it. A MIDI keyboard always sounds as you press it.
 
-**Let the notes play by themselves**: with the lane keys as a keyboard, go to one of those six pages and press {{key:PRINT}}. Each key you tap lights a note, struck every half bar; two or more take turns. They follow the key or the chords as the lane does. Tap a lit key to put it out. {{key:PRINT}} again on any page, {{key:STOP}} or another lane puts them all out.
+**Let the notes play by themselves**: with the lane keys as a keyboard, go to one of those six pages and press {{key:PRINT}}. Each key you tap lights a note, struck every half bar; two or more take turns. They follow the key or chords as the lane does. Tap a lit key to put it out. {{key:PRINT}} again on any page, {{key:STOP}} or another lane puts them all out.
 
 A key blinks when the semitone over it is lit. {{key:MUTE}} silences lit notes with their lane, and they are never written. To keep a phrase or a world as steps with {{key:PRINT}}, make the lane keys lanes again first.
 
@@ -510,9 +510,13 @@ A key blinks when the semitone over it is lit. {{key:MUTE}} silences lit notes w
 
 An engine is a way of making sound. To hear what one can do, turn {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}, and the shelf holds only its sounds.
 
-To put your lane on another engine, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}}, there or on the top left knob of {{key:EXCITE}}. The lane plays a plain sound that suits its job. Its notes, colour and effects stay. Step locks on the old engine's knobs go, and the screen says how many. {{key:UNDO}} brings it all back.
+To put your lane on another engine, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}}, there or on the top left knob of {{key:EXCITE}}. It gets a plain sound that suits its job, and keeps its notes, colour and effects. Step locks on the old engine's knobs go; the screen says how many. {{key:UNDO}} brings it all back.
 
 {{engines}}
+
+### One envelope for what is struck
+{{engine:DRUM/ENVELOPE}}
+On {{key:BODY}} of DRUM, METAL, MODAL and STRING, at rest until you turn it. {{knob:STRING/RISE}} rubs the string, ATTACK only fades it in; {{knob:STRING/LET GO}} stops the string, RELEASE only fades it out. The Starter Held Breath shows it.
 
 ### DRUM
 Two layers, A and B. A kick is a sine that falls, plus a click. A snare is a tone plus noise. The sources are {{list:DRUM/SRC A}}.
@@ -605,7 +609,7 @@ With the song stopped, or {{knob:REC/BARS}} on `FREE`, {{key:REC}} waits for the
 
 **Record one lane**: turn {{knob:REC/HEARS}} to that lane. Keep the take and the lane is muted.
 
-**Record Folly itself**: turn {{knob:REC/HEARS}} to `FOLLY`. It is for that one take. Keep a take with a set number of `BARS`, and the lanes you hear in it are muted.
+**Record Folly itself**: turn {{knob:REC/HEARS}} to `FOLLY`, for that one take. Keep one with a set number of `BARS`, and the lanes you hear in it are muted.
 
 {{key:REC}} without {{key:SHIFT}} records your playing: {{ref:step}}.
 
@@ -613,7 +617,7 @@ With the song stopped, or {{knob:REC/BARS}} on `FREE`, {{key:REC}} waits for the
 
 {{shot:colour|The same eight knobs on every lane.}}
 
-{{key:COLOUR}} is the last thing that happens to a sound before its effects: a filter, and ways to wear the sound down. On a PRISM or a sampler lane, {{key:FACE ON}} goes to `GRIT`, eight more of those.
+{{key:COLOUR}} comes last before a sound's effects: a filter, and ways to wear it down. On a PRISM or a sampler lane, {{key:FACE ON}} goes to `GRIT`, eight more of those.
 
 {{knobs:COLOUR/COLOUR}}
 
@@ -623,19 +627,19 @@ With the song stopped, or {{knob:REC/BARS}} on `FREE`, {{key:REC}} waits for the
 
 {{shot:movers|Four movers over the lake: a sweep, a vibrato, a pan and a reverb that opens with each hit.}}
 
-{{key:MOD}} is a lane's modulation. It has four movers: LFOs that can also follow a world, how hard you hit, or another lane. Each is drawn as a balloon: on the ice while it rests, in the air while it works.
+{{key:MOD}} has a lane's four movers: LFOs that can also follow a world, how hard you hit, or another lane. Each is a balloon, on the ice at rest, in the air at work.
 
-The knobs along the top are how far each one goes, either way, off in the middle:
+The top knobs are how far each goes, either way, off in the middle:
 
 - {{knob:MOD/TO FILTER}} opens and closes the sound once a bar.
 - {{knob:MOD/TO PITCH}} gives each note a vibrato.
 - {{knob:MOD/TO PAN}} drifts from side to side with the lane's world.
 - {{knob:MOD/TO REVERB}} sends harder hits further away.
 
-The knob under each is how fast, from once in eight bars to a thirty-second, and on from there in Hz. On a mover that follows something it says how: `SMOOTH` all the time, `PER HIT` or `PER BAR`.
+The knob under each is how fast, from once in eight bars to a thirty-second, then in Hz. On one that follows something it says how: `SMOOTH` all the time, `PER HIT` or `PER BAR`.
 
 ### Make any knob move
-Hold {{key:MOD}} and turn a knob that shapes a sound, on any page. A mover starts to move it, as far as you turned, and the knob itself stays where you left it. A light mark on the knob's bar shows where it sounds now.
+Hold {{key:MOD}} and turn a knob that shapes a sound, on any page. A mover starts to move it, as far as you turned. The knob itself stays, and a light mark on its bar shows where it sounds now.
 
 ### One mover
 {{shot:movers_one|One mover on its own: the bar drawn as a line, and the light is where the song is.}}
@@ -670,7 +674,7 @@ A kit brings its own: try `CONCRETE ROOM`, `VELVET ROPE` and `TIDE TABLE`. `FILT
 
 {{shot:mix_demo|Your lanes, on stage.}}
 
-{{key:MIX}} is a paper theatre, and the hills on its stage are what you hear, low notes at the left and high ones at the right. The lane you picked stands in front in its own colour, the other nine far behind it.
+{{key:MIX}} is a paper theatre. Its hills are what you hear, low notes at the left, high ones at the right, your lane in front in its own colour.
 
 - **One lane**: {{key:MIX}}. {{key:FACE ON}} goes on to its `SCOPE` and its `EQ`.
 - **Everything**: {{key:SHIFT}} + {{key:MIX}}, and the stage turns gold. {{key:MIX}} alone brings the lane back.
@@ -686,10 +690,10 @@ A kit brings its own: try `CONCRETE ROOM`, `VELVET ROPE` and `TIDE TABLE`. `FILT
 ### Scope
 {{shot:mix_scope|SCOPE: the last two bars as land, and the wave in front.}}
 
-A boat crosses in two bars and leaves land behind it, high where the lane was loud: a kick is a cliff, a bell a long slope. The light on the hills is how bright the sound is, and the water in front is its wave. The knobs are the same as on `MIX`.
+A boat crosses in two bars and leaves land behind it, high where the lane was loud: a kick is a cliff, a bell a long slope. The light is how bright the sound is, the water its wave. The knobs are `MIX`'s.
 
 ### When it's too loud
-When loud hits push everything else away, the limiter at the output is working too hard. Turn down the gold {{knob:WHOLE MIX/MAIN}}, or the loudest lanes.
+When loud hits push everything else away, turn down the gold {{knob:WHOLE MIX/MAIN}}, or the loudest lanes.
 
 Folly plays up to {{n:voices}} synth voices and {{n:sampler voices}} sampler voices. Past that it thins the least important things first and says so.
 
@@ -707,7 +711,7 @@ On `PUMP` and the two effects, the last knob is for the lane you picked, in its 
 - **Switch an effect off** while this Ground plays: {{key:OK}} on its page. Press again to bring it back.
 - **Start a page afresh**: hold {{key:CLEAR}} and press {{key:OK}}. The model stays, and so does what your lanes send.
 
-`COMP` holds the loudest moments down, so the whole mix sits closer together. `PUMP` makes room for the kick: each time it plays, the other lanes go down and come back up. Pick a lane and turn {{knob:MIX/PUMP}} to say how far, and {{knob:WHOLE MIX/PUSHED BY}} to let another lane do the pushing.
+`COMP` holds the loudest moments down, so the mix sits closer together. `PUMP` makes room for the kick: at each one the other lanes dip and come back. Pick a lane and turn {{knob:MIX/PUMP}} to say how far, and {{knob:WHOLE MIX/PUSHED BY}} to let another lane do the pushing.
 
 {{knobs:WHOLE MIX/FILTER}}
 {{knobs:WHOLE MIX/EQ}}

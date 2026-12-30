@@ -2824,6 +2824,7 @@ void readEngines() {
     const auto on = [&](const char* engine) {
         r.press("SOUNDS");
         r.hold("KNOBS");
+        for (int i = 0; i < presetEngineCount(); ++i) r.turn("TYPE", -1);
         r.turnTo("TYPE", engine);
         r.letGo("KNOBS");
         r.wait(400);
@@ -2835,6 +2836,26 @@ void readEngines() {
     };
     r.press("UNDO");
     r.is(!memcmp(r.pj, &locked, sizeof locked), "one UNDO, the whole turn");
+    r.at("at rest until you turn it");
+    r.press("HOME");
+    for (const char* e : {"DRUM", "METAL", "MODAL"}) {
+        on(e);
+        r.press("BODY");
+        r.press("FACE ON");
+        turns("ATTACK");
+        r.press("FACE BACK");
+    }
+    on("STRING");
+    r.press("EXCITE");
+    turns("RISE");
+    r.press("BODY");
+    turns("LET GO");
+    r.press("FACE ON");
+    turns("ATTACK");
+    r.turn("RELEASE", -20);
+    r.is(r.knob("SUSTAIN"), "the same page on the fourth");
+    r.press("FACE BACK");
+    r.press("HOME");
     r.at("drops the stick and lets it fall again");
     r.press("HOME");
     on("MODAL");
@@ -3038,7 +3059,7 @@ void readRecording() {
 
 void readColour() {
     Reader r("colour");
-    r.at("is the last thing that happens to a sound before its effects");
+    r.at("comes last before a sound's effects");
     r.press("COLOUR");
     r.is(r.ui->place() == Place::Colour, "its page");
     {
@@ -3057,7 +3078,7 @@ void readColour() {
 
 void readMovers() {
     Reader r("movers");
-    r.at("is a lane's modulation");
+    r.at("has a lane's four movers");
     r.lane(1);
     r.press("MOD");
     r.is(r.ui->place() == Place::Movers, "its page");
