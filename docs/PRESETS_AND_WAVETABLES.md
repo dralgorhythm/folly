@@ -21,7 +21,7 @@ A preset's number is its **id**. Songs store it, so it never changes meaning and
 | 32025-32048 | `content/engines` | `tools/engine_presets.py` | sounds for the empty places of the shelf (short dark percussion and chords, short bright leads), none on PRISM |
 | 32073-32080 | `content/engines` | `tools/engine_presets.py` | what FM's BEND, IDX HOLD and KEY IDX and METAL's VEL BRIGHT do |
 | 32081-32090 | `content/engines` | `tools/engine_presets.py` | what MODAL's and STRING's BOUNCE, RISE, SCATTER and NOISE TONE do, and STRING's LET GO, WOOD and BOX |
-| 32113-32120 | `content/engines` | `tools/engine_presets.py` | what AMP does on DRUM, METAL, MODAL and STRING: gated, swelling, caught and shaved sounds |
+| 32113-32120 | `content/engines` | `tools/engine_presets.py` | what ENVELOPE does on DRUM, METAL, MODAL and STRING: gated, swelling, caught and shaved sounds |
 | 32049-32599 | none yet | | the factory's second range: every new preset, once the rows above are full |
 | 32600-32767 | never main's | `presets.json` in a build that is not main's | kept for a fork, or a pack that still waits for its numbers: `tools/engine_presets.py check` takes them there, and a pull request to main is refused while it holds one (`core_id_lists`) |
 | 32768-65534 | none | | kept for a third range. Today's firmware reads one as no preset |

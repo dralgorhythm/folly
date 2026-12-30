@@ -1152,9 +1152,9 @@ float retuneLoad = 0.0f;
 // the interrupt's part alone: with every lane moved, prebuild (the main loop's) is a quarter of a block of its own
 uint32_t retuneTook = 0;
 uint32_t retuneSeed = 1;
-int retuneDraw(const core::ParamDef& k) {
-    retuneSeed = retuneSeed * 1664525u + 1013904223u;
-    return k.lo + (int)((retuneSeed >> 8) % (uint32_t)(k.hi - k.lo + 1));
+int retuneDraw(const core::ParamDef& k, uint32_t& seed = retuneSeed) {
+    seed = seed * 1664525u + 1013904223u;
+    return k.lo + (int)((seed >> 8) % (uint32_t)(k.hi - k.lo + 1));
 }
 void retunePrepare() {
     delete knobsInst;   // as knobsPrepare: no room for one more beside it
@@ -1173,8 +1173,11 @@ void retuneBlock() {
     if (++retuneAt % 37 == 0)   // often, and a block or two before a step line
         for (app::Sound& so : knobsPj.sounds)
             if (so.engine == core::unit::Modal)
-                for (int p = 0; p < engines::modal::kDesc.nParams; ++p)
-                    so.params[p] = (int16_t)retuneDraw(engines::modal::kDesc.params[p]);
+                for (int p = 0; p < engines::modal::kDesc.nParams; ++p) {
+                    static uint32_t ampSeed = 1;   // its own: the rest is drawn as it was before AMP
+                    so.params[p] = (int16_t)retuneDraw(engines::modal::kDesc.params[p],
+                                                       p < engines::modal::ATTACK ? retuneSeed : ampSeed);
+                }
     retuned->watch();
     retuned->prebuild();
     const uint32_t from = HoldClock::ticks();

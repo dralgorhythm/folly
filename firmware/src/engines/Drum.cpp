@@ -486,7 +486,7 @@ constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {A_SRC, A_TUNE, A_BEND, A_TIME, B_SRC, B_TUNE, B_BEND, B_TIME}, 2},
     {"BODY", Group::Body, {A_SHAPE, A_ATTACK, A_DECAY, A_LEVEL, B_SHAPE, B_ATTACK, B_DECAY, B_LEVEL}},
     {"MORE", Group::Excite, {A_MOD, A_RES, A_PHASE, A_SPACE, B_MOD, B_RES, B_PHASE, B_SPACE}},
-    {"AMP", Group::Body, {kNoParam, kNoParam, kNoParam, kNoParam, ATTACK, AMP_DECAY, SUSTAIN, RELEASE}},
+    {"ENVELOPE", Group::Body, {kNoParam, kNoParam, kNoParam, kNoParam, ATTACK, AMP_DECAY, SUSTAIN, RELEASE}},
 };
 
 const char* needs(const int16_t* v, int p) {   // a tone doesn't use RES; only MULTI has bursts to space

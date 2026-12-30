@@ -583,7 +583,7 @@ int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]);
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {SET, TUNE, SPREAD, WAVE, RING, NOISE, HPF, VEL_BRIGHT}},
     {"BODY", Group::Body, {LO_FREQ, LO_RES, LO_DECAY, LO_LEVEL, HI_FREQ, HI_RES, HI_DECAY, HI_LEVEL}},
-    {"AMP", Group::Body, {kNoParam, kNoParam, kNoParam, kNoParam, ATTACK, AMP_DECAY, SUSTAIN, RELEASE}},
+    {"ENVELOPE", Group::Body, {kNoParam, kNoParam, kNoParam, kNoParam, ATTACK, AMP_DECAY, SUSTAIN, RELEASE}},
 };
 DBOY_COLD const char* needs(const int16_t* v, int p) {
     return p >= ATTACK ? amp::needs(v + ATTACK, p - ATTACK) : nullptr;

@@ -36,7 +36,7 @@ static_assert(sizeof(kViews) / sizeof(kViews[0]) == (int)Place::Count, "one row 
 namespace {
 // the sampler has no EngineDesc
 constexpr Face kSampleExcite[] = {{"SAMPLE", PG_SMP}, {"SLICE", PG_SLC}, {"LOOP", PG_LOOP}};
-constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
+constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"ENVELOPE", PG_SAMP}};
 constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"GRIT", PG_GRIT}};
 constexpr Face kWorld[] = {{"WORLD", -1}};
 constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};

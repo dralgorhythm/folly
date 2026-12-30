@@ -9,16 +9,15 @@ namespace amp {
 
 DBOY_COLD void compile(const int16_t* v, float sampleRate, Patch& P) {
     const auto in = [&](int k, int lo, int hi) { return (float)(v[k] < lo ? lo : v[k] > hi ? hi : v[k]); };
-    const float attack = in(kAttack, 0, 1500) * 0.001f, decay = in(kDecay, 5, 8000) * 0.001f,
-                release = in(kRelease, 5, kRings) * 0.001f;
-    P.sus = in(kSustain, 0, 1000) * 0.001f;
     P.rings = v[kRelease] >= kRings;
-    P.on = attack > 0.0f || P.sus < 1.0f || !P.rings;
+    P.on = v[kAttack] > 0 || v[kSustain] < 1000 || !P.rings;
     if (!P.on) return;
-    P.attackN = attack > 0.0f ? 1.0f / (attack * sampleRate) : 1.0f;
-    P.decayK = expf(dsp::kLn1e3 / (decay * sampleRate));
-    P.relK = expf(dsp::kLn1e3 / (release * sampleRate));
-    P.ends = P.sus <= 0.0f ? attack + decay : 0.0f;
+    const float attack = in(kAttack, 0, 1500), decay = in(kDecay, 5, 8000), msRate = 0.001f * sampleRate;
+    P.sus = in(kSustain, 0, 1000) * 0.001f;
+    P.attackN = attack > 0.0f ? 1.0f / (attack * msRate) : 1.0f;
+    P.decayX = dsp::kLn1e3 / (decay * msRate);
+    P.relX = dsp::kLn1e3 / (in(kRelease, 5, kRings) * msRate);
+    P.ends = P.sus <= 0.0f ? (attack + decay) * 0.001f : 0.0f;
 }
 
 void start(State& s, const Patch& P, bool sounding, uint16_t gate) {
@@ -34,26 +33,47 @@ void start(State& s, const Patch& P, bool sounding, uint16_t gate) {
     s.offStep = s.off * (1.0f / (float)kFade);
 }
 
+// y times a straight line from e, up by `step` a sample; back comes its end.
+static float ramp(float* y, int m, float e, float step) {
+    for (; m >= 4; m -= 4, y += 4) {
+        y[0] *= e;
+        e += step;
+        y[1] *= e;
+        e += step;
+        y[2] *= e;
+        e += step;
+        y[3] *= e;
+        e += step;
+    }
+    for (; m > 0; --m) {
+        *y++ *= e;
+        e += step;
+    }
+    return e;
+}
+
 bool run(State& s, const Patch& P, float* y, int m) {
     if (s.let && !s.oneShot && !P.rings) s.stage = kReleased;
     float e = s.env;
     int j = 0;
     if (s.stage == kRising) {
-        for (; j < m && e < 1.0f; ++j) {
-            y[j] *= e;
-            e += P.attackN;
-        }
-        if (e >= 1.0f) {
+        const float left = (1.0f - e) / P.attackN;
+        const bool top = left <= (float)m;
+        j = top ? (int)ceilf(left) : m;
+        e = ramp(y, j, e, P.attackN);
+        if (top) {
             e = 1.0f;
             s.stage = kFalling;
         }
     }
-    if (j < m) {
-        const float to = s.stage == kReleased ? 0.0f : P.sus, k = s.stage == kReleased ? P.relK : P.decayK;
-        for (; j < m; ++j) {
-            y[j] *= e;
-            e = to + (e - to) * k;
-        }
+    if (j < m) {   // straight from here to where the curve is at the segment's end
+        const float to = s.stage == kReleased ? 0.0f : P.sus,
+                    x = (float)(m - j) * (s.stage == kReleased ? P.relX : P.decayX);
+        // e^x - 1, x from -0.5 to 0
+        const float fall = x * (1.0f + x * (0.5f + x * (1.0f / 6.0f + x * (1.0f / 24.0f + x * (1.0f / 120.0f)))));
+        const float end = e + (e - to) * fall;
+        ramp(y + j, m - j, e, (end - e) / (float)(m - j));
+        e = end;
     }
     s.env = e;
     for (j = 0; j < m && s.offN > 0; ++j, --s.offN) {

@@ -712,7 +712,7 @@ DRIVE: Pushes into it.
 KEY TRACK: Higher notes open it more.
 VEL>CUT: Harder hits open it more.
 
-[PRISM AMP]
+[PRISM ENVELOPE]
 ATTACK: How slowly it fades in.
 DECAY: How long it takes to fall to SUSTAIN.
 SUSTAIN: How loud it holds.

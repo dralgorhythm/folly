@@ -21,7 +21,7 @@ constexpr core::ParamDef sustainDef() {
 constexpr core::ParamDef releaseDef() { return {"RELEASE", 5, kRings, kRings, core::Display::MsRings, 0, nullptr}; }
 
 struct Patch {
-    float attackN, decayK, sus, relK;   // per sample
+    float attackN, decayX, sus, relX;   // per sample; an X is the exponent, under 0
     float ends;   // seconds after which it is over whatever the body does; 0: the body decides
     uint8_t on, rings;
 };
@@ -40,7 +40,7 @@ void compile(const int16_t* v, float sampleRate, Patch& P);
 // `sounding`: the voice's old note goes on under the new one. false too where the engine fades that note out itself.
 void start(State& s, const Patch& P, bool sounding, uint16_t gate);
 inline void release(State& s) { s.let = 1; }
-// Times m samples of y; call it only while P.on. False: the envelope is over, and with it the voice.
+// Times m samples of y, 16 at most; call it only while P.on. False: the envelope is over, and with it the voice.
 bool run(State& s, const Patch& P, float* y, int m);
 // EngineDesc::tail and cost, with the body's own.
 inline float tail(const Patch& P, float body) { return P.on && P.ends > 0.0f && P.ends < body ? P.ends : body; }
