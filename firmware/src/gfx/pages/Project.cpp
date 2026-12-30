@@ -236,6 +236,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         Text line;
         uint32_t col, lineC = kCardLine;
         bool has = true, left = false;
+        int missing = 0;
     };
     auto placeOf = [&](int i, Place& p) {
         if (i < 0) {
@@ -255,6 +256,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             SlotInfo si;
             p.has = ui.slotInfo(i, si);
             p.left = p.has && si.left;
+            p.missing = p.has ? si.missing : 0;
             p.kind.add("SLOT ").num(i + 1);
             if (p.has) {
                 p.name.add(ui.rowLoaded(i) ? ui.project().name : si.name);
@@ -292,6 +294,12 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
                   x = kTapeX + kTapeW / 2 - w / 2 + Canvas::measure(F::kDisplay700_22, upTo.c_str(), kLs02);
         cv.fill(x, kTapeY + 78, Canvas::measure(F::kDisplay700_22, at[0] == ' ' ? "M" : at, 0), 3, kCardInk);
     }
+    const auto sticker = [&](int x, bool endsThere, const char* s, bool warn) {
+        const int w = Canvas::measure(F::kDisplay600_16, s, kLs06) + 20;
+        if (endsThere) x -= w;
+        cv.fill(x, kTapeY - 6, w, 26, warn ? kWarn : kGood, 255, 3);
+        cv.text(F::kDisplay600_16, x + w - w / 2, kTapeY - 4, s, kDark, Align::Center, kLs06);
+    };
     // a song left with changes: the next load brings it with them, and the one after as it was saved
     if (loaded || cur.left) {
         const bool warn = !loaded || ui.unsaved();
@@ -299,9 +307,12 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             : ui.unsaved()        ? "LOADED" GLYPH_DOT "NOT SAVED"
             : cur.left            ? "LOADED" GLYPH_DOT "AS SAVED"
                                   : "LOADED";
-        const int tw = Canvas::measure(F::kDisplay600_16, tag, kLs06) + 20;
-        cv.fill(kTapeX + kTapeW - tw + 10, kTapeY - 6, tw, 26, warn ? kWarn : kGood, 255, 3);
-        cv.text(F::kDisplay600_16, kTapeX + kTapeW - tw / 2 + 10, kTapeY - 4, tag, kDark, Align::Center, kLs06);
+        sticker(kTapeX + kTapeW + 10, true, tag, warn);
+    }
+    if (cur.missing) {
+        Text t;
+        t.num(cur.missing).add(cur.missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
+        sticker(kTapeX - 10, false, t.c_str(), true);
     }
     const int total = -kDemoRow + kCardSlots;
     // kDemoGap: DEMO's name fits over its one spine

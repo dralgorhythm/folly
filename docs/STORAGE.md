@@ -97,6 +97,9 @@ It names the save it was made from: once the slot holds another save it is ignor
 - A tape of the firmware's own (a Starter, the DEMO, NEW SONG) that the player wrote notes into takes the first free slot. What counts as written is one
   function (`app/NotesMark.h`). Any other such tape is only in UNDO, until the power goes, as is any song with every slot taken.
 
+**A sample a song names and the card lacks** stays in the song: its lane is silent and says so, a save names it again, and it plays once the file is back.
+PROJECTS counts them on the tape before a load. It reads only the part of the file with their names (`samplesMissing`, `ProjectFile.cpp`), once the row has rested.
+
 **The work in memory is kept too**, in `WORK.DBP` and `WORK.BAK`, written and checked as a project's two files are. Never while TEMP is held or a recording
 runs, and never to a slot.
 

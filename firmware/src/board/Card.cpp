@@ -1239,6 +1239,7 @@ struct FileSource : ByteSource {
         UINT got;
         return f_read(&f, d, (UINT)n, &got) == FR_OK && got == n;
     }
+    bool skip(size_t n) override { return f_lseek(&f, f_tell(&f) + (FSIZE_t)n) == FR_OK; }
 };
 // Reads 4 KB at once through gBuf, which nobody else may use meanwhile.
 struct SongSource : ByteSource {
@@ -2266,6 +2267,20 @@ bool Card::slotInfo(int slot, SlotInfo& out) {
     if (mounted() && readOnly_ == readOnly) return has;
     out.unread = true;   // maybe only an older save was read
     return false;
+}
+
+int Card::samplesMissing(int slot, bool left, const SampleLib& lib) {
+    SlotFile f[2];
+    if (left) slot += kLeftSlots;
+    const int which = mounted() && lookBoth(slot, f) ? newest(f) : -1;
+    if (which < 0) return 0;
+    char path[32];
+    slotPath(path, slot, kSlotExt[which]);
+    if (f_open(&gFile, path, FA_READ) != FR_OK) return 0;
+    FileSource src(gFile);
+    const int n = app::samplesMissing(src, lib);
+    f_close(&gFile);
+    return n;
 }
 
 uint32_t Card::songCrc(const Project& pj, const SampleLib& lib, uint32_t* bytes) {

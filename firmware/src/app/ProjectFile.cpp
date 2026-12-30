@@ -95,6 +95,7 @@ constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSlotBytes = 2 
 // append-only. SLOT: a value of the lane's own effect (index: record * kSlotStride + value; the unit is the effect)
 enum LockKind : uint8_t { LK_PARAM, LK_STEP, LK_SLOT };
 constexpr int kSkipChunk = 64;
+constexpr int kFrameBytes = 12;   // before a section: tag, version, flags, length
 
 // Lengths, the header's size and CRC are filled in after.
 struct Out {
@@ -1133,17 +1134,22 @@ void putKitSamples(Out& o, const Sound* sounds, const SampleLib* lib) {
             sampleTable().used[sounds[l].params[0]] = true;
     putMarked(o, lib, count);
 }
+// One of SMPL's: its number in the song. `key`: 256 bytes.
+int getSample(Cur& c, char* key) {
+    const int old = c.i16(-1), len = c.u8(0);
+    int got = 0;
+    for (int k = 0; k < len; ++k) {
+        const int ch = c.u8(-1);
+        if (ch >= 0) key[got++] = (char)ch;
+    }
+    key[got] = 0;
+    return old;
+}
 void getSamples(Cur& c, SampleLib* lib, int* missing) {
     const int n = c.u16(0);
     char key[256];
     for (int e = 0; e < n && c.in->ok; ++e) {
-        const int old = c.i16(-1), len = c.u8(0);
-        int got = 0;
-        for (int k = 0; k < len; ++k) {
-            const int ch = c.u8(-1);
-            if (ch >= 0) key[got++] = (char)ch;
-        }
-        key[got] = 0;
+        const int old = getSample(c, key);
         if (!lib || old < 0 || old >= kMaxSamples) continue;
         int now = lib->find(key);
         if (now < 0) now = lib->addMissing(key);
@@ -1395,7 +1401,7 @@ ProjectReader::Part ProjectReader::more(ByteSource& src, Project& into, ParamsOf
         oldAmpsMove(into);
         return Part::Whole;
     }
-    In in{&src, left_ >= 12, crc_, steps_};   // 12: a section's frame
+    In in{&src, left_ >= (uint32_t)kFrameBytes, crc_, steps_};
     Cur body{&in, left_};
     const uint32_t t = body.u32(0);
     const int version = body.u16(0);
@@ -1444,6 +1450,47 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     if (p != ProjectReader::Part::Whole) return false;
     if (&out != &scratch) out = scratch;
     return true;
+}
+
+bool ByteSource::skip(size_t len) {
+    uint8_t junk[kSkipChunk];
+    while (len) {
+        const size_t n = len < sizeof(junk) ? len : sizeof(junk);
+        if (!read(junk, n)) return false;
+        len -= n;
+    }
+    return true;
+}
+
+int samplesMissing(ByteSource& src, const SampleLib& lib) {
+    FileHeader h;
+    if (!readHeader(src, h)) return 0;
+    uint32_t left = h.size - (uint32_t)kFileHeaderBytes;
+    for (int k = 0; k < h.sections && left >= (uint32_t)kFrameBytes; ++k) {
+        In in{&src, true, 0};
+        Cur frame{&in, (uint32_t)kFrameBytes};
+        const uint32_t t = frame.u32(0);
+        const int version = frame.u16(0);
+        frame.u16(0);   // flags
+        const uint32_t len = frame.u32(0);
+        left -= (uint32_t)kFrameBytes;
+        if (!in.ok || len > left) return 0;
+        left -= len;
+        if (t != kTagSamples || version != kSectionVersion) {
+            if (!src.skip(len)) return 0;
+            continue;
+        }
+        Cur c{&in, len};
+        const int n = c.u16(0);
+        int missing = 0;
+        char key[256];
+        for (int e = 0; e < n && c.left && in.ok; ++e) {
+            const int old = getSample(c, key), at = old < 0 || old >= kMaxSamples ? 0 : lib.find(key);
+            missing += at < 0 || lib.items[at].gone;
+        }
+        return in.ok ? missing : 0;
+    }
+    return 0;
 }
 
 void headerInfo(const FileHeader& h, SlotInfo& out) {

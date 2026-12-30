@@ -338,6 +338,13 @@ class HostServices : public app::Services {
         if (leftFresh) left[leftTo].clear();
         ++leftWrites;
     }
+    int samplesMissing(int slot, bool ofLeft) override {
+        const std::vector<uint8_t>& from = ofLeft ? left[slot] : card[slot];
+        if (!lib || pulled || from.empty()) return 0;
+        MemSource src(from);
+        src.pos = ofLeft ? 4 : 0;
+        return app::samplesMissing(src, *lib);
+    }
     bool hasLeft(int slot, uint32_t save) override {
         const std::vector<uint8_t>& l = left[slot];
         if (pulled || l.size() < 4 || card[slot].empty()) return false;

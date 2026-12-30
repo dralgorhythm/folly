@@ -38,6 +38,7 @@ constexpr uint32_t kTurnLitMs = 600;
 constexpr uint32_t kMapPartMs = 34;
 constexpr uint32_t kPeekMs = 3000;
 constexpr uint32_t kShiftMapMs = 350;
+constexpr uint32_t kRowRestMs = 200;   // on PROJECTS: a row passed over is not looked into
 constexpr uint32_t kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kForgetBounceMs = 400, kBusyHoldMs = 10000;
 
 const Ladder& Ui::ladder() const {
@@ -3953,6 +3954,9 @@ void Ui::tick() {
         ps.held.markLong();
         dirty();
     }
+    if (ps.mode == Mode::ProjectM && slot_ >= 0 && slot_ < kCardSlots && now - turnAt_ >= kRowRestMs &&
+        cardSlots_.countMissing(slot_))
+        dirty();
     if (onlyKey_ >= 0 && now - onlyAt_ >= kOnlyMs) {
         const int l = onlyKey_;
         onlyKey_ = -1;

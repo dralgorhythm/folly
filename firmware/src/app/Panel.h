@@ -243,6 +243,7 @@ class Panel {
     int activeVoices(int part) const { return status_.activeVoices(part); }
     bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }
     void refreshCard() { cardSlots_.readAgain(); }
+    void samplesChanged() { cardSlots_.samplesChanged(); }   // the list has more, or some are back
     bool readSlot() { return cardSlots_.readOne(); }   // call once a main-loop pass. False: all were read
 
     virtual void setMode(Mode m, int page = -1) = 0;
