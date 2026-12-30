@@ -282,7 +282,7 @@ DBOY_COLD void Instrument::takeRequests() {
         switch (r.type) {
             case ReqAudition:
             case ReqAuditionSlice: {
-                if (r.a < 0 || r.a >= lib_->count) break;
+                if (!lib_->plays(r.a)) break;
                 const SampleItem& it = lib_->items[r.a];
                 if (!it.data || it.length < 2 || !it.rate) break;
                 SampleHit h;

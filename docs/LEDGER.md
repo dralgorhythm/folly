@@ -38,7 +38,7 @@ What takes SDRAM, each once at start-up (the heap never frees and is sealed afte
 - The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB, whether or not a song uses them.
 - What the sound pages read (`fx/lane/LaneScope.h`): 45 KB.
 - The sequencer's events past the first 50 (`cap::kEventsNear`, `app/EventQueue.h`): 19 KB, which only a burst reaches.
-- What the card's check and the MIDI export work in, by turns (`app/Workroom.h`): 384 KB. A search for slices and the export too: 32 KB.
+- What the card's check, the MIDI export and FILES' rows work in (`app/Workroom.h`): 384 KB. A search for slices and the export too: 32 KB.
 - What FX and SOUNDS keep of the steps' locks they pass (`app/HeldLocks.h`): 64 KB, as many as sixteen full Grounds hold.
 - What is unpacked at start-up (`memory/Packed.h`), at the end of the SDRAM: `PACKED_BYTES` in `firmware/CMakeLists.txt`.
 

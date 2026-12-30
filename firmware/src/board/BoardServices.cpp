@@ -481,6 +481,12 @@ class BoardServices : public app::Services {
         if (const app::Toast w = board::card.exportProblem(); w != app::Toast::None) return w;
         return cardProblem();
     }
+    uint32_t cardNow() override { return board::card.now(); }
+    bool openFolder(const char* path) override { return board::card.openFolder(path); }
+    app::FilesRead readFolder(app::FileRows& rows) override { return board::card.readFolder(rows); }
+    bool lookAt(const char* path, app::FileLook& out) override { return board::card.fileLook(path, out); }
+    int sampleAt(const char* path, bool stay) override { return samples->fileAt(path, stay); }
+    int64_t bytesLeft() override { return board::card.bytesLeft(); }
     app::Toast cardProblem() override {   // the fault itself goes to NEMDIAG
         return board::card.problem();
     }

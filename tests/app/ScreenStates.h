@@ -472,6 +472,51 @@ inline void missSample(Rig& r) {
     r.pj->sounds[0].params[0] = (int16_t)r.lib->addMissing("Mine/Porch Break.wav");
     r.sv.lib = r.lib;
 }
+inline void filesTick(Rig& r, int n) {
+    for (; n > 0; --n) {
+        r.sv.now += 20;
+        r.ui->tick();
+    }
+}
+// FILES, two folders down, on a file with a long name
+inline void filesPage(Rig& r) {
+    static char path[64];
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 && bytes < (int)sizeof path ? path : nullptr; };
+    r.sv.lib = r.lib;
+    r.sv.cardLeft = 11200000000;
+    const std::string in = "DRUMS/TAPE KICKS/";
+    r.sv.moreFiles = {in + "Long ones/a.wav",
+                      in + "Alternates/a.wav",
+                      in + "Glove Box Thud.wav",
+                      in + "Fuzz Kick 03.wav",
+                      in + "Garage Door Kick (slammed twice, far mic) v2.wav",
+                      in + "Gravel Kick 01.wav",
+                      in + "Hall Kick.wav",
+                      in + "Notes on the session.txt",
+                      in + "Iron Kick.wav",
+                      in + "Jar Lid.wav",
+                      in + "Kettle Kick.wav",
+                      in + "Lamp Kick.wav",
+                      "SNARES/a.wav"};
+    r.key(Key::PartK);
+    for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);
+    filesTick(r, 3);
+    for (int down = 0; down < 2; ++down) {
+        r.key(Key::Ok);
+        filesTick(r, 3);
+    }
+    r.key(Key::Right);
+    r.key(Key::Right);
+    filesTick(r, 20);
+    r.key(Key::Ok);
+    r.key(Key::Right);
+    filesTick(r, 200);
+    if (const int s = r.ui->browse().dig().heard(); s >= 0) {
+        r.lib->items[s].data = r.lib->items[0].data;
+        r.lib->items[s].length = r.lib->items[0].length;
+        r.lib->items[s].rate = r.lib->items[0].rate;
+    }
+}
 inline void setupSlice(Rig& r) {
     const int kick = r.lib->find("@Kick 808"), snare = r.lib->find("@Snare Crack"), hat = r.lib->find("@Hat Closed");
     const SampleItem kItem = r.lib->items[kick < 0 ? 0 : kick], sItem = r.lib->items[snare < 0 ? 1 : snare],
@@ -1097,13 +1142,15 @@ inline const ScreenStateList& screenStates() {
         {"project-name", [](Rig& r) { snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT"); r.key(Key::File); toRow(*r.ui, 2); r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); r.ui->turn(0, 6); }},
         // a project with no kit has no ALTERNATES: the page says so
         {"browse-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); }},
+        {"browse-files", [](Rig& r) { filesPage(r); }},
+        {"browse-files-folder", [](Rig& r) { filesPage(r); r.key(Key::Left); r.key(Key::Left); r.key(Key::Left); filesTick(r, 3); }},
         {"browse-no-lead", [](Rig& r) {
              r.ui->layerDown(7); r.ui->layerUp(7); r.key(Key::PartK);
              Cell c[8];
              for (int i = 0; i < 30 && (r.ui->cells(c), strcmp(c[0].value.c_str(), "LEAD")); ++i) r.ui->turn(0, 1);
              r.key(Key::Ok);
          }},
-        {"browse-kits", [](Rig& r) { r.key(Key::PartK); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Right); r.key(Key::Right); r.key(Key::Ok); }},
+        {"browse-kits", [](Rig& r) { r.key(Key::PartK); for (int i = 0; i < 30 && !r.ui->browseKits(); ++i) r.ui->turn(0, -1); r.key(Key::Right); r.key(Key::Right); r.key(Key::Ok); }},
         {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say(Toast::LaneMuted, 1); }},
         {"step_play", [](Rig& r) { r.stepNext(); r.tp.playing = 1; r.tp.shownStep = 5; r.ui->tick(); }},
         // the page says how the lane keys become steps

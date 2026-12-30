@@ -51,7 +51,7 @@ constexpr size_t kSectorBytes = 512;
 // one pass of reading a sample: a key waits this long at most, and one buffer more
 constexpr uint32_t kReadMs = 4;
 // the check maps the clusters 2 M at a time: 64 GB at 32 KB each. A bigger card is walked again for the next 2 M
-constexpr size_t kClusterMapBytes = 256u * 1024u;
+constexpr size_t kClusterMapBytes = app::kCardWorkroom;
 
 static FIL gFile;   // all static, in AXI RAM: the SD DMA reaches them
 static FIL gSample;   // stays open over many passes
@@ -71,6 +71,7 @@ struct SampleRead {
     int item = -1;   // -1: none
     bool cut = false;
     uint32_t volume = 0;   // the mount it was opened on
+    uint32_t shows = 0;   // SampleLib::shows then
     WavFormat w;
     int16_t* out = nullptr;
     uint32_t frames = 0, done = 0;
@@ -509,6 +510,7 @@ int Card::indexSamples(SampleLib& lib) {
         paths_ = new char[kPathPool];
         pathsCap_ = kPathPool - kTagsBuf;
     }
+    lib.onCard = [](const char* key) { return card.mounted() && f_stat(key, nullptr) == FR_OK; };
     lib.pathRoom = [](int bytes) -> char* {
         const bool takes = bytes > 0 && card.pathsUsed_ + (size_t)bytes + kTakePaths > card.pathsCap_;
         return takes ? nullptr : card.pathRoom(bytes);
@@ -525,6 +527,7 @@ int Card::indexSamples(SampleLib& lib) {
     // Sorted: a project's sample numbers hold while the card is the same.
     qsort(&lib.items[firstCardSample_], (size_t)(lib.count - firstCardSample_), sizeof(SampleItem), byPath);
     lib.sortedEnd = lib.count;
+    lib.leftOut = samplesIgnored_ || foldersIgnored_;
     return lib.count - firstCardSample_;
 }
 
@@ -542,6 +545,7 @@ int Card::indexNew(SampleLib& lib) {
     samplesIgnored_ = foldersIgnored_ = 0;
     if (!shippedPaths_) readFolders(lib, kShippedSamples, true);
     readFolders(lib, "Sample/", true);
+    lib.leftOut = samplesIgnored_ || foldersIgnored_;
     return lib.count - had;
 }
 
@@ -960,9 +964,11 @@ Card::Load Card::beginRead(const SampleLib& lib, int i, int16_t* out, size_t cap
         strncat(path, lib.items[i].path, sizeof(path) - strlen(path) - 1);
         return f_open(&gSample, path, FA_READ) == FR_OK;
     };
-    // what joined the list after the start may be in either place
+    // what joined the list after the start may be in either place, or anywhere ("/")
     const bool shipped = isShipped(lib.items[i].path);
-    if (!open(shipped ? kShippedSamples : "Sample/") && (shipped || !mounted() || !open(kShippedSamples)))
+    const bool away = lib.items[i].path[0] == '/';
+    if (away ? !open("")
+             : !open(shipped ? kShippedSamples : "Sample/") && (shipped || !mounted() || !open(kShippedSamples)))
         return mounted() ? Load::Bad : Load::NoCard;
     gRead = SampleRead{};
     WavFormat& w = gRead.w;
@@ -984,6 +990,7 @@ Card::Load Card::beginRead(const SampleLib& lib, int i, int16_t* out, size_t cap
     gRead.item = i;
     gRead.cut = cut;
     gRead.volume = gVolume;
+    gRead.shows = lib.shows;
     gRead.out = out;
     gRead.frames = frames;
     return Load::More;
@@ -1090,7 +1097,8 @@ Card::Load Card::loadSome(SampleLib& lib, int i) {
     placed(gRead.out, gRead.frames);
     if (it.untagged) {
         it.untagged = 0;
-        for (const char* root : {kShippedSamples, "Sample/"}) {
+        for (const char* root : {kShippedSamples, "Sample/", ""}) {
+            if ((it.path[0] == '/') != !*root) continue;
             char folder[kFolderPath] = "";
             strcpy(folder, root);
             strncat(folder, it.path, sizeof(folder) - strlen(folder) - 1);
@@ -1102,23 +1110,23 @@ Card::Load Card::loadSome(SampleLib& lib, int i) {
 }
 
 Card::Load Card::auditionSome(SampleLib& lib, int i) {
-    if (i < 0 || i >= lib.count) return Load::Bad;
+    if (!lib.plays(i)) return Load::Bad;
     SampleItem& it = lib.items[i];
     if (it.data) return Load::Ok;
     if (!it.path || it.bad) return Load::Bad;
     allocate();
     if (!audition_) return Load::Full;
     Load r = Load::More;
-    if (gRead.item != i || !gRead.cut) {
-        // Never refill the one a fading audition still reads.
-        static int half = 0;
-        half ^= 1;
+    static int half = 0;   // the next one's: never the one that was heard last, which may still sound
+    if (gRead.item != i || !gRead.cut || (i >= kMaxSamples && gRead.shows != lib.shows)) {
         int16_t* buf = audition_ + half * auditionFrames_;
-        for (int k = firstCardSample_; k < lib.count; ++k)
+        for (int k = firstCardSample_; k < kMaxSamples + app::kShownSamples; ++k) {
+            if (k == lib.count) k = kMaxSamples;
             if (lib.items[k].data >= buf && lib.items[k].data < buf + auditionFrames_) {
                 lib.items[k].data = nullptr;
                 __atomic_signal_fence(__ATOMIC_SEQ_CST);
             }
+        }
         r = beginRead(lib, i, buf, auditionFrames_, true);
     }
     if (r == Load::More) r = readMore();
@@ -1126,8 +1134,63 @@ Card::Load Card::auditionSome(SampleLib& lib, int i) {
     if (r != Load::Ok) return r;
     // one exactly 3 s long counts as cut: read again, harmlessly
     publish(it, gRead.out, gRead.frames, gRead.w.rate, gRead.frames == auditionFrames_);
+    half ^= 1;
     auditionItem_ = i;
     return Load::Ok;
+}
+
+// ---- FILES: the card as it is
+static DIR gFolder;   // stays open over many passes, on the mount gFolderOn (0: closed)
+static uint32_t gFolderOn = 0;
+
+uint32_t Card::now() { return mounted() ? gVolume : 0; }
+
+bool Card::openFolder(const char* path) {
+    if (gFolderOn == gVolume && mounted()) f_closedir(&gFolder);
+    gFolderOn = 0;
+    if (!path || !mounted() || f_opendir(&gFolder, path) != FR_OK) return false;
+    gFolderOn = gVolume;
+    return true;
+}
+
+app::FilesRead Card::readFolder(app::FileRows& rows) {
+    static FILINFO fi;
+    const uint32_t from = HAL_GetTick();
+    while (gFolderOn && gFolderOn == gVolume && f_readdir(&gFolder, &fi) == FR_OK) {
+        const bool more = fi.fname[0] &&
+            (computers(fi) ||
+             rows.add(fi.fname,
+                      fi.fattrib & AM_DIR ? app::FileKind::Folder
+                          : isWav(fi)     ? app::FileKind::Wav
+                                          : app::FileKind::Other));
+        if (!more) {
+            openFolder(nullptr);
+            return app::FilesRead::Whole;
+        }
+        if (HAL_GetTick() - from >= kReadMs) return app::FilesRead::More;
+    }
+    openFolder(nullptr);
+    return app::FilesRead::Failed;
+}
+
+bool Card::fileLook(const char* path, app::FileLook& out) {
+    out = {};
+    if (!mounted() || f_open(&gFile, path, FA_READ) != FR_OK) return false;
+    out.bytes = (uint32_t)f_size(&gFile);
+    if (WavFormat w; readWavHeader(gFile, w)) {
+        out.rate = w.rate;
+        out.bits = (uint8_t)w.bits;
+        out.channels = (uint8_t)w.channels;
+        out.frames = w.dataBytes / (w.bits / 8u * w.channels);
+    }
+    f_close(&gFile);
+    return true;
+}
+
+int64_t Card::bytesLeft() {
+    if (!mounted() || gFault != storage::CardFault::None || !(checked_ || looked_)) return -1;
+    const uint32_t clusters = checked_ ? SDFatFS.free_clst : gCheck.report().freeClusters;
+    return (int64_t)clusters * SDFatFS.csize * (int64_t)kSectorBytes;
 }
 
 // Scratch, marked afresh by each of its users: main loop only.

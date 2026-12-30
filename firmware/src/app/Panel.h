@@ -40,6 +40,7 @@ class Panel {
           preview_(sv),
           recorder_(sv),
           card_(sv),
+          files_(sv),
           status_(sv),
           engine_(sv),
           lights_(sv),
@@ -62,6 +63,7 @@ class Panel {
     SamplePreview& preview_;
     Recorder& recorder_;
     CardStore& card_;
+    CardFiles& files_;
     EngineStatus& status_;
     EngineControl& engine_;
     Lights& lights_;
@@ -215,6 +217,7 @@ class Panel {
     Clock& clock() { return clock_; }
     SamplePreview& previewer() { return preview_; }
     CardStore& card() { return card_; }
+    CardFiles& files() { return files_; }
     EngineStatus& status() { return status_; }
     EngineControl& engine() { return engine_; }
     Lights& lights() { return lights_; }

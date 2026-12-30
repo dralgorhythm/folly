@@ -160,11 +160,11 @@ int main() {
 
     constexpr double kHeard = -45, kApart = 0.5;   // dB
     constexpr int kTight = 3, kBars = 4;   // Ground 4 has every drum
-    const auto on = [](const kitspec::Lib& lib, int g, int lane, int bars) {
+    const auto on = [](kitspec::Lib& lib, int g, int lane, int bars) {
         setSampleLib(&lib.lib);
         return loud(lib.lib, g, lane, bars);
     };
-    for (const auto* lib : {all.get(), bare.get()}) {
+    for (auto* lib : {all.get(), bare.get()}) {
         const double v = on(*lib, 0, KICK, 1);
         printf("KICK in bar 1, %s: %.1f dB\n", lib == all.get() ? "with the card" : "without", v);
         ok(v > kHeard, "KICK is heard in bar 1");

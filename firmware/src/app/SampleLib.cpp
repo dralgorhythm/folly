@@ -89,9 +89,14 @@ void SampleLib::sortCategories(int from) {
     foundOf_ = -1;
 }
 
-static const SampleLib* gLib = nullptr;
-void setSampleLib(const SampleLib* lib) { gLib = lib; }
+static SampleLib* gLib = nullptr;
+void setSampleLib(SampleLib* lib) { gLib = lib; }
 const SampleLib* sampleLib() { return gLib; }
+int listedSample(const char* key) {
+    if (!gLib) return -1;
+    const int i = gLib->find(key);
+    return i >= 0 || gLib->lacks(key) ? i : gLib->addMissing(key);
+}
 
 void SampleLib::keyOf(int i, char* out, int size) const {
     if (size <= 0) return;
@@ -246,8 +251,62 @@ int SampleLib::addMissing(const char* path) {
     it.role = roleOfFolder(folder);
     if (slash) *slash = '/';
     it.path = p;
-    it.gone = it.untagged = 1;
+    it.gone = !elsewhere(path);
+    it.untagged = 1;
     return count++;
+}
+
+bool SampleLib::elsewhere(const char* key) const {
+    if (!onCard || strlen(key) >= kSamplePathMax || key[0] == '@' || key[0] == '*') return false;
+    if (key[0] == '/') return onCard(key);
+    if (!leftOut) return false;   // each question reads a whole folder
+    char at[kSamplePathMax + 16];
+    for (const char* root : {"Sample/", "FOLLY/SAMPLES/"}) {
+        strcpy(at, root);
+        strcat(at, key);
+        if (onCard(at)) return true;
+    }
+    return false;
+}
+
+bool SampleLib::keyOfFile(const char* path, char (&key)[kSamplePathMax]) {
+    size_t from = 0;
+    for (const char* root : {"FOLLY/SAMPLES/", "Sample/"})
+        if (sameWord(path, strlen(root), root)) from = strlen(root);
+    if (strlen(path + from) + (from ? 1 : 2) > sizeof key) return false;
+    key[0] = '/';
+    strcpy(key + (from ? 0 : 1), path + from);
+    return true;
+}
+
+int SampleLib::fileAt(const char* path, bool stay) {
+    char key[kSamplePathMax];
+    if (!keyOfFile(path, key)) return -1;
+    // one of the same name in FOLLY/SAMPLES has the short key
+    if (char twin[kSamplePathMax + 16]; sameWord(path, 7, "Sample/") && onCard && strlen(path) + 2 <= sizeof key) {
+        strcpy(twin, "FOLLY/SAMPLES/");
+        strcat(twin, key);
+        if (onCard(twin)) {
+            key[0] = '/';
+            strcpy(key + 1, path);
+        }
+    }
+    if (const int i = find(key); i >= 0) return i;
+    if (stay) {
+        const int i = addMissing(key);
+        if (i >= 0) items[i].gone = 0;
+        return i;
+    }
+    const int k = (int)(++shows % kShownSamples);
+    SampleItem& it = items[kMaxSamples + k];
+    it.data = nullptr;
+    __atomic_signal_fence(__ATOMIC_SEQ_CST);   // the audio interrupt asks for the data first
+    memset(&it, 0, sizeof it);
+    strcpy(shown_[k], key);
+    const char* const slash = strrchr(shown_[k], '/');
+    nameOf(slash ? slash + 1 : shown_[k], it.name);
+    it.path = shown_[k];
+    return kMaxSamples + k;
 }
 
 const SampleLib::Cat& SampleLib::cat(int c) const {

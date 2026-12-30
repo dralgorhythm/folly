@@ -2,6 +2,7 @@
 #define __APP_SERVICES_H
 
 #include "app/roles/Brightness.h"
+#include "app/roles/CardFiles.h"
 #include "app/roles/CardStore.h"
 #include "app/roles/Clock.h"
 #include "app/roles/EngineControl.h"
@@ -21,6 +22,7 @@ class Services : public Clock,
                  public Recorder,
                  public Exporter,
                  public CardStore,
+                 public CardFiles,
                  public EngineStatus,
                  public EngineControl,
                  public Lights {

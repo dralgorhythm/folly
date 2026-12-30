@@ -157,6 +157,10 @@ static void drawSounds(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 }
 
 void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    if (ui.browse().files()) {
+        drawFiles(cv, ui, acc);
+        return;
+    }
     if (ui.browse().sounds() && ui.browseCount() > 0) {
         drawSounds(cv, ui, f);
         return;

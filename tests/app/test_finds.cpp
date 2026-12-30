@@ -255,7 +255,7 @@ void does(Rig& r, int row) {
             break;
         case HARE: {
             r.key(Key::PartK);
-            for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);
+            for (int i = 0; i < 30 && !r.ui->browseKits(); ++i) r.ui->turn(0, -1);
             static Kit staged;   // main() gives it a place at start-up
             r.tp.kit.staged = &staged;
             ok(r.ui->browseKits(), "KITS is left of all sounds");
