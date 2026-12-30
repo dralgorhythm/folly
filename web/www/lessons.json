@@ -7,28 +7,28 @@
 {"say":"Tap {lane 3}, then press {key 18}. These fireflies are playing that lane.","do":[{"lane":3},{"key":18}],"bars":2},
 {"say":"Turn COUPLING up. The fireflies start to blink together, and the hat follows them.","do":[{"knob":6,"from":0.000,"to":0.529,"on":[11,18]}],"bars":4}
 ]},
-{"name":"make-a-beat","title":"Make a beat","about":"Kick, hat and clap.","song":"NEW SONG","setup":[["key",15],["knob",4,0.01471],["key",7],["song","NEW SONG"],["key",27],["key",1]],"steps":[
+{"name":"make-a-beat","title":"Make a beat","about":"Kick, hat and clap.","song":"NEW SONG","setup":[["key",15],["knob",4,0.01449],["key",7],["song","NEW SONG"],["key",27],["key",1]],"steps":[
 {"say":"An empty song. Tap {lane 1}, the kick, and press {key 20}. Then hold {key 30} and press {key 20} again.","do":[{"lane":1},{"key":20},{"key":20,"with":30}],"bars":0},
 {"say":"The lane keys are its steps now. Put the kick on 1 and 5.","do":[{"lane":1,"on":[1]},{"lane":5,"on":[1]}],"bars":0},
 {"say":"{key 8} goes to the next eight steps. Do the same there.","do":[{"key":8,"on":[1,20]},{"lane":1,"on":[1,20]},{"lane":5,"on":[1,20]}],"bars":2},
 {"say":"Now the hat. Hold {key 30} and tap {lane 3}. Turn HITS to add hits, spread evenly.","do":[{"lane":3,"with":30},{"knob":1,"from":0.000,"to":0.438,"on":[1,20]}],"bars":2},
 {"say":"Last is the clap, {lane 2}. Give it two hits, and turn ROTATE until they answer the kick.","do":[{"lane":2,"with":30},{"knob":1,"from":0.000,"to":0.125,"on":[1,20]},{"knob":2,"on":[1,20]}],"bars":3}
 ]},
-{"name":"find-a-sound","title":"Find a sound","about":"Try them in the song.","song":"NIGHT SHIFT","setup":[["key",15],["knob",4,0.36765],["key",7],["song","NIGHT SHIFT"],["key",27],["lane",0],["key",1]],"steps":[
+{"name":"find-a-sound","title":"Find a sound","about":"Try them in the song.","song":"NIGHT SHIFT","setup":[["key",15],["knob",4,0.37681],["key",7],["song","NIGHT SHIFT"],["key",27],["lane",0],["key",1]],"steps":[
 {"say":"Pick a lane, then press {key 16}.","do":[{"key":16}],"bars":0},
 {"say":"Turn SCROLL and stop. Your lane plays that sound, in the song. Nothing has changed yet.","do":[{"knob":4,"on":[4,16]}],"bars":1},
 {"say":"Turn BRIGHT to go to the next brighter sound.","do":[{"knob":6,"on":[4,16]}],"bars":1},
 {"say":"Press {key 7} to keep it.","do":[{"key":7}],"bars":2},
 {"say":"If you change your mind, {key 29} brings the old one back.","do":[{"key":29}],"bars":2}
 ]},
-{"name":"give-a-lane-to-a-world","title":"Add a world","about":"Keep the parts you like.","song":"BARE BONES","setup":[["key",15],["knob",4,0.35294],["key",7],["song","BARE BONES"],["key",27],["key",1]],"steps":[
+{"name":"give-a-lane-to-a-world","title":"Add a world","about":"Keep the parts you like.","song":"BARE BONES","setup":[["key",15],["knob",4,0.36232],["key",7],["song","BARE BONES"],["key",27],["key",1]],"steps":[
 {"say":"A kick, a snare and a hat. Pick the hat, {lane 3}, and press {key 18}.","do":[{"lane":3},{"key":18}],"bars":0},
 {"say":"Turn LANE 3 IN until it says LOOM. That world plays the lane now.","do":[{"knob":0,"at":0.36364,"on":[11,18]}],"bars":3},
 {"say":"The knobs under the screen are the world's own. Turn anything.","do":[{"knob":4,"on":[11,18]}],"bars":2},
 {"say":"Hold {key 18} and tap {lane 2}. The snare goes in too, on the bar line.","do":[{"lane":2,"with":18}],"bars":3},
 {"say":"When you like what it plays, press {key 4}. Those hits become steps of your own.","do":[{"key":4}],"bars":2}
 ]},
-{"name":"play-the-band","title":"Play the band","about":"All ten, or one.","song":"NIGHT SHIFT","setup":[["key",15],["knob",4,0.36765],["key",7],["song","NIGHT SHIFT"],["key",27],["key",1]],"steps":[
+{"name":"play-the-band","title":"Play the band","about":"All ten, or one.","song":"NIGHT SHIFT","setup":[["key",15],["knob",4,0.37681],["key",7],["song","NIGHT SHIFT"],["key",27],["key",1]],"steps":[
 {"say":"The knobs over the screen are for the whole band. Turn ALL FILTER down to put them all under water.","do":[{"knob":1,"from":0.504,"to":0.220,"on":[0,27]}],"bars":1},
 {"say":"Turn it back to the middle to bring it up again.","do":[{"knob":1,"from":0.220,"to":0.504,"on":[0,27]}],"bars":1},
 {"say":"The knobs under the screen are for the lane you picked. Tap {lane 6}, the bass, and turn THIN up: its weakest hits rest first.","do":[{"lane":6},{"knob":6,"from":0.000,"to":0.670,"on":[0,27]}],"bars":2},
@@ -40,21 +40,21 @@
 {"say":"Turn ENERGY to PEAK to hear everything play.","do":[{"knob":2,"at":1.00000,"on":[0,27]}],"bars":2},
 {"say":"Hold {key 30} and then {key 13} for the opposite. The band thins out.","do":[{"key":13,"hold":true,"with":30}],"bars":3}
 ]},
-{"name":"an-effect-that-moves","title":"Add an effect","about":"Then make its knob move.","song":"SLOW BURN","setup":[["key",15],["knob",4,0.05882],["key",7],["song","SLOW BURN"],["key",27],["knob",2,0.66667],["key",1]],"steps":[
+{"name":"an-effect-that-moves","title":"Add an effect","about":"Then make its knob move.","song":"SLOW BURN","setup":[["key",15],["knob",4,0.05797],["key",7],["song","SLOW BURN"],["key",27],["knob",2,0.66667],["key",1]],"steps":[
 {"say":"A song is playing. Tap {lane 8}, its reed, and press {key 25}.","do":[{"lane":8},{"key":25}],"bars":0},
 {"say":"Turn EFFECT until it says CRUSH. The reed starts to crumble.","do":[{"knob":0,"at":0.26667,"on":[7,25]}],"bars":2},
 {"say":"Press {key 31} to get the crusher's own knobs. Turn RATE up to make it rougher.","do":[{"key":31},{"knob":1,"from":0.240,"to":0.440,"on":[7,25]}],"bars":2},
 {"say":"Now let that knob move by itself. Hold {key 24}, turn RATE, and let go of both.","do":[{"knob":1,"with":24,"on":[7,25]}],"bars":4},
 {"say":"WET, the last knob, sets how much of it you hear.","do":[{"knob":7,"from":1.000,"to":0.680,"on":[7,25]}],"bars":2}
 ]},
-{"name":"find-its-place","title":"Place it in the mix","about":"Left or right, near or far.","song":"SLOW BURN","setup":[["key",15],["knob",4,0.05882],["key",7],["song","SLOW BURN"],["key",27],["knob",2,0.66667],["lane",7],["key",25],["knob",0,0.26667],["key",31],["key",27],["key",1]],"steps":[
+{"name":"find-its-place","title":"Place it in the mix","about":"Left or right, near or far.","song":"SLOW BURN","setup":[["key",15],["knob",4,0.05797],["key",7],["song","SLOW BURN"],["key",27],["knob",2,0.66667],["lane",7],["key",25],["knob",0,0.26667],["key",31],["key",27],["key",1]],"steps":[
 {"say":"Lane 8 has an effect on it now, and it gets in the way of the other lanes. Press {key 17}.","do":[{"key":17}],"bars":1},
 {"say":"Your lanes are hills on a stage. The one you picked is in front. Turn PAN to move it to one side.","do":[{"knob":1,"from":0.500,"to":0.300,"on":[3,17]}],"bars":1},
 {"say":"Turn LOW down to take out its low notes and make room for the bass.","do":[{"knob":2,"from":0.500,"to":0.125,"on":[3,17]}],"bars":1},
 {"say":"Turn REVERB up to move it further back, into the mist.","do":[{"knob":0,"from":0.250,"to":0.500,"on":[3,17]}],"bars":1},
 {"say":"Turn PUMP up, and the lane ducks every time the kick hits.","do":[{"knob":5,"from":0.000,"to":0.700,"on":[3,17]}],"bars":4}
 ]},
-{"name":"throw-an-echo","title":"Throw an echo","about":"For as long as you hold a key.","song":"NIGHT SHIFT","setup":[["key",15],["knob",4,0.36765],["key",7],["song","NIGHT SHIFT"],["key",27],["key",1]],"steps":[
+{"name":"throw-an-echo","title":"Throw an echo","about":"For as long as you hold a key.","song":"NIGHT SHIFT","setup":[["key",15],["knob",4,0.37681],["key",7],["song","NIGHT SHIFT"],["key",27],["key",1]],"steps":[
 {"say":"Hold {key 25} and press a lane key. That lane goes into the echo until you let go.","do":[{"lane":2,"hold":true,"with":25}],"bars":1},
 {"say":"To filter the whole mix, hold {key 30}, press {key 23} and turn FILTER down.","do":[{"key":23,"with":30},{"knob":0,"from":0.504,"to":0.189,"on":[3]}],"bars":1},
 {"say":"Turn it back to the middle and the song is still there, in time.","do":[{"knob":0,"from":0.189,"to":0.504,"on":[3]}],"bars":2}
@@ -64,7 +64,7 @@
 {"say":"Press {lane 2}. The card is played on the next bar.","do":[{"lane":2,"with":26}],"bars":3},
 {"say":"Press it again to lift the card, and the song goes back to how it was.","do":[{"lane":2,"with":26}],"bars":3}
 ]},
-{"name":"change-songs","title":"Change songs","about":"Without stopping.","song":"NIGHT SHIFT","setup":[["key",15],["knob",4,0.36765],["key",7],["song","NIGHT SHIFT"],["key",27],["key",1]],"steps":[
+{"name":"change-songs","title":"Change songs","about":"Without stopping.","song":"NIGHT SHIFT","setup":[["key",15],["knob",4,0.37681],["key",7],["song","NIGHT SHIFT"],["key",27],["key",1]],"steps":[
 {"say":"Press {key 15}, turn ROW to another song and press {key 7}.","do":[{"key":15},{"knob":4,"on":[5,15]},{"key":7}],"bars":0},
 {"say":"The old song plays to the end of its bar, and the new one starts on that line.","do":[],"bars":4},
 {"say":"To go back, press {key 29}. The song you left comes back on the bar, still playing.","do":[{"key":29}],"bars":5}

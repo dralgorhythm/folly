@@ -253,6 +253,17 @@ static void keepPiece() {
     else gKeep.whole = true, ui->keepAgain();
 }
 
+// The last take's file, as keepPiece.
+static void takePiece() {
+    using Keep = board::Card::Keep;
+    if (board::card.reading()) return;
+    const uint32_t t0 = HAL_GetTick(), most = transport.playing ? 4 : 10;
+    Keep k;
+    do k = board::card.takeSome();
+    while (k == Keep::More && HAL_GetTick() - t0 < most);
+    if (k == Keep::Failed) ui->takeFailed();
+}
+
 // Faults that would last until power-on (board/Recovery.h): call every pass. The keys and LEDs look after their own
 // chips when used.
 static void recoveryService(uint32_t now) {
@@ -569,6 +580,7 @@ int main() {
         for (midi::Event e; midiControlQueue.pop(e);) { ui->midiIn(e); }
         ui->midiKnobs();
         DBOY_PASS_DID("card");
+        takePiece();
         keepPiece();   // before the tick, which packs the song: that is all of the keep its pass has
         DBOY_PASS_DID("keep");
         ui->tick();

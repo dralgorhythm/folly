@@ -214,6 +214,47 @@ bool plays(const Kept& k, uint32_t from, uint32_t frames, float level) {
     return true;
 }
 
+// Folly hears another thing from the middle of a bar on
+void levelsParts() {
+    for (const bool beside : {true, false}) {
+        Strip::Last l;
+        Kept k;
+        Rig r(0);
+        constexpr uint32_t kRing = 9 * kBar + 77;
+        std::vector<int16_t> pool(500 + kRing), room(8 * kBar);
+        r.strip.lend(pool.data() + 500, kRing);
+        r.bars(2, 0.3f);
+        r.strip.turn(9.0f, 7);   // long gone
+        r.bars(8.5, 0.3f);
+        r.strip.turn(0.25f, 2);
+        const uint32_t turned = r.played - 5 * kBar;
+        r.bars(2.8, 0.3f);
+        ok(r.strip.last(true, true, l) && l.bars == 8 && l.firstBar == 5, "eight bars, of two things");
+        if (beside) copyLast(r.strip, l, room.data(), k);
+        else r.strip.freeze(true), takeRing(r.strip, l, pool.data() + 500, pool.data(), k);
+        int lane = 4;
+        ok(levelParts(l, 0.5f, lane, k) == 0.5f && lane == 4, "the louder one's gain is left, and it is of the last");
+        bool same = true;
+        for (uint32_t i = 0; i < 8 * kBar; ++i) {
+            const float was = (float)voice(5 * kBar + i, 0.3f);
+            same = same && k.at[i] == (int16_t)(i < turned ? was * 0.5f : was);
+        }
+        ok(same, "each sample by its own thing's gain");
+    }
+    Rig r(9 * kBar + 77);
+    r.bars(4.2, 0.3f);
+    r.strip.turn(0.25f, 2);
+    std::vector<int16_t> room(8 * kBar);
+    Strip::Last l;
+    Kept k;
+    int lane = -1;
+    ok(r.strip.last(true, true, l) && copyLast(r.strip, l, room.data(), k) && levelParts(l, 1.0f, lane, k) == 0.0f &&
+           lane == 2 && plays(k, 0, 4 * kBar, 0.3f),
+       "turned after its last bar: all of it is of what was heard before, untouched");
+    for (int i = 0; i < 6; ++i) r.bars(0.1, 0.3f), r.strip.turn(1.0f, i);
+    ok(r.strip.last(true, true, l) && l.turns == Strip::kTurns && l.turn[0].lane == 2, "of many turns the last ones");
+}
+
 void keepsBars() {
     Strip::Last l;
     Kept k;
@@ -373,6 +414,7 @@ int main() {
     rows();
     lending();
     keepsBars();
+    levelsParts();
     keepsOne();
     hush();
     printf("strip: %d checks, %d failed\n", gChecks, gFail);

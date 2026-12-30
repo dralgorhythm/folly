@@ -192,7 +192,8 @@ const char* SampleLib::folderName(const char* folder) {
 
 int SampleLib::addMissing(const char* path) {
     const size_t n = strlen(path);
-    char* const p = pathRoom && path[0] != '@' && n > 4 && count < kMaxSamples ? pathRoom((int)n + 1) : nullptr;
+    char* const p =
+        pathRoom && path[0] != '@' && n > 4 && count < kMaxSamples - kTakePlaces ? pathRoom((int)n + 1) : nullptr;
     if (!p) return -1;
     strcpy(p, path);
     SampleItem& it = items[count];

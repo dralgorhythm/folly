@@ -351,6 +351,7 @@ bool SlotPages::describe(const Bind& b, int, Cell& c) const {
         shown(v);
         formatValue(c.value, *d, v, b.id - Value);
         c.bar = bar(b);
+        c.idle = needs(b.id - Value);
         c.lock = p_.lockHas(lockKey(b.id - Value));
         return true;
     }
@@ -401,6 +402,20 @@ bool SlotPages::describe(const Bind& b, int, Cell& c) const {
         c.why = Toast::SetupNotLockable;
     }
     return true;
+}
+
+const char* SlotPages::needs(int k) const {
+    const EffectDesc* const d = desc();
+    if (!d || !d->needs || k < 0 || k >= d->nParams) return nullptr;
+    int16_t v[cap::kFxValues];
+    shown(v);
+    for (int i = 0; i < d->nParams; ++i) v[i] = (int16_t)clampi(v[i], d->params[i].lo, d->params[i].hi);
+    return d->needs(v, k);
+}
+
+const char* SlotPages::waitsFor(int knob) const {
+    const uint8_t* const on = knob >= 0 && knob < cap::kPageKnobs && !choosing() ? knobs() : nullptr;
+    return on ? needs(on[knob]) : nullptr;
 }
 
 float SlotPages::bar(const Bind& b) const {

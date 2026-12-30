@@ -136,6 +136,11 @@ struct EffectDesc {
     float (*level)(const void* state, int k) = nullptr;
     // the governor rests it after the others: without it the lane is another thing
     bool restsLast = false;
+    // For its page, never called in the audio interrupt: the knob on the same page that value `k` waits for before it
+    // does anything ("HARMONY": drawn dim, the page says NEEDS HARMONY), or null when it works. v: the nParams values
+    // as set() gets them, in their ranges, an open step's locks over them; a mover or another step's lock may wake it
+    // all the same. The knob still turns. A value the MODEL has no use for leaves `pages` instead. null: none waits
+    const char* (*needs)(const int16_t* v, int k) = nullptr;
 };
 
 constexpr bool fitsCaps(const EffectDesc& d) {

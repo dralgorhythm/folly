@@ -462,6 +462,10 @@ DBOY_COLD float cost(const int16_t* v) {
     const int8_t* const way = kWays[v[HARMONY]];
     return costOf(v, !v[LEVEL] ? 0 : (way[0] != 0) + (way[1] != 0));
 }
+DBOY_COLD const char* needs(const int16_t* v, int k) {
+    if ((k == LEVEL || k == WIDTH) && !v[HARMONY]) return "HARMONY";
+    return (k == HARMONY || k == WIDTH) && v[HARMONY] && !v[LEVEL] ? "LEVEL" : nullptr;
+}
 }   // namespace
 DBOY_COLD void tuneOthers(int harmony, int note, uint32_t chord, int far[2]) {
     for (int i = 0, from = 0; i < 2; ++i, from = far[0]) {
@@ -499,6 +503,7 @@ constexpr EffectDesc kVoiceTune = {core::unit::LaneVoiceTune,
                                    real,
                                    place,
                                    level,
-                                   true};
+                                   true,
+                                   needs};
 }   // namespace lane
 }   // namespace fx
