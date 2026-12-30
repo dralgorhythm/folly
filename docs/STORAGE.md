@@ -17,7 +17,8 @@ writes.
 
 **The whole file system is checked before the first write after a start**, and again after a fault or a card put back (`firmware/src/storage/CardCheck.cpp`):
 FatFs believes the FAT, so healthy firmware makes a damaged card worse. The check shares no code with FatFs and writes nothing. The main loop runs it two
-reads a pass; a write that comes sooner does the rest at once.
+reads a pass. A song's SAVE pressed before it is done waits, says so, and saves what plays when the check is over; while nothing plays the check then gets
+12 ms a pass. Whatever takes the song or its slot away first (a load, PASTE, a delete, UNDO) saves at once. Any other write does the rest of the check at once.
 
 - Refused: whatever makes allocation dangerous (`CardFault` in `CardCheck.h` lists it), and FAT12 and FAT16, which the check does not read.
 - Allowed, because a power cut can leave them and they do no harm: lost clusters, a chain longer than its file, a second FAT behind the first (it is not
