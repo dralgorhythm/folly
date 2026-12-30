@@ -489,6 +489,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t laneGen_[app::kSounds] = {};   // moves with a sound's values or the banks: its lane recompiles
     uint32_t parted_ = 0;   // lanes with a note that moves apart
     uint32_t movable_ = 0;
+    uint32_t loudFrom_ = 0;   // lanes whose loudness a mover follows
     uint32_t moving_ = 0;   // in the last block (bit kMixLane: the mix)
     core::Tick moverTick_ = 0;   // where a stopped song's waves stand
     float moverPart_ = 0.0f;
@@ -497,6 +498,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint16_t lastBarPos_ = 0;   // a fall is a bar line
     bool barPosValid_ = false;
     void updateMovers(int frames);
+    void hearLanes(int frames);   // only with useFx_: a lane needs its own buffer
+    bool guides(int p) const;   // a stem's lane or the mix follows how loud it is
     void readForMovers(MoverHost::Block& b, int frames);
     void updateMixMovers(MoverHost::Block& b);
     void layBend(int p);

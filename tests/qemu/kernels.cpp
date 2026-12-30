@@ -1684,6 +1684,15 @@ void moverHitsPrepare() {
             m.fade = 500;
         }
 }
+// mover.loud: how loud each of the ten lanes sounds, for movers that follow it.
+float loudIn[2][kBlock];
+void moverLoudPrepare() {
+    moverHost.reset();
+    for (int i = 0; i < kBlock; ++i) loudIn[0][i] = (float)(i * 7 % 13) * 0.1f - 0.6f, loudIn[1][i] = -loudIn[0][i];
+}
+void moverLoudRun() {
+    for (int l = 0; l < app::kLanes; ++l) moverHost.loud(l, audio::loudnessOf(loudIn[0], loudIn[1], kBlock));
+}
 void moverLanesRun(bool glide) {
     const uint32_t at = moverBlock++;
     const float ticks = (float)(at * kBlock) * (192.0f / kRate);
@@ -2334,6 +2343,7 @@ const Kernel kKernels[] = {
     {"mover.waves", moversPrepare, moversRun},
     {"mover.lanes", moverLanesPrepare, [] { moverLanesRun(false); }},
     {"mover.hits", moverHitsPrepare, [] { moverLanesRun(false); }},
+    {"mover.loud", moverLoudPrepare, moverLoudRun},
     {"mover.glide", moverLanesPrepare, [] { moverLanesRun(true); }},
     {"mover.notes", [] { padPrepare(false); }, padBlock},
     {"mover.chord", [] { padPrepare(true); }, padBlock},

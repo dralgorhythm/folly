@@ -705,8 +705,11 @@ int main() {
             mm.describe(bindAt(mm, 6), 6, c);
             ok(c.dis && c.why == Toast::GlideNeedsSmooth, "not once a hit, and it says why");
             for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 3), 1);
+            ok(s.movers[0].source == MSRC_LOUD + cap::kLanes - 1 && value(3) == "LOUD 10" && label(2) == "FALL",
+               "SOURCE ends with how loud the lanes sound: " + value(3));
+            mm.apply(bindAt(mm, 3), -cap::kLanes);
             ok(s.movers[0].source == MSRC_LANE + cap::kLanes - 1 && value(3) == "LANE 10" && label(2) == "FALL",
-               "SOURCE ends with the lanes' hits");
+               "after their hits: " + value(3));
             for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 2), 1);
             ok(value(2) == "1/32" && s.movers[0].rate > 0, "FALL ends with the song's shortest, never Hz: " + value(2));
             s.movers[0] = was;

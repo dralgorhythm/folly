@@ -39,6 +39,7 @@ void Instrument::updateMixMovers(MoverHost::Block& b) {
 void Instrument::updateMovers(int frames) {
     MoverHost::Block b;
     bool have = false;
+    uint32_t loud = 0;
     for (int p = 0; p < kSounds; ++p) {
         // what they moved goes on home
         if (!((movable_ | moving_) >> p & 1)) {
@@ -52,6 +53,7 @@ void Instrument::updateMovers(int frames) {
             lanes_->move(p, 0.0f, 0.0f, 0.0f);
             continue;
         }
+        loud |= loudLanes(m);
         if (!have) {
             readForMovers(b, frames);
             have = true;
@@ -102,10 +104,25 @@ void Instrument::updateMovers(int frames) {
         if (!have) readForMovers(b, frames);
         have = true;
         updateMixMovers(b);
+        loud |= loudLanes(pj_->mixMovers);
     }
+    loudFrom_ = loud;
     movers_.heard();
     barPosValid_ = have;
     if (have) lastBarPos_ = b.zero[0];
+}
+
+// Before the fader, PUMP and the lane's own effects.
+void Instrument::hearLanes(int frames) {
+    for (uint32_t t = loudFrom_; t; t &= t - 1) {
+        const int p = __builtin_ctz(t);
+        movers_.loud(p, sounding_ & t & -t ? loudnessOf(outL_[p], outR_[p], frames) : 0.0f);
+        // a stem: it played only to be heard here
+        if (onlyLane_ < 0 || p == onlyLane_ || (p == duckSource_ && fx_.unheard())) continue;
+        memset(outL_[p], 0, (size_t)frames * sizeof(float));
+        memset(outR_[p], 0, (size_t)frames * sizeof(float));
+        sounding_ &= ~(t & -t);
+    }
 }
 
 }   // namespace audio

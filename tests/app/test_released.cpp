@@ -297,7 +297,7 @@ Levels soundOf(const Project& from, int part, int lane, Card& card) {
     if (lane >= 0) {
         uint32_t on = 1u << lane | 1u << duckSource(from);
         for (const Mover& m : from.sounds[lane].movers)
-            if (hitLane(m.source) >= 0) on |= 1u << hitLane(m.source);
+            if (fromLane(m.source) >= 0) on |= 1u << fromLane(m.source);
         for (int l = 0; l < kLanes; ++l)
             if (!(on >> l & 1)) pj->sounds[l].mute = 1;
     }

@@ -21,16 +21,21 @@ enum MoverSource : uint8_t {
     MSRC_WHEEL = 106,
     MSRC_TOUCH = 107,   // MIDI's pressure
     MSRC_LANE = 108,   // + a lane: its hits, falling away over RATE
+    MSRC_LOUD = 128,   // + a lane: how loud it sounds, before its fader and PUMP; falls over RATE too
 };
 constexpr int kReadingsRoom = 8;   // ids kept for one slot's readings
 static_assert(audio::kWaves <= MSRC_WORLD - MSRC_WAVE, "the waves have run into the Worlds' ids");
 static_assert(cap::kReadings <= kReadingsRoom && cap::kWorldSlots * kReadingsRoom <= MSRC_ZERO - MSRC_WORLD,
               "a slot's readings have run into the next ids");
-static_assert(MSRC_LANE + cap::kLanes <= 128, "ids from 128 up are free");
+static_assert(MSRC_LANE + cap::kLanes <= MSRC_LOUD && MSRC_LOUD + cap::kLanes <= 160, "ids from 160 up are free");
 // or -1
 constexpr int hitLane(uint8_t source) {
     return source >= MSRC_LANE && source < MSRC_LANE + cap::kLanes ? source - MSRC_LANE : -1;
 }
+constexpr int loudLane(uint8_t source) {
+    return source >= MSRC_LOUD && source < MSRC_LOUD + cap::kLanes ? source - MSRC_LOUD : -1;
+}
+constexpr int fromLane(uint8_t source) { return source >= MSRC_LOUD ? loudLane(source) : hitLane(source); }
 constexpr float kFallOct = 4.0f;   // halvings over RATE: FILTER and PITCH hear the share left, not dB
 constexpr uint8_t moverWave(audio::Wave w) { return (uint8_t)(MSRC_WAVE + (int)w); }
 constexpr bool isWave(uint8_t source) { return source >= MSRC_WAVE && source < MSRC_WAVE + audio::kWaves; }
@@ -98,7 +103,7 @@ struct Mover {
     uint8_t start;
     uint8_t follow;
     int16_t depth;   // -1000..1000; 0 is off
-    // > 0: a cycle in ticks; < 0: hundredths of a Hz; a lane's hits: ticks one takes to fall away
+    // > 0: a cycle in ticks; < 0: hundredths of a Hz; from a lane: ticks to fall away
     int16_t rate;
     int16_t skew;   // -1000..1000, 0 plain
     uint16_t phase;   // thousandths of a cycle
@@ -123,6 +128,13 @@ inline bool moved(const Mover* m, int n, uint8_t target) {
         if (m[i].source != MSRC_OFF && m[i].depth && m[i].target == target) return true;
     return false;
 }
+// Lanes whose loudness they follow, a bit each.
+inline uint32_t loudLanes(const Mover m[cap::kMovers]) {
+    uint32_t bits = 0;
+    for (int i = 0; i < cap::kMovers; ++i)
+        if (m[i].source >= MSRC_LOUD && m[i].depth && loudLane(m[i].source) >= 0) bits |= 1u << loudLane(m[i].source);
+    return bits;
+}
 // Records whose WET a lane's movers can open, a bit each: they may run though the knob is at 0.
 inline uint8_t opensSlots(const Mover* m) {
     uint8_t bits = 0;
@@ -135,7 +147,7 @@ inline void clearSlotMovers(Mover* m, int record) {
     for (int i = 0; i < cap::kMovers; ++i)
         if (isSlotTarget(m[i].target) && slotRecord(m[i].target) == record) m[i] = Mover{};
 }
-// A wave, or what a hand does, is part of the sound itself. Readings and other lanes' hits are the song's, effects the
+// A wave, or what a hand does, is part of the sound itself. Readings and other lanes are the song's, effects the
 // lane's: a preset has no mover on either.
 constexpr bool ofSound(const Mover& m) {
     return m.source != MSRC_OFF && !isSlotTarget(m.target) &&

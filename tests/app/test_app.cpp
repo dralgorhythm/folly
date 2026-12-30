@@ -3440,7 +3440,7 @@ static void testMixMovers() {
         from += r.val(3) + ",";
     }
     ok(!has(from, "VEL") && !has(from, "WHEEL") && has(from, "ENERGY,LANE 1,") &&
-           mix[0].source == MSRC_LANE + cap::kLanes - 1,
+           has(from, "LANE 10,LOUD 1,") && mix[0].source == MSRC_LOUD + cap::kLanes - 1,
        "SOURCE leaves out what only a hit or a keyboard has: " + from);
     for (int i = 0; i < 40; ++i) r.ui->turn(3, -1);
     const uint8_t start = mix[0].start;

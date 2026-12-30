@@ -27,7 +27,8 @@ sounds, lane 1 first, each:
                        `fade` ms
                        `from` ("WORLD A TENSION", PHASE or SPREAD, "ENERGY", "BAR", "BEAT", "VEL", "VALUE", "WHEEL",
                        "TOUCH"); optional `follow` (SMOOTH, HIT, BAR), `fade` ms (GLIDE)
-                       `from` "LANE 1", that lane's hits, with `every`, how long each takes to fall away
+                       `from` "LANE 1", that lane's hits, or "LOUD 1", how loud it sounds, with `every`, how long
+                       either takes to fall away
                      and all with `to` (PITCH, FILTER, LEVEL, PAN, SEND A, SEND B, PUMP, or the engine's own: "GRAIN
                      POSITION") and `depth`, -1000..1000: the knob's whole way
     slots            the lane's own effects, three at most, in order (fx/lane), a kit's twelve at most. Each: `fx`

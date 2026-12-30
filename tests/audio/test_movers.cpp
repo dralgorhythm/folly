@@ -174,6 +174,43 @@ void laneHits() {
        "another lane's hits belong to the song, not to a preset");
 }
 
+// What a tone does to a mover on its loudness: the least and the most once it has settled
+void laneLoudness() {
+    const int f = MTGT_FILTER - MTGT_PITCH;
+    const auto tone = [&](float hz, float amp, float& lo, float& hi, Rig& r, int blocks) {
+        lo = 9.0f, hi = -9.0f;
+        for (int b = 0, n = 0; b < blocks; ++b) {
+            float l[kBlock], rr[kBlock];
+            for (int i = 0; i < kBlock; ++i, ++n) l[i] = rr[i] = amp * sinf(6.2831853f * hz * (float)n / kRate);
+            r.h.loud(4, audio::loudnessOf(l, rr, kBlock));
+            r.step();
+            if (b < blocks / 2) continue;
+            lo = fminf(lo, r.s.lane[f]);
+            hi = fmaxf(hi, r.s.lane[f]);
+        }
+    };
+    float lo, hi;
+    for (const int rate : {(int)core::kTicksPerBeat, (int)kFastestTicks}) {
+        Rig r;
+        r.m[0] = reads(MSRC_LOUD + 4, MTGT_FILTER, 1000);
+        r.m[0].rate = (int16_t)rate;
+        tone(220.0f, 0.5f, lo, hi, r, 1000);
+        ok(near(hi, 0.5f, 0.02f) && hi - lo < 0.06f, "a steady tone holds it still, half way up at a quarter of full");
+        tone(45.0f, 0.5f, lo, hi, r, 1000);
+        ok(hi - lo < 0.13f, "a bass note's own wave hardly shows, however short FALL is");
+        tone(220.0f, 0.0f, lo, hi, r, 6000);
+        ok(hi == 0.0f, "silence: home");
+    }
+    float bad[kBlock], good[kBlock];
+    for (int i = 0; i < kBlock; ++i) bad[i] = i & 2 ? NAN : INFINITY, good[i] = 0.5f;
+    ok(audio::loudnessOf(bad, good, kBlock) == 1.0f, "a broken sound counts as full, no more");
+    for (float& v : bad) v = NAN;
+    ok(near(audio::loudnessOf(bad, good, kBlock), 0.5f) && audio::loudnessOf(bad, bad, kBlock) == 0.0f,
+       "and one that is no number as nothing");
+    ok(!ofSound(reads(MSRC_LOUD, MTGT_FILTER, 1)) && ofMix(MSRC_LOUD) && loudLane(MSRC_LANE) < 0 && hitLane(MSRC_LOUD) < 0,
+       "the song's own, for a lane or the mix, and no lane's hits");
+}
+
 void hits() {
     const auto plays = [](int chosen, int modes) { return app::moverFollow(chosen, (uint8_t)modes); };
     ok(plays(MFOL_SMOOTH, engines::kPerHit | engines::kPerBar) == MFOL_PER_HIT,
@@ -402,6 +439,7 @@ int main() {
     range();
     sources();
     laneHits();
+    laneLoudness();
     hits();
     notes();
     glides();

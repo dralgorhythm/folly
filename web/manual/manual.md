@@ -643,6 +643,7 @@ With {{knob:MOD/START}} at `WITH SONG` all lanes stay together. At `EACH NOTE` t
 - **A world, the bar or `ENERGY`**: `GLIDE` stands where a wave has `FADE`, and is how long `SMOOTH` takes to get there.
 - **`WHEEL` and `TOUCH`**: a MIDI keyboard's mod wheel, and how hard you press its keys down.
 - **`LANE 1` to `LANE 10`**: that lane's hits. Each opens the sound as far as it was hit hard, and lets it fall back over `FALL`. Let the kick open a pad's `FILTER`, as in the kit `SLOW LUNGS`, or the snare throw a lead into the reverb. A muted lane moves nothing.
+- **`LOUD 1` to `LOUD 10`**: how loud that lane sounds, whatever its `LEVEL`. Let a voice open the chords as it sings, as in the kit `LAST BUS`.
 
 {{knob:MOD/TO}} reaches FILTER, PAN, LEVEL, both sends, LOW, MID, HIGH, COMP and PUMP on any sound, and PITCH on all but STRING. The lane's effects ({{ref:fx}}) are at its far end, and each engine adds knobs of its own:
 

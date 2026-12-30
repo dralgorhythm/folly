@@ -7,7 +7,7 @@ STARTS, FOLLOWS, TARGETS = ("SONG", "NOTE", "ONCE", "HOLD"), ("SMOOTH", "HIT", "
 READINGS = ("TENSION", "PHASE", "SPREAD")  # what every World gives, in its order (worlds/*.cpp)
 # app/Mover.h; the first three are the transport's
 READS = {"BAR": 96, "BEAT": 97, "ENERGY": 98, "VEL": 104, "VALUE": 105, "WHEEL": 106, "TOUCH": 107}
-# app/Mover.h MSRC_LANE (108) + the lane; from MTGT_PUMP (74)
+# app/Mover.h MSRC_LANE (108) or MSRC_LOUD (128) + the lane; from MTGT_PUMP (74)
 LANES, LATER = 10, ("PUMP", "LOW CUT", "TILT", "WIDTH", "RESO")
 OF_SOUND = ("VEL", "VALUE", "WHEEL", "TOUCH")  # app::ofSound: with the waves, what a preset may carry
 MIX = ("FILTER", "RESO", "WIDTH", "LOW", "MID", "HIGH", "INTO REVERB", "PUMP")  # app/Mover.h MixTarget, from 160
@@ -63,13 +63,13 @@ def mover_of(m, engine, points):  # engine "MIX": one of the mix's
         if m["wave"] not in WAVES or "follow" in m or not rate or rate < -4000 or ("every" in m) == ("hz" in m) or m.get("start", "SONG") not in STARTS:
             raise ValueError("a wave is one of %s, `every` up to 8 BARS or `hz` up to 40, start one of %s" % (", ".join(WAVES), ", ".join(STARTS)))
         return [1 + WAVES.index(m["wave"]), to, STARTS.index(m.get("start", "SONG")), 0, v["depth"], rate, v["skew"], v["phase"], v["fade"]]
-    lane = re.fullmatch(r"LANE (\d+)", m["from"])
-    if lane:  # `every` is how long a hit takes to fall away
+    lane = re.fullmatch(r"(LANE|LOUD) (\d+)", m["from"])
+    if lane:  # its hits, or how loud it sounds; `every` is how long either takes to fall away
         fall = ticks_of(m.get("every", "1 BAR"))
-        if not 1 <= int(lane[1]) <= LANES or not fall or set(m) & {"follow", "hz", "start", "skew", "phase"}:
-            raise ValueError("a lane's hits: LANE 1 to %d, and `every`, how long each takes to fall away" % LANES)
-        return [108 + int(lane[1]) - 1, to, 0, 0, v["depth"], fall, 0, 0, v["fade"]]
+        if not 1 <= int(lane[2]) <= LANES or not fall or set(m) & {"follow", "hz", "start", "skew", "phase"}:
+            raise ValueError("a lane's hits or its loudness: LANE or LOUD 1 to %d, and `every`, how long it takes to fall away" % LANES)
+        return [{"LANE": 108, "LOUD": 128}[lane[1]] + int(lane[2]) - 1, to, 0, 0, v["depth"], fall, 0, 0, v["fade"]]
     world = re.fullmatch(r"WORLD ([AB]) (%s)" % "|".join(READINGS), m["from"])
     if not world and m["from"] not in READS or m.get("follow", "SMOOTH") not in FOLLOWS or set(m) & {"every", "hz", "start", "skew", "phase"} or (v["fade"] and m.get("follow", "SMOOTH") != "SMOOTH"):
-        raise ValueError("from is WORLD A or B and TENSION, PHASE or SPREAD, LANE 1 to 10, or one of %s, follow one of %s" % (", ".join(READS), ", ".join(FOLLOWS)))
+        raise ValueError("from is WORLD A or B and TENSION, PHASE or SPREAD, LANE or LOUD 1 to 10, or one of %s, follow one of %s" % (", ".join(READS), ", ".join(FOLLOWS)))
     return [32 + "AB".index(world[1]) * 8 + READINGS.index(world[2]) if world else READS[m["from"]], to, 0, FOLLOWS.index(m.get("follow", "SMOOTH")), v["depth"], 0, 0, 0, v["fade"]]

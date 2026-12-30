@@ -5,10 +5,11 @@
 // stay.
 // Waves swing both ways round the knob, PLUCK one way; a World both ways on PITCH and PAN, one way elsewhere; every
 // other source one way. DEPTH's sign turns it round. A change of source, target, RATE, START or FOLLOW glides over
-// kGlideSec. A lane's hit counts at once and falls over RATE; an early one lifts the level, never drops it.
+// kGlideSec. A lane's hit or its loudness counts at once and falls over RATE; it lifts the level, never drops it.
 // A target the engine reads at the hit (no engines::kSmooth) takes its value then. An older note still sounding keeps
 // its own on the engine's points and PITCH (note(), audio/NoteMove.h); the other targets follow the newest hit.
 // Header-only, no allocation, no library call.
+#include <math.h>
 #include <stdint.h>
 
 #include "app/ListenFrom.h"
@@ -45,6 +46,18 @@ struct MoverSum {
     bool notes;
 };
 
+// 0..1. Every other sample is enough.
+inline float loudnessOf(const float* l, const float* r, int n) {
+    float at = 0.0f;
+    for (int i = 0; i < n; i += 2) {
+        const float a = fabsf(l[i]), b = fabsf(r[i]);   // NaN is never more
+        if (a > at) at = a;
+        if (b > at) at = b;
+    }
+    constexpr float kFull = 2.0f;   // the loudest lanes of the Starters peak at 2 to 3
+    return at < kFull ? sqrtf(at * (1.0f / kFull)) : 1.0f;   // the root: a voice's quiet end counts too
+}
+
 class MoverHost {
    public:
     static constexpr float kGlideSec = 0.3f;
@@ -75,6 +88,9 @@ class MoverHost {
     void heard() {
         for (uint8_t& v : struck_) v = 0;
     }
+
+    // How loud a lane sounded in the last block, 0..1. Kept until the next call.
+    void loud(int lane, float v) { loud_[lane] = (uint16_t)(v * 65535.0f); }
 
     void hit(int lane, uint8_t vel, uint8_t value) {
         if (lane < 0 || lane >= cap::kLanes) return;
@@ -315,15 +331,12 @@ class MoverHost {
     }
 
     [[gnu::noinline]] static void fallen(const Lane& L, Run& R, const app::Mover& m, const Block& b, bool smooth,
-                                         uint8_t hit) {
+                                         float now, float most) {
         float& level = R.wave.at;   // no wave runs here, so its place holds the level
         constexpr float kGone = 1e-4f, kRise = 0.5f;   // a hit smoothed over a few blocks
-        level = R.fresh ? 0.0f
-                        : level *
-                lean::fastExp2(-app::kFallOct * b.seconds * b.ticksPerSecond /
-                               (float)(m.rate > 0 ? m.rate : core::kTicksPerBar));
+        const float falls = app::kFallOct * b.ticksPerSecond / (float)(m.rate > 0 ? m.rate : core::kTicksPerBar);
+        level = R.fresh ? 0.0f : level * lean::fastExp2(-b.seconds * (falls < most ? falls : most));
         if (level < kGone) level = 0.0f;
-        const float now = (float)hit * (1.0f / 127.0f);
         if (now > level) level = now;
         if (!smooth) {
             if (L.hit || R.fresh) R.held = level;
@@ -371,8 +384,13 @@ class MoverHost {
                     if (L.hit || R.fresh) R.held = v;
                     v = R.held;
                 }
-            } else if (const int from = app::hitLane(m.source); from >= 0) {
-                fallen(L, R, m, b, smooth, struck_[from]);
+            } else if (const int from = app::fromLane(m.source); from >= 0) {
+                // halvings a second, at most: a bass note's own wave must not show in its loudness
+                constexpr float kLoudFalls = 25.0f, kHitFalls = 1e6f;
+                const bool hits = m.source < app::MSRC_LOUD;
+                fallen(L, R, m, b, smooth,
+                       hits ? (float)struck_[from] * (1.0f / 127.0f) : (float)loud_[from] * (1.0f / 65535.0f),
+                       hits ? kHitFalls : kLoudFalls);
                 v = R.held;
             } else {
                 float to = reading(L, b, m.source);
@@ -438,6 +456,7 @@ class MoverHost {
     bool waitedBar_ = false;
     float waited_ = 0.0f;
     uint8_t struck_[cap::kLanes] = {};   // 0: not struck
+    uint16_t loud_[cap::kLanes] = {};
 };
 
 }   // namespace audio
