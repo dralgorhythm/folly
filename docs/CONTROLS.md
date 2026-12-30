@@ -89,20 +89,24 @@ Leave any of these for a better page. A place may stay empty (DBOY_CONTROLS_ADD=
 | EXCITE | EXCITE | DRUM | SRC A · TUNE A · BEND A · TIME A | SRC B · TUNE B · BEND B · TIME B |
 | EXCITE | MORE | DRUM | MOD A · RES A · PHASE A · SPACE A | MOD B · RES B · PHASE B · SPACE B |
 | BODY | BODY | DRUM | SHAPE A · ATTACK A · DECAY A · LEVEL A | SHAPE B · ATTACK B · DECAY B · LEVEL B |
+| BODY | AMP | DRUM | — · — · — · — | ATTACK · DECAY · SUSTAIN · RELEASE |
 | COLOUR | COLOUR | DRUM | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | MIDI | LANES | DRUM | SENDS TO · PLAYS · *AS NOTE* · *PATCH* | HEARS · *TRIG NOTE* · VOICES 3 · PRIO 3 |
 | EXCITE | EXCITE | METAL | SET · TUNE · SPREAD · WAVE | RING · NOISE · LOW CUT · VEL BRIGHT |
 | BODY | BODY | METAL | LO FREQ · LO RES · LO DECAY · LO LEVEL | HI FREQ · HI RES · HI DECAY · HI LEVEL |
+| BODY | AMP | METAL | — · — · — · — | ATTACK · DECAY · SUSTAIN · RELEASE |
 | COLOUR | COLOUR | METAL | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | EXCITE | EXCITE | FM | RATIO · FINE · INDEX · IDX DECAY | FEEDBACK · KEY IDX · IDX HOLD · VEL IDX |
 | BODY | BODY | FM | TUNE · CHORD · BEND · BEND TIME | ATTACK · DECAY · SUSTAIN · RELEASE |
 | COLOUR | COLOUR | FM | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | EXCITE | EXCITE | MODAL | HARDNESS · NOISE · BURST · NOISE TONE | BOUNCE · RISE · SCATTER · VEL HARD |
 | BODY | BODY | MODAL | TUNE · DECAY · DAMP · POSITION | MATERIAL · STRETCH · BEND · BEND TIME |
+| BODY | AMP | MODAL | — · — · — · — | ATTACK · DECAY · SUSTAIN · RELEASE |
 | COLOUR | COLOUR | MODAL | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | NOTES | NOTES | STRING | PITCH · ROOT · *BASE* · *STRAY* | ARP · *ARP RATE* · *ARP OCT* · *SLIDE* |
 | EXCITE | EXCITE | STRING | HARDNESS · NOISE · BURST · NOISE TONE | BOUNCE · RISE · SCATTER · VEL HARD |
 | BODY | BODY | STRING | TUNE · DECAY · DAMP · POSITION | TUBE · LET GO · WOOD · BOX |
+| BODY | AMP | STRING | — · — · — · — | ATTACK · DECAY · SUSTAIN · RELEASE |
 | COLOUR | COLOUR | STRING | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | MOD | MOVERS | STRING | TO FILTER · TO LEVEL · TO PAN · TO REVERB | RATE · RATE · FOLLOW · FOLLOW |
 | EXCITE | CLOUD | GRAIN | SAMPLE · POSITION · SPRAY · SCAN | SIZE · DENSITY · REVERSE · GAIN |
@@ -122,9 +126,9 @@ Pages not built yet: (0).
 
 For information: a knob that most of the page's relatives have somewhere else. Meant? Keep it, there is nothing to add. Not meant? Move it.
 
-- BODY AMP (PRISM): ATTACK is first; 5 of 6 other sound pages have it fifth
-- BODY AMP (PRISM): SUSTAIN is third; 5 of 6 other sound pages have it seventh
-- BODY AMP (PRISM): RELEASE is fourth; 5 of 6 other sound pages have it eighth
-- BODY AMP (SAMPLER): ATTACK is first; 5 of 6 other sound pages have it fifth
-- BODY AMP (SAMPLER): SUSTAIN is third; 5 of 6 other sound pages have it seventh
-- BODY AMP (SAMPLER): RELEASE is fourth; 5 of 6 other sound pages have it eighth
+- BODY AMP (PRISM): ATTACK is first; 6 of 7 other sound pages have it fifth
+- BODY AMP (PRISM): SUSTAIN is third; 6 of 7 other sound pages have it seventh
+- BODY AMP (PRISM): RELEASE is fourth; 6 of 7 other sound pages have it eighth
+- BODY AMP (SAMPLER): ATTACK is first; 6 of 7 other sound pages have it fifth
+- BODY AMP (SAMPLER): SUSTAIN is third; 6 of 7 other sound pages have it seventh
+- BODY AMP (SAMPLER): RELEASE is fourth; 6 of 7 other sound pages have it eighth

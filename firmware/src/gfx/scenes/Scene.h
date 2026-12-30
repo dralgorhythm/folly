@@ -13,6 +13,7 @@ using SceneDraw = void (*)(Canvas& cv, const HitFaceIn& in, uint32_t lane);
 
 // The page's scene, or null. PRISM's are drawn by gfx/PrismFace.h, over its backdrop.
 SceneDraw sceneOf(core::UnitId engine, const engines::PageDef& page);
+// True: over the place by day, as painted.
 bool hasScene(core::UnitId engine, const engines::PageDef& page);
 SceneDraw samplerScene(int page);   // the sampler's pages are app/Params.h's
 
@@ -25,6 +26,9 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // FM
 void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // BOW
 void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // GRAIN
 void sliceOfCake(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // LIVE
+// the second page of BODY on DRUM, METAL, MODAL and STRING, over their place by night
+void ampPlace(Canvas& cv, const HitFaceIn& in, uint32_t lane);
+bool isAmpPlace(core::UnitId engine, const engines::PageDef& page);
 void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // the sampler's SAMPLE
 void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // its FILTER
 // the mix's: BITS cuts terraces, RATE blocks (0..1); KEEP LOW holds it up; GRIT MIX is the fire's light

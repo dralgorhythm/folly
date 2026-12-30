@@ -18,8 +18,8 @@ constexpr float kSliver = 0.5f / (float)kKnobTurn;   // closer to an end is the 
 constexpr float kLastOpen = 1.0f - 1.0f / (float)kKnobTurn;   // the last before OFF on a kOffAtTop knob
 
 inline bool byRatio(const core::ParamDef& d) {
-    return d.show == core::Display::Ms || d.show == core::Display::TenthMs || d.show == core::Display::Hz ||
-        d.show == core::Display::CentiHz;
+    return d.show == core::Display::Ms || d.show == core::Display::MsRings || d.show == core::Display::TenthMs ||
+        d.show == core::Display::Hz || d.show == core::Display::CentiHz;
 }
 inline float travelRatio(const core::ParamDef& d) {
     if (d.flags & core::kOffAtTop) return (float)d.hi / (float)kDarkest;

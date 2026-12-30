@@ -6,6 +6,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "engines/Amp.h"
 #include "engines/EngineDsp.h"
 #include "lean/LeanDsp.h"
 
@@ -46,6 +47,7 @@ struct Patch {
     float tail;   // seconds to -60 dB at full velocity
     int32_t declickN;
     float dcA;
+    amp::Patch hand;
 };
 
 struct Layer {
@@ -71,6 +73,7 @@ struct Voice {
     lean::OnePoleHp dc;   // 5 Hz
     int32_t ctl;
     dsp::Level lv;
+    amp::State hand;
     uint8_t active, fresh;
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Drum patch over the cap");
@@ -126,6 +129,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     memset(&P, 0, sizeof P);
     P.sr = ctx.sampleRate;
     P.invSr = 1.0f / P.sr;
+    amp::compile(v + ATTACK, P.sr, P.hand);
     compileLayer(v, 0, 0, P.sr, P.L[0]);
     compileLayer(v, kLayerStride, kDeepStride, P.sr, P.L[1]);
     const float peak = fmaxf(P.L[0].level, P.L[1].level);
@@ -212,6 +216,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     Voice& v = *static_cast<Voice*>(voice);
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool restrike = v.active;
+    amp::start(v.hand, P.hand, false, ev.gate);   // the body starts again too, declicked below
     const float last = v.last;
     const float pitchMul = ev.note >= 0 || ev.detune
         ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f))
@@ -229,11 +234,11 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.fresh = 1;
 }
 
-void release(void*) {}   // one-shot
+void release(void* voice) { amp::release(static_cast<Voice*>(voice)->hand); }   // under RINGS nothing ends it
 
 float level(const void* voice) {
     const Voice& v = *static_cast<const Voice*>(voice);
-    return v.active ? v.lv.value(v.vel) : 0.0f;
+    return v.active ? v.lv.rising(v.hand.stage == amp::kRising, v.vel) : 0.0f;
 }
 
 void envBlock(Layer& s, const LayerPatch& p, float* e, int m) {
@@ -362,6 +367,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float buf[kCtl] = {};
             if (v.L[0].stage != kOff) renderLayer(v.L[0], P.L[0], gA, buf, m);
             if (v.L[1].stage != kOff) renderLayer(v.L[1], P.L[1], gB, buf, m);
+            if (P.hand.on && !amp::run(v.hand, P.hand, buf, m)) v.L[0].stage = v.L[1].stage = kOff;
             const float vel = v.vel, dcA = P.dcA;
             float y = v.last, pk = 0.0f, z = v.dc.z;
             if (v.offN > 0 || (v.L[0].stage == kOff && v.L[1].stage == kOff)) {
@@ -418,7 +424,7 @@ DBOY_COLD float cost(const void* patch) {
             : fminf((float)(p.attackN + p.decayN + (p.shape == kMulti ? kClapBursts * p.spaceN : 0)), 0.09f * P.sr);
         most = fmaxf(most, len[i]);
     }
-    float u = 0.215f;   // voice, mix, DC blocker
+    float u = 0.215f + amp::cost(P.hand);   // voice, mix, DC blocker
     for (int i = 0; i < kBoth; ++i)
         u += (isNoise(P.L[i].src) ? 0.2f : P.L[i].src == kTri ? 0.14f : 0.25f) * len[i] / most;
     return u;
@@ -433,7 +439,10 @@ void shed(void* patch, uint16_t mask) {
     if (q.level < o.level * (1.0f / 3.0f)) q.on = 0;
 }
 
-float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
+float tail(const void* patch) {
+    const Patch& P = *static_cast<const Patch*>(patch);
+    return amp::tail(P.hand, P.tail);
+}
 
 void init(void*, const HitCtx&) {}
 
@@ -467,15 +476,21 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"PHASE B", 0, 999, 0, Display::Cycle, 0, nullptr},
     {"SPACE A", 30, 200, 90, Display::TenthMs, 0, nullptr},
     {"SPACE B", 30, 200, 90, Display::TenthMs, 0, nullptr},
+    amp::attackDef(),
+    amp::decayDef("DECAY"),
+    amp::sustainDef(),
+    amp::releaseDef(),
 };
 int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {A_SRC, A_TUNE, A_BEND, A_TIME, B_SRC, B_TUNE, B_BEND, B_TIME}, 2},
     {"BODY", Group::Body, {A_SHAPE, A_ATTACK, A_DECAY, A_LEVEL, B_SHAPE, B_ATTACK, B_DECAY, B_LEVEL}},
     {"MORE", Group::Excite, {A_MOD, A_RES, A_PHASE, A_SPACE, B_MOD, B_RES, B_PHASE, B_SPACE}},
+    {"AMP", Group::Body, {kNoParam, kNoParam, kNoParam, kNoParam, ATTACK, AMP_DECAY, SUSTAIN, RELEASE}},
 };
 
 const char* needs(const int16_t* v, int p) {   // a tone doesn't use RES; only MULTI has bursts to space
+    if (p >= ATTACK) return amp::needs(v + ATTACK, p - ATTACK);
     const bool b = p == B_RES || p == B_SPACE;
     if (p == A_RES || p == B_RES) return v[b ? B_SRC : A_SRC] < kNoiseLp ? "NOISE" : nullptr;
     return (p == A_SPACE || p == B_SPACE) && v[b ? B_SHAPE : A_SHAPE] != kMulti ? "SHAPE MULTI" : nullptr;
@@ -487,14 +502,14 @@ const char* needs(const int16_t* v, int p) {   // a tone doesn't use RES; only M
 //            SRC       TUNE BEND TIME SHAPE  ATK DECAY LVL | layer B ...                              | MOD A, MOD B,
 //            RES A, RES B, PH A, PH B, SP A, SP B
 const Preset kPresets[] = {
-    {"KICK", {kSine, 303, 300, 28,  kExp,  0,     420, 800, kSine, 960, 120, 2,
-              kExp,  0,   8,   250, kFall, kFall, 200, 200, 0,     0,   90,  90}},
-    {"SNARE", {kSine, 540, 70,  15,  kExp,  0,     160, 400, kNoiseBp, 1000, 0,  30,
-               kExp,  0,   230, 850, kFall, kFall, 200, 300, 0,        0,    90, 90}},
-    {"CLAP", {kNoiseBp, 860, 0,  30,  kMulti, 0,     260, 900, kNoiseBp, 920, 0,  30,
-              kExp,     0,   60, 350, kFall,  kFall, 500, 400, 0,        0,   90, 90}},
-    {"TOM", {kSine, 450, 50, 60,  kExp,  0,     450, 850, kNoiseBp, 810, 0,  30,
-             kExp,  0,   25, 350, kFall, kFall, 200, 250, 0,        0,   90, 90}},
+    {"KICK", {kSine, 303, 300,   28,    kExp, 0,   420, 800, kSine, 960, 120, 2,   kExp, 0,
+              8,     250, kFall, kFall, 200,  200, 0,   0,   90,    90,  0,   400, 1000, amp::kRings}},
+    {"SNARE", {kSine, 540, 70,    15,    kExp, 0,   160, 400, kNoiseBp, 1000, 0, 30,  kExp, 0,
+               230,   850, kFall, kFall, 200,  300, 0,   0,   90,       90,   0, 400, 1000, amp::kRings}},
+    {"CLAP", {kNoiseBp, 860, 0,     30,    kMulti, 0,   260, 900, kNoiseBp, 920, 0, 30,  kExp, 0,
+              60,       350, kFall, kFall, 500,    400, 0,   0,   90,       90,  0, 400, 1000, amp::kRings}},
+    {"TOM", {kSine, 450, 50,    60,    kExp, 0,   450, 850, kNoiseBp, 810, 0, 30,  kExp, 0,
+             25,    350, kFall, kFall, 200,  250, 0,   0,   90,       90,  0, 400, 1000, amp::kRings}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 

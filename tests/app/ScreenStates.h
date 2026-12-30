@@ -1256,6 +1256,10 @@ inline const ScreenStateList& screenStates() {
         {"modal_body", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 0); }},
         {"modal_bounce", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt1, 0); auto& p = r.sound(3).params; p[engines::modal::BOUNCE] = p[engines::modal::SCATTER] = 700; p[engines::modal::NOISE] = 800; p[engines::modal::NOISE_TONE] = 1000; r.rests(); }},
         {"modal_rise", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt1, 0); auto& p = r.sound(3).params; p[engines::modal::RISE] = 400; p[engines::modal::NOISE] = 800; p[engines::modal::NOISE_TONE] = -1000; r.rests(); }},
+        {"drum_amp", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 1); r.rests(); }},   // as it starts: the drum falls by itself
+        {"metal_amp", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt2, 1); auto& p = r.sound(3).params; p[engines::metal::ATTACK] = 900; p[engines::metal::HI_DECAY] = 8000; r.rests(); }},
+        {"modal_amp", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 1); auto& p = r.sound(3).params; p[engines::modal::AMP_DECAY] = 300; p[engines::modal::SUSTAIN] = 500; p[engines::modal::RELEASE] = 120; r.rests(); }},
+        {"string_amp", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 1); auto& p = r.sound(3).params; p[engines::string::ATTACK] = 60; p[engines::string::AMP_DECAY] = 700; p[engines::string::SUSTAIN] = 0; r.rests(); }},
         {"fm_excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }},
         {"fm_held", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); auto& p = r.sound(3).params; p[engines::fm::IDX_HOLD] = p[engines::fm::KEY_IDX] = 1000; r.rests(); }},
         {"fm_bent", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt2, 0); auto& p = r.sound(3).params; p[engines::fm::BEND] = 480; p[engines::fm::BEND_TIME] = 300; r.rests(); }},

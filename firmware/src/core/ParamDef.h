@@ -26,6 +26,7 @@ enum class Display : uint8_t {
     Sample,
     Bits,   // a word length: 0 and the top are OFF
     Crush,   // 0..1000 as the bits left of ten, down to two; 0 is OFF
+    MsRings,   // Ms; the top is RINGS, no end at all
 };
 
 enum ParamFlag : uint8_t {

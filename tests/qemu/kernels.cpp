@@ -36,6 +36,7 @@
 #include "core/Crc32.h"
 #include "engines/Bow.h"
 #include "engines/Colour.h"
+#include "engines/Amp.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
 #include "engines/Grain.h"
@@ -386,6 +387,16 @@ struct EngineLane {
     }
 };
 EngineLane lane;
+// a preset with its AMP page in use: the most the envelope costs, always on its way
+void ampPrepare(const engines::EngineDesc& d, const char* preset, int attack) {
+    static int16_t v[cap::kSoundParams];
+    memcpy(v, engines::presetValues(d, preset), sizeof(int16_t) * d.nParams);
+    v[attack + engines::amp::kAttack] = 20;
+    v[attack + engines::amp::kDecay] = 400;
+    v[attack + engines::amp::kSustain] = 500;
+    v[attack + engines::amp::kRelease] = 200;
+    lane.prepare(d, v);
+}
 
 // densest: a hit every eight blocks keeps all eight grains sounding, every one stereo, an octave up, the sample in
 // SDRAM as on the board. shed: both of the governor's rungs.
@@ -2115,6 +2126,7 @@ const Kernel kKernels[] = {
     {"resolver.note", resolverPrepare, resolverNote},
     {"engine.drum.snare", [] { drumPrepare("SNARE"); }, drumRun},
     {"engine.drum.kick", [] { drumPrepare("KICK"); }, drumRun},
+    {"engine.drum.amp", [] { ampPrepare(engines::drum::kDesc, "KICK", engines::drum::ATTACK); }, [] { lane.block(); }},
     {"colour.busy", [] { colourBusy(0); },
      [] { engines::colour::process(colourState, colourPatch, kRate, inL, nullptr, outL, outR, kBlock); }},
     {"colour.drift", [] { colourBusy(1000); }, colourDrift},
@@ -2263,6 +2275,8 @@ const Kernel kKernels[] = {
     {"engine.modal.bend",
      [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "BELL")); },
      [] { lane.bendBlock(); }},
+    {"engine.modal.amp", [] { ampPrepare(engines::modal::kDesc, "TOM", engines::modal::ATTACK); },
+     [] { lane.block(); }},
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "TOM")); },
      [] { lane.block(); }},
     {"engine.string",

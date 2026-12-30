@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "core/Cold.h"
+#include "engines/Amp.h"
 #include "engines/EngineDsp.h"
 #include "lean/LeanDsp.h"
 
@@ -67,6 +68,7 @@ struct Patch {
     float sr, invSr;
     float tail;
     int32_t declickN;
+    amp::Patch hand;
     mutable float at60;   // throughBands at note 60 (0: not asked yet)
 };
 
@@ -89,6 +91,7 @@ struct Voice {
     float last;
     int32_t ctl;
     dsp::Level lv;
+    amp::State hand;
     uint8_t active, fresh;
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "Metal patch over the cap");
@@ -102,6 +105,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     memset(&P, 0, sizeof P);
     P.sr = ctx.sampleRate;
     P.invSr = 1.0f / P.sr;
+    amp::compile(v + ATTACK, P.sr, P.hand);
     // unsigned catches a negative value too: it indexes the table
     P.set = (uint8_t)((unsigned)v[SET] < (unsigned)kSetCount ? v[SET] : 0);
     P.wave = (uint8_t)v[WAVE];
@@ -249,6 +253,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     const bool restrike = v.active;
     const float last = v.last;
     new (&v) Voice();   // in place: v = Voice{} would copy from the stack
+    amp::start(v.hand, P.hand, false, ev.gate);   // the body starts again too, declicked below
     v.pitchMul = ev.note >= 0 || ev.detune
         ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f))
         : 1.0f;
@@ -271,11 +276,11 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.lv = dsp::Level{};
 }
 
-void release(void*) {}   // one-shot
+void release(void* voice) { amp::release(static_cast<Voice*>(voice)->hand); }   // under RINGS nothing ends it
 
 float level(const void* voice) {
     const Voice& v = *static_cast<const Voice*>(voice);
-    return v.active ? v.lv.value(v.vel) : 0.0f;
+    return v.active ? v.lv.rising(v.hand.stage == amp::kRising, v.vel) : 0.0f;
 }
 
 constexpr uint32_t kHalf = 1u << 31;   // a square's edge
@@ -491,6 +496,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             if (v.b[0].env != 0.0f || v.b[1].env != 0.0f) cluster(v, P, noise, buf, m);
             else
                 for (int j = 0; j < m; ++j) buf[j] = 0.0f;
+            if (P.hand.on && !amp::run(v.hand, P.hand, buf, m)) v.b[0].env = v.b[1].env = 0.0f;
             float y = v.last, pk = 0.0f;
             const float g = v.vel;
             if (v.offN <= 0) {
@@ -532,7 +538,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 // (tests/qemu/costs.cpp).
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    return 0.355f + P.work + (P.noise > 0.0f ? 0.07f : 0.0f) + (P.hpOn ? 0.07f : 0.0f) +
+    return 0.355f + amp::cost(P.hand) + P.work + (P.noise > 0.0f ? 0.07f : 0.0f) + (P.hpOn ? 0.07f : 0.0f) +
         0.05f * (float)(P.b[0].on + P.b[1].on);
 }
 
@@ -540,7 +546,10 @@ void shed(void* patch, uint16_t mask) {
     if (mask & 1u) static_cast<Patch*>(patch)->hpOn = 0;
 }
 
-float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
+float tail(const void* patch) {
+    const Patch& P = *static_cast<const Patch*>(patch);
+    return amp::tail(P.hand, P.tail);
+}
 
 void init(void*, const HitCtx&) {}
 
@@ -565,23 +574,36 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"HI DECAY", 5, 8000, 60, Display::Ms, kLv, nullptr},
     {"HI LEVEL", 0, 1000, 900, Display::Permille, kLv | kLowFine, nullptr},
     {"VEL BRIGHT", 0, 1000, 0, Display::Permille, 0, nullptr},
+    amp::attackDef(),
+    amp::decayDef("DECAY"),
+    amp::sustainDef(),
+    amp::releaseDef(),
 };
 int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {SET, TUNE, SPREAD, WAVE, RING, NOISE, HPF, VEL_BRIGHT}},
     {"BODY", Group::Body, {LO_FREQ, LO_RES, LO_DECAY, LO_LEVEL, HI_FREQ, HI_RES, HI_DECAY, HI_LEVEL}},
+    {"AMP", Group::Body, {kNoParam, kNoParam, kNoParam, kNoParam, ATTACK, AMP_DECAY, SUSTAIN, RELEASE}},
 };
+DBOY_COLD const char* needs(const int16_t* v, int p) {
+    return p >= ATTACK ? amp::needs(v + ATTACK, p - ATTACK) : nullptr;
+}
 
 }   // namespace
 
 // The kernel tests use these presets (tests/engines/test_metal.cpp).
 //              SET       TUNE SPRD WAVE       RING NOISE  HPF | LO FREQ RES DECAY LEVEL | HI FREQ RES DECAY LEVEL
 const Preset kPresets[] = {
-    {"CLOSED HAT", {k808, 558, 500, kSquare, 0, 150, 1080, 1100, 300, 40, 500, 1190, 400, 60, 900}},
-    {"OPEN HAT", {k808, 558, 500, kSquare, 0, 150, 1080, 1100, 300, 300, 500, 1190, 400, 500, 900}},
-    {"CYMBAL", {k808, 558, 500, kSquare, 300, 100, 1000, 1080, 200, 350, 600, 1200, 200, 1600, 900}},
-    {"COWBELL", {kCowbell, 725, 500, kSquare, 0, 0, 0, 790, 200, 350, 450, 1000, 200, 120, 200}},
-    {"BELL", {kPlate, 810, 500, kTriangle, 200, 0, 0, 810, 300, 1500, 900, 1000, 0, 500, 300}},
+    {"CLOSED HAT",
+     {k808, 558, 500, kSquare, 0, 150, 1080, 1100, 300, 40, 500, 1190, 400, 60, 900, 0, 0, 400, 1000, amp::kRings}},
+    {"OPEN HAT",
+     {k808, 558, 500, kSquare, 0, 150, 1080, 1100, 300, 300, 500, 1190, 400, 500, 900, 0, 0, 400, 1000, amp::kRings}},
+    {"CYMBAL", {k808, 558,  500, kSquare, 300, 100, 1000, 1080, 200,  350,
+                600,  1200, 200, 1600,    900, 0,   0,    400,  1000, amp::kRings}},
+    {"COWBELL",
+     {kCowbell, 725, 500, kSquare, 0, 0, 0, 790, 200, 350, 450, 1000, 200, 120, 200, 0, 0, 400, 1000, amp::kRings}},
+    {"BELL",
+     {kPlate, 810, 500, kTriangle, 200, 0, 0, 810, 300, 1500, 900, 1000, 0, 500, 300, 0, 0, 400, 1000, amp::kRings}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
@@ -610,6 +632,7 @@ const EngineDesc kDesc = {
     tail,
     level,
     presetRows(kPresets),
+    needs,
 };
 
 }   // namespace metal
