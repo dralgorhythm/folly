@@ -2417,7 +2417,7 @@ void Ui::takeFailed() {
     keepAgain();   // it has another name now
 }
 
-void Ui::keepWork(uint32_t now) {
+void Ui::keepWork(uint32_t now, bool atOnce) {
     // a recorder waiting for a sound does not count: it may wait all evening
     const bool open = temp_.byHand() || tempPending(tp_.temp) || kitPending(tp_.kit) ||
         recSess_.status().state == REC_TAKING || card_.takeGoes();
@@ -2427,7 +2427,7 @@ void Ui::keepWork(uint32_t now) {
         keepAt_ = now;
         return;
     }
-    if (!keepDue_ || now - keepAt_ < kKeepMs || card_.checking()) return;
+    if (!keepDue_ || now - keepAt_ < kKeepMs || (!atOnce && card_.checking())) return;
     keepDue_ = false;
     songs_.knowsTape();
     const Project& song = clean();
