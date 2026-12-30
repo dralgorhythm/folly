@@ -724,18 +724,20 @@ void BrowseMode::preview() {
     const int it = item(idx_);
     if (it < 0) return;
     if (yours_ && (p_.isSamplerPart(p_.curSound()) || presetEngine(it) == core::unit::Sampler)) {
-        // a trial needs a synth's sound on a synth lane: a sample is heard by itself
+        // a synth lane tries only a synth's sound, a sampler lane a sampler's: what is left is heard by itself
         p_.previewPending_ = -1;
         heardN_ = 0;
         bool unread = false;
         const int sample = presetEngine(it) == core::unit::Sampler ? presetPlays(it, unread) : -1;
         if (sample < 0) return;
-        if (const ToastMsg why = p_.browser().auditionSoon(sample)) p_.say(why);
+        triedAt_ = spot();
+        p_.hearSoon(sample, it);
         return;
     }
     if (p_.isSamplerPart(p_.curSound())) {
         p_.browser().remember(it);
-        if (const ToastMsg why = p_.browser().auditionSoon(it)) p_.say(why);
+        triedAt_ = spot();
+        p_.hearSoon(it);
         return;
     }
     varyOver();
@@ -867,6 +869,7 @@ void BrowseMode::load() {
             return;
         }
         varyOver();
+        p_.browser().tryOver();
         const bool trimmed = presetVoices(it) > 0 && fitVoicesToBudget(pj, pi) < presetVoices(it);
         p_.undoing().beside.loaded[pi] = (int16_t)it;
         p_.engine().wavesChanged();   // loads a bank it plays now, not at the next sweep
@@ -1269,8 +1272,13 @@ bool BrowseMode::key(Key k) {
         case Key::Paste:
             if (files_) dig_.paste();
             return files_;
-        case Key::SongK:
-            return !p_.ps.shift && ((kits_ && kitBack()) || (files_ && dig_.back()) || (yours_ && ownBack()));
+        case Key::SongK: {
+            // UNDO with a sample on trial takes back that alone
+            const bool tried = !p_.ps.shift && p_.browser().tries() >= 0;
+            p_.browser().tryOver();
+            if (p_.ps.shift) return false;
+            return (kits_ && kitBack()) || (files_ && dig_.back()) || (yours_ && ownBack()) || tried;
+        }
         default: return false;
     }
 }

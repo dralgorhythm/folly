@@ -87,6 +87,7 @@ class BrowseMode final : public ModeController {
     bool yours() const { return yours_; }
     bool ofSamples() const;   // its rows are the library's
     int shownSample();   // Panel::shownSample
+    bool onTried() const { return files_ ? dig_.stands() : !kits_ && !alts_ && spot() == triedAt_; }   // Panel::onTried
     const Dig& dig() const { return dig_; }
     int altRole() const;   // 0: none
     const HotSound* alt(int row) const;
@@ -144,6 +145,8 @@ class BrowseMode final : public ModeController {
     void catMove(int dir);
     void move(int dir);
     void preview();
+    uint32_t spot() const { return (uint32_t)(bankNow() + 4) << 24 | (uint32_t)cat_ << 16 | (uint32_t)idx_; }
+    uint32_t triedAt_ = 0;   // spot() as a sample was last heard
     void load();
     void varyTurn(int to);
     void varySound(Sound& so, FxSettings& fx) const;   // the sound `vary_` makes

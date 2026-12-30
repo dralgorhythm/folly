@@ -1189,7 +1189,7 @@ Card::Load Card::loadSome(SampleLib& lib, int i) {
         dropRead();   // its place is free again
         out = place(room);
     }
-    if (inAudition && !it.partial) {
+    if (inAudition && !it.partial && !it.untagged) {
         if (it.length > room) {
             refused_ = it.length;
             return Load::Full;
@@ -1224,14 +1224,19 @@ Card::Load Card::loadSome(SampleLib& lib, int i) {
 Card::Load Card::auditionSome(SampleLib& lib, int i) {
     if (!lib.plays(i)) return Load::Bad;
     SampleItem& it = lib.items[i];
-    if (it.data) return Load::Ok;
+    if (it.data) {
+        if (audition_ && it.data >= audition_ && it.data < audition_ + 2 * auditionFrames_)
+            auditionHalf_ = it.data < audition_ + auditionFrames_;
+        return Load::Ok;
+    }
     if (!it.path || it.bad) return Load::Bad;
     allocate();
     if (!audition_) return Load::Full;
-    Load r = Load::More;
-    static int half = 0;   // the next one's: never the one that was heard last, which may still sound
     if (gRead.item != i || !gRead.cut || (i >= kMaxSamples && gRead.shows != lib.shows)) {
-        int16_t* buf = audition_ + half * auditionFrames_;
+        int16_t* buf = audition_ + auditionHalf_ * auditionFrames_;
+        const Load r = beginRead(lib, i, buf, auditionFrames_, true);
+        if (r == Load::Bad) it.bad = 1;
+        if (r != Load::More) return r;
         for (int k = firstCardSample_; k < kMaxSamples + app::kShownSamples; ++k) {
             if (k == lib.count) k = kMaxSamples;
             if (lib.items[k].data >= buf && lib.items[k].data < buf + auditionFrames_) {
@@ -1239,16 +1244,37 @@ Card::Load Card::auditionSome(SampleLib& lib, int i) {
                 __atomic_signal_fence(__ATOMIC_SEQ_CST);
             }
         }
-        r = beginRead(lib, i, buf, auditionFrames_, true);
+        auditionTook_ = true;
+        return r;
     }
-    if (r == Load::More) r = readMore();
+    const Load r = readMore();
     if (r == Load::Bad) it.bad = 1;
     if (r != Load::Ok) return r;
     // one exactly 3 s long counts as cut: read again, harmlessly
     publish(it, gRead.out, gRead.frames, gRead.w.rate, gRead.frames == auditionFrames_);
-    half ^= 1;
+    auditionHalf_ ^= 1;
     auditionItem_ = i;
     return Load::Ok;
+}
+
+bool Card::auditionTook(const int16_t*& lo, const int16_t*& hi) {
+    if (!auditionTook_) return false;
+    auditionTook_ = false;
+    lo = audition_ + auditionHalf_ * auditionFrames_;
+    hi = lo + auditionFrames_;
+    return true;
+}
+
+int Card::auditionHolds(const SampleLib& lib, const Project& pj) const {
+    if (!audition_ || (reading() && gRead.cut)) return -1;
+    const int16_t* const lo = audition_ + auditionHalf_ * auditionFrames_;
+    for (const app::Sound& so : pj.sounds) {
+        const int i = so.params[0];
+        if (core::playsSample(so.engine) && i >= 0 && i < lib.count && lib.items[i].data >= lo &&
+            lib.items[i].data < lo + auditionFrames_)
+            return i;
+    }
+    return -1;
 }
 
 // ---- FILES: the card as it is

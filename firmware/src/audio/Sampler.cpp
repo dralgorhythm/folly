@@ -99,7 +99,8 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     const int16_t* gr = pg[4];
     const int16_t* md = pg[3];
     if (lib.count <= 0) return false;
-    const SampleItem& picked = lib.items[sm[0] < 0 ? 0 : sm[0] >= lib.count ? lib.count - 1 : sm[0]];
+    // one of FILES' lies past the list (SampleLib::plays)
+    const SampleItem& picked = lib.items[lib.plays(sm[0]) ? sm[0] : sm[0] < 0 ? 0 : lib.count - 1];
     // a sample just picked is read from the card in pieces: until then the lane keeps the one it had
     const int other = picked.standIn;
     const SampleItem& it = !picked.data && other > 0 && other <= lib.count ? lib.items[other - 1] : picked;

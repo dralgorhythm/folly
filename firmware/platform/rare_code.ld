@@ -7,9 +7,10 @@
     /* A MIDI key, a sound that is tried, a stop, another song */
     *(.text._ZN5audio10Instrument10endPreviewEv .text._ZN5audio10Instrument10midiNoteOnEiii .text._ZN5audio10Instrument10sendAllOffEv
       .text._ZN5audio10Instrument11leaderStopsEv .text._ZN5audio10Instrument11midiNoteOffEii .text._ZN5audio10Instrument11releaseHeldERNS0_8MidiHeldE
-      .text._ZN5audio10Instrument11stopReadingEPKsS2_ .text._ZN5audio10Instrument12stopAllSoundEv .text._ZN5audio10Instrument12stopSamplersEv
+      .text._ZN5audio10Instrument11stopReadingEPKsS2_b .text._ZN5audio10Instrument12stopAllSoundEv .text._ZN5audio10Instrument12stopSamplersEv
       .text._ZN5audio10Instrument4goOnEv .text._ZN5audio10Instrument5letGoEv .text._ZN5audio10Instrument6locateEm .text._ZN5audio10Instrument7clearFxEb
-      .text._ZN5audio10Instrument7newSongEv .text._ZN5audio10Instrument8restThruEv .text._ZN5audio10Instrument9takeTrialEv)
+      .text._ZN5audio10Instrument7newSongEv .text._ZN5audio10Instrument8restThruEv .text._ZN5audio10Instrument9takeTrialEv
+      .text._ZN5audio10Instrument8trialHitERKN3app9NoteStartEPKNS1_4LockEiiRNS_9SampleHitE)
     /* The keys and lanes played by hand while the song runs */
     *(.text._ZN3app7routeInERKNS_7ProjectEiiiRNS_9MidiRouteE .text._ZN3app8PlayKeys5tonicERKNS_8LaneHeadEhii .text._ZN3app9Sequencer11handsAtPlayEv
       .text._ZN3app9Sequencer7handKeyERKNS_7LiveHitEy .text._ZN3app9Sequencer8takeHandEim .text._ZN3app9Sequencer9rideAgainEm)
@@ -64,5 +65,6 @@
       .text._ZN3app16applyPresetSoundEtPsS0_iS0_ .text._ZN3app16clearEngineLocksERNS_6GroundEy .text._ZN3app3StrILi32EE3numEl
       .text._ZN3app4lens7atNotchEiNS_6FollowEhh .text._ZN3app5tagAtERKNS_6GroundEi .text._ZN3app8lockLossEiRKNS_5SoundES2_
       .text._ZN3app9markLocksERNS_6GroundEi .text._ZN5audio10Instrument13previewPresetEii
-      .text._ZN5audio10Instrument8trySoundEiRKN3app5SoundERKNS1_10FxSettingsE .text._ZN5audio8Recorder5beginEmRKNS0_6ConfigERKNS_4KeptE
+      .text._ZN5audio10Instrument8trySoundEiRKN3app5SoundERKNS1_10FxSettingsE .text._ZN5audio10Instrument9trySampleEii
+      .text._ZN5audio8Recorder5beginEmRKNS0_6ConfigERKNS_4KeptE
       .text._ZN5audio8Recorder6windowEii .text._ZN6worlds8presetOfERKNS_9WorldDescEPKh)

@@ -4068,6 +4068,7 @@ void Ui::tick() {
         previewPending_ = -1;
         dirty();
     }
+    triedSample();
     if (const ToastMsg why = browser_.pump(now)) say(why);
     const int lvl = degradeLevel();
     if (lvl != lastDegrade_) {
