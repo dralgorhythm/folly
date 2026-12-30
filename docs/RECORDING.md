@@ -42,7 +42,7 @@ inside KEEP LAST's bars, each part gets the level it was heard at, and the take 
 A take plays from memory as soon as it is kept, and its file, `Sample/REC/RECnnnn.wav`, is written behind it and read back, some 4 KB a piece between other work
 (`Card::takeSome`); the song that names it is kept after that. If it fails the take stays in memory only, named UNSAV01 and on, says why, and
 is written before the next save, the next load, or at the first STOP after a card is put back (`Card::keepLateTakes`). A power-off before that loses
-it, and so does a load with no card.
+it. A song that is loaded leaves it where it is, and has that much less memory for its samples.
 
 ## Memory
 
