@@ -243,7 +243,7 @@ endif()
 # 16 KB, and what of it stays (all but what is only copied on) is at most the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 set(PACKED_BYTES 1228800)   # How much of it is used: docs/PERFORMANCE.md
 if(DBOY_BOARD_SESSION)
-    math(EXPR PACKED_BYTES "${PACKED_BYTES} + 32768")   # a card run brings 26 KB of its own; its samples pay, no player's
+    math(EXPR PACKED_BYTES "${PACKED_BYTES} + 49152")   # a card run brings 38 KB of its own; its samples pay, no player's
 endif()
 set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld ${PLAT}/packed_panel.ld)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
