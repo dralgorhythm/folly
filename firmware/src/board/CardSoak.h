@@ -37,7 +37,7 @@ extern SoakStatus soakStatus;
 void soakInit();   // before the heap is sealed
 void soakStart(uint32_t rounds);
 // Main loop, once a pass: one round if one is due. `scratch`: a project's room for the load.
-void soakStep(const app::Project& pj, app::Project& scratch, const app::SampleLib& lib);
+void soakStep(const app::Project& pj, app::Project& scratch, app::SampleLib& lib);
 
 }   // namespace board
 

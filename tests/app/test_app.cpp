@@ -5398,6 +5398,16 @@ static void testSamplePaths() {
         int missing = 0;
         MemSource src(bad);
         ok(!readProject(src, *scratch, *out, &a, &missing), "a damaged sample table fails the CRC");
+        static std::vector<std::string> room;
+        c.pathRoom = [](int bytes) { return bytes > 0 ? room.emplace_back((size_t)bytes, 0).data() : nullptr; };
+        room.reserve(4);
+        const int listed = c.count;
+        MemSource again(bad), good(sink.bytes);
+        ok(!readProject(again, *scratch, *out, &c, &missing) && c.count == listed,
+           "a damaged file adds nothing to the samples listed");
+        ok(readProject(good, *scratch, *out, &c, &missing) && missing == 1 && c.count == listed + 1 &&
+               laneEd(*out, 0, 7).smp[0][0] == listed && !strcmp(c.items[listed].path, "Kick/Bravo.wav"),
+           "a removed sample is listed by its path, and its lane keeps it");
         delete out;
         delete scratch;
     }
@@ -9958,19 +9968,12 @@ static void testDeleteSlot() {
     }
 
     r.key(Key::Left);
-    r.sv.peekMissing = 2;
-    r.marked(Key::Clear);
-    r.sv.now += 400;
-    r.marked(Key::Clear);
-    r.sv.peekMissing = 0;
-    ok(has(r.toast(), "UNDO LOSES 2 SAMPLES"), "an undo that loses samples says so first: " + r.toast());
-    r.undoes();
     r.sv.fellBack = true;
     r.marked(Key::Clear);
     r.sv.now += 400;
     r.marked(Key::Clear);
     r.sv.fellBack = false;
-    ok(has(r.toast(), "UNDO BRINGS OLDER SAVE"), "so does one that brings the save before: " + r.toast());
+    ok(has(r.toast(), "UNDO BRINGS OLDER SAVE"), "an undo that brings the save before says so first: " + r.toast());
     r.undoes();
 
     {
@@ -9980,16 +9983,13 @@ static void testDeleteSlot() {
         r.ui->refreshCard();
     }
     r.sv.fellBack = true;
-    r.sv.peekMissing = 12;
     r.marked(Key::Clear);
     r.sv.now += 400;
     r.marked(Key::Clear);
     r.sv.fellBack = false;
-    r.sv.peekMissing = 0;
-    ok(has(r.toast(), "UNDO LOSES 12 SAMPLES"), "and both together: " + r.toast());
     r.sv.now += 5;
     r.marked(Key::Clear);
-    ok(has(r.toast(), "UNDO LOSES 12 SAMPLES"), "a bounce of that press leaves the message");
+    ok(has(r.toast(), "UNDO BRINGS OLDER SAVE"), "a bounce of that press leaves the message");
     r.undoes();
     delete back;
     {   // the card has gone
