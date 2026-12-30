@@ -5,8 +5,8 @@
 // "control <the mean rung, in tenths> <the deepest> <the cost of the lanes' own effects that ran, in thousandths of a
 // voice, the mean of a block>" and "lane <each lane's part cycles, the mean of a block>". LANES lanes hold the three
 // effects (core/Id.h; 0: none). LOAD: the load control is 0 off, 1 fed as main.cpp feeds it, 2 as with
-// DBOY_AUDIO_AHEAD. KNOBS 1: allKnobs(), 2: liveLanes(), 3: both. FILL: the block in which the FILL key goes down, for
-// 13 s, as in a card's SONGS part (board/SessionParts.cpp, fillHalf); 0: never.
+// DBOY_AUDIO_AHEAD. KNOBS 1: allKnobs(), 2: liveLanes(), 4: envelopes(), added up. FILL: the block in which the FILL
+// key goes down, for 13 s, as in a card's SONGS part (board/SessionParts.cpp, fillHalf); 0: never.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,6 +28,8 @@
 #include "audio/Hearing.h"
 #include "audio/Instrument.h"
 #include "board/LoadScenes.h"
+#include "engines/Amp.h"
+#include "engines/Registry.h"
 #include "worlds/Registry.h"
 #include "BoardClock.h"
 
@@ -96,6 +98,19 @@ void allKnobs() {
             app::Mover{(uint8_t)(app::MSRC_WAVE + i), kTo[i], 0, 0, 500, (int16_t)(-70 - 30 * i), 0, 0, 0};
 }
 
+// ENVELOPE on every DRUM, METAL, MODAL and STRING lane, never at rest while the voice lasts.
+void envelopes() {
+    for (app::Sound& s : pj.sounds) {
+        int n = 0;
+        const core::ParamDef* defs = engines::paramsOf(s.engine, &n);
+        if (n < engines::amp::kKnobs) continue;
+        const int first = n - engines::amp::kKnobs;
+        if (defs[first + engines::amp::kRelease].show != core::Display::MsRings) continue;
+        constexpr int16_t kMoving[engines::amp::kKnobs] = {40, 2000, 500, 1500};
+        memcpy(s.params + first, kMoving, sizeof kMoving);
+    }
+}
+
 void liveLanes() {
     board::makeLiveLanes(pj);
     // what comes in: a burst of noise four times a second (hear())
@@ -128,6 +143,7 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
         }
     }
     if (knobs & 1) allKnobs();
+    if (knobs & 4) envelopes();
     const bool live = knobs & 2;
     if (live) liveLanes();
     auto* in = new (room) audio::Instrument;
