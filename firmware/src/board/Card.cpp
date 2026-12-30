@@ -866,16 +866,6 @@ int Card::keepLateTakes(SampleLib& lib) {
     return left;
 }
 
-void Card::resetCache(SampleLib& lib) {
-    dropRead();
-    for (int i = firstCardSample_; i < lib.count; ++i) {
-        if (lib.items[i].data && i != auditionItem_) lib.items[i].data = nullptr;
-        lib.items[i].standIn = 0;
-    }
-    cacheUsed_ = 0;
-    holeFrames_ = 0;
-}
-
 namespace {
 // Leaves the file at the first byte of the audio.
 bool readWavHeader(FIL& f, WavFormat& w) {
@@ -1100,7 +1090,7 @@ Card::Load Card::auditionSome(SampleLib& lib, int i) {
     return Load::Ok;
 }
 
-// Scratch, marked afresh by each of its three users: main loop only.
+// Scratch, marked afresh by each of its users: main loop only.
 static SampleSet gPlayed;
 
 // What stays in the cache: the project's samples, and the stand-ins its lanes play until a picked sample is loaded.
@@ -1114,6 +1104,22 @@ static const SampleSet& inUse(const SampleLib& lib, const Project& pj) {
     }
     if (gTake.step != TakeJob::Idle) used[gTake.item] = true;
     return used;
+}
+
+// All but the takes that no card has: each is its only copy
+void Card::resetCache(SampleLib& lib) {
+    dropRead();
+    SampleSet& late = gPlayed;
+    late.reset();
+    for (int i = firstCardSample_; i < lib.count; ++i) {
+        late[i] = isLateTake(lib.items[i]);
+        lib.items[i].standIn = 0;
+    }
+    if (room_) {
+        room_->lift(lib, cache_, cacheUsed_, late);
+        cacheUsed_ = room_->pack(lib, cache_);
+    }
+    holeFrames_ = 0;
 }
 
 bool Card::canEvict(const SampleLib& lib, const Project& pj) {
@@ -1185,9 +1191,9 @@ int16_t* Card::takeTop(SampleLib& lib, size_t frames, const int16_t*& lo, const 
 
 void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {
     SampleSet& used = gPlayed;
-    samplesUsed(pj, used, lib.count);
     allocate();
     resetCache(lib);
+    samplesUsed(pj, used, lib.count);
     for (int i = firstCardSample_; i < lib.count; ++i) {
         if (!used[i]) continue;
         const Load r = ensureLoaded(lib, i);

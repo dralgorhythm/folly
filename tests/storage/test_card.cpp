@@ -1662,6 +1662,10 @@ static void testTakes() {
     const std::vector<int16_t> was(audio, audio + lib->items[late].length);
     CHECK(board::card.hasLateTakes(*lib) && !board::card.hasLateTakes(*lib, true));
     CHECK(board::card.keepLateTakes(*lib) == 2 && !strncmp(lib->items[late].name, "UNSAV", 5));
+    board::card.loadProjectSamples(*lib, *pj);   // another song comes, and they stay: nobody else has them
+    CHECK(lib->items[late].data && lib->items[late2].data && lib->items[late].data != lib->items[late2].data &&
+          !memcmp(lib->items[late].data, was.data(), was.size() * 2));
+    CHECK(board::card.cacheUsedBytes() == 2 * (lib->items[late].length + lib->items[late2].length));
     pin(true);
     CHECK(loopFor(200) == 1 && board::card.hasLateTakes(*lib, true));
     CHECK(board::card.keepLateTakes(*lib) == 0 && !board::card.hasLateTakes(*lib));
