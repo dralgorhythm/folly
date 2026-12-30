@@ -180,7 +180,8 @@ its songs, LIVE's page and REC's, takes of four and eight bars kept while the so
 ### K27: 1.2, and what the card costs a page of files
 
 Nobody is needed. `files gov` times the card for the file manager (#2546), a `part` line each and a `files` line after it (`board/CardTimes.h`); all it
-makes lies in `/_TIMES`, which it removes, and the next run does so if the power was cut. `check`: the check before the first write, in slices over a
+makes lies in `/_TIMES`, which it removes, and the next run does so if the power was cut. It writes about 3,900 files: leave
+the power on during this run, and look for `/_TIMES` when the card is back. `check`: the check before the first write, in slices over a
 song (`ms`, `wall_ms`), then at once, as a save asks for it (`at_once_ms`); a second time with 300 folders and 3,000 files more. `list`: a folder of 600 names
 of 28 letters, its first page, half and all of it; a bigger folder costs in proportion. `copy`: 1 MB written, copied and read back by 4 KB. `audition`: a sampler lane
 that plays files straight from the preview's buffer, held against `listen`, the same song with its own samples. In each, `most_us` is the longest
