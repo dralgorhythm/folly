@@ -107,6 +107,33 @@ int main() {
         const std::vector<float> two =
             played(d, shorter, {{0, 60, 127}, {ms(200), -1, 0}, {ms(270), 67, 40}, {ms(270), 67, 40}}, ms(600));
         CHECK_IN(db(two, 300, 380) - db(alone, 30, 110), -1, 1, "two soft hits at one sample after it, dB");
+        // ATTACK locked on one step, over a note that rang with the envelope at rest: that note fades, it is not cut
+        {
+            Lane L(d, v.data());
+            std::vector<float> y((size_t)ms(800), 0.0f);
+            NoteEvent ev{};
+            ev.step = core::kNoStep;
+            ev.note = 60;
+            ev.vel = 110;
+            ev.ratchet = 1;
+            ev.gate = 96;
+            const auto hit = [&](std::initializer_list<std::pair<int, int>> set, int from, int to) {
+                d.compile(with(set).data(), L.ctx, L.patch);
+                d.start(L.voice, L.patch, ev, L.ctx);
+                L.render(y.data() + ms(from), ms(to) - ms(from));
+            };
+            // the first one leaves the envelope a last sample of its own, which is not the second's
+            hit({{amp::kDecay, 1000}, {amp::kSustain, 900}}, 0, 100);
+            hit({}, 100, 400);
+            double before = 0;
+            for (int i = ms(300); i < ms(400) - 5; ++i)
+                before = std::fmax(before, std::fabs((double)(y[(size_t)i + 1] - y[(size_t)i])));
+            hit({{amp::kAttack, 300}}, 400, 800);
+            std::printf("%s: largest step %.4f before a hit with ATTACK locked, %.4f at it\n", d.name, before,
+                        jump(y, ms(400)));
+            CHECK(jump(y, ms(400)) < 1.2 * before);
+            CHECK(db(y, 405, 420) < db(y, 680, 720) - 10);
+        }
         // turned back to rest while it rings, it comes up without a jump
         for (const auto& used : {with({{amp::kSustain, 100}, {amp::kDecay, 100}}), with({{amp::kRelease, 1000}})}) {
             Lane L(d, used.data());

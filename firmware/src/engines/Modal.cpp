@@ -502,7 +502,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float x[kCtl], y[kCtl];
             for (int j = 0; j < m; ++j) y[j] = 0.0f;
             body(v, v.exciting && exciter::fill(v.ex, P.ex, v.vel, x, m) ? x : nullptr, y, m);
-            const bool over = amp::runs(v.hand, P.hand) && !amp::run(v.hand, P.hand, y, m);
+            const bool over = amp::over(v.hand, P.hand, y, m);
             v.lv.add(lean::add(l + i, y, m), m);
             if (over) {
                 v.active = 0;
