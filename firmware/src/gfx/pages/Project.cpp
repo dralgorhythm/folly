@@ -134,7 +134,8 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     }
     cv.text(F::kMono400_16, 224, 102, t.c_str(), kInk);
     static const char* const kAbout[kExportKinds] = {
-        "one stereo WAV, effects and all", "a WAV per lane, with its effects", "a MIDI file, a track per lane"};
+        "one stereo WAV, effects and all", "a WAV per lane, with its effects", "a MIDI file, a track per lane",
+        "the song and its samples, to give away"};
     cv.text(F::kMono400_16, kExX + kExW, 102, kAbout[kind], kDim, Align::Right);
     const ExportCols c = exportCols(pj, song);
     if (ui.exporting()) {
@@ -142,20 +143,20 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
         drawExportCols(cv, c, e.kind, e.percent * 10);
         t.clear();
         if (e.kind == EXPORT_STEMS && e.stems) t.add("STEM ").num(e.stem).ch('/').num(e.stems).add(GLYPH_DOT);
-        t.add(e.kind == EXPORT_MIDI ? "WRITING" : "RENDERING").add(GLYPH_DOT).num(e.percent).add("%");
+        t.add(exportsBeside(e.kind) ? "WRITING" : "RENDERING").add(GLYPH_DOT).num(e.percent).add("%");
         cv.text(F::kDisplay700_22, kExX, 374, t.c_str(), kInk);
         cv.text(F::kMono400_16, kExX, 408,
-                e.kind == EXPORT_MIDI ? GLYPH_STOP " gives up." : "No sound while it works. " GLYPH_STOP " gives up.",
+                exportsBeside(e.kind) ? GLYPH_STOP " gives up." : "No sound while it works. " GLYPH_STOP " gives up.",
                 kDim);
         return;
     }
     drawExportCols(cv, c, kind, 1000);
     cv.text(F::kMono600_18, kExX, 374,
-            kind == EXPORT_MIDI ? GLYPH_OK " starts. What plays plays on."
+            exportsBeside(kind) ? GLYPH_OK " starts. What plays plays on."
                                 : GLYPH_OK " starts. No sound while it works, and " GLYPH_STOP " gives up.",
             kInk);
     const char* const note = ui.exportNote();
-    cv.text(F::kMono400_16, kExX, 408, note[0] ? note : ui.exportPlace(), note[0] ? acc : kDim);
+    cv.text(F::kMono400_16, kExX, 408, note[0] ? note : kind == EXPORT_PACK ? "It goes to Sample, in a folder with the song's name. FILES opens it." : ui.exportPlace(), note[0] ? acc : kDim);
 }
 
 // MEMORY (PROJECT): a shelf of tapes: DEMO, a new song from each Starter, an empty one, the card's slots.

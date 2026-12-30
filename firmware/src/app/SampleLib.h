@@ -40,6 +40,7 @@ struct SampleItem {
     uint8_t gone : 1;   // a song or kit names it and it was not on the card (SampleLib::addMissing)
     uint8_t untagged : 1;   // its folder's TAGS.TXT is still to be read
     uint8_t moved : 1;   // its path is another one since the list was sorted
+    uint8_t packed : 1;   // copied beside the song being packed (app/SongPack.h)
 };
 
 struct SampleLib {
@@ -57,6 +58,22 @@ struct SampleLib {
     // For a project file: its path in Sample or FOLLY/SAMPLES, or from the card's root with a "/" first, or "@" + a
     // built-in one's name.
     void keyOf(int i, char* out, int size) const;
+    // While a packed song's file is written: the folder in Sample that `packed` samples are named in, else nullptr.
+    const char* packs = nullptr;
+    // A packed sample's file name. Files of one name get a number, the same each time it is asked.
+    template <int N>
+    void packedName(int i, Str<N>& out) const {
+        const char* const file = fileOf(i);
+        const int stem = (int)strlen(file) - 4;
+        int same = 1;
+        for (int k = 0; k < i; ++k) same += items[k].packed && !strcasecmp(fileOf(k), file);
+        // a name that ends like a number of ours always gets one, or it could be another's
+        const char* const mark = strrchr(file, '#');
+        const bool marked = mark && mark[1] >= '0' && mark[1] <= '9' && (int)strspn(mark + 1, "0123456789") == file + stem - mark - 1;
+        for (int k = 0; k < stem; ++k) out.ch(file[k]);
+        if (same > 1 || marked) out.add(" #").num(same);
+        out.add(file + stem);
+    }
     void keyWithin(int i, char* out, int size) const;   // no room: "*" (no file name has one) + the key's end
     int find(const char* key) const;   // -1: none. Ignores case
     int whole(const char* path) const;   // exact case
@@ -113,6 +130,10 @@ struct SampleLib {
     float seconds(int i) const { return items[i].rate ? (float)items[i].length / (float)items[i].rate : 0.0f; }
 
    private:
+    const char* fileOf(int i) const {
+        const char* const slash = strrchr(items[i].path, '/');
+        return slash ? slash + 1 : items[i].path;
+    }
     bool elsewhere(const char* key) const;   // on the card, and in no list: outside the two folders, or left out of it
     char shown_[kShownSamples][kSamplePathMax] = {};
     uint32_t whole_[kMaxSampleCats] = {};   // the whole name's hash: `cats` cuts it

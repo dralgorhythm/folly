@@ -6,6 +6,7 @@
 #include <strings.h>
 
 #include <array>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -443,6 +444,7 @@ class HostServices : public app::Services {
             rows.add(name.c_str(),
                      slash != std::string::npos ? app::FileKind::Folder
                          : wav                  ? app::FileKind::Wav
+                         : name.size() > 4 && !strcasecmp(name.c_str() + name.size() - 4, ".DBP") ? app::FileKind::Song
                                                 : app::FileKind::Other);
         });
         return app::FilesRead::Whole;
@@ -500,6 +502,44 @@ class HostServices : public app::Services {
         copied = -1;
         moreFiles.push_back(to);
         return app::FilesRead::Whole;
+    }
+    app::SampleLib* list() override { return lib; }
+    std::map<std::string, std::vector<uint8_t>> songFiles;
+    std::string songAt;   // kFileRow's
+    bool newFolder(app::Str<48>& path) override {
+        const HeapOpen own;
+        if (pulled || saveFails) return false;
+        const app::Str<48> want = path;
+        const auto taken = [&] {
+            bool is = false;
+            eachFile([&](const std::string& s) { is |= !strncasecmp(s.c_str(), (std::string(path.c_str()) + "/").c_str(), (size_t)path.size() + 1); });
+            return is;
+        };
+        for (int n = 2; taken(); ++n) {
+            path = want;
+            path.ch(' ').num(n);
+        }
+        moreFiles.push_back(std::string(path.c_str()) + "/");
+        return true;
+    }
+    void dropFolder(const char* path) override {
+        for (size_t i = moreFiles.size(); i-- > 0;)
+            if (moreFiles[i] == std::string(path) + "/") moreFiles.erase(moreFiles.begin() + (long)i);
+    }
+    bool writeSong(const char* path, const app::Project& pj) override {
+        const HeapOpen own;
+        MemSink sink;
+        if (saveFails || pulled || !app::writeProject(pj, sink, lib)) return false;
+        songFiles[path] = sink.bytes;
+        moreFiles.push_back(path);
+        return true;
+    }
+    app::SongFile openSong(const char* path) override {
+        const HeapOpen own;
+        const bool same = songAt == path;
+        songAt = path;
+        if (pulled || songFiles[path].empty()) return app::SongFile::None;
+        return same ? app::SongFile::Same : app::SongFile::Other;
     }
     void movedFile(const char* from, const char* to) override {
         if (lib) lib->moved(from, to);
@@ -582,7 +622,7 @@ class HostServices : public app::Services {
         return true;
     }
     bool loadSlot(int slot, app::Project& pj, int& missing) {
-        MemSource src(card[slot]);
+        MemSource src(slot == app::kFileRow ? songFiles[songAt] : card[slot]);
         packRest();
         return app::readProject(src, scratch, pj, lib, &missing);
     }
@@ -607,7 +647,7 @@ class HostServices : public app::Services {
         ++songCalls;
         const auto failed = [&] { return songReader.at() ? app::SongRead::Spoilt : app::SongRead::Failed; };
         if (pulled || readFails || (ofLeft && !hasLeft(slot, saveOf(slot)))) return failed();
-        const std::vector<uint8_t>& of = ofLeft ? left[slot] : which == app::Which::Before ? before[slot] : card[slot];
+        const std::vector<uint8_t>& of = slot == app::kFileRow ? songFiles[songAt] : ofLeft ? left[slot] : which == app::Which::Before ? before[slot] : card[slot];
         const std::vector<uint8_t> bytes(of.begin() + (ofLeft ? 4 : 0), of.end());
         MemSource src(bytes);
         src.pos = songReader.at();

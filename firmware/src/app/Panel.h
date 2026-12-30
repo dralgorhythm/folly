@@ -8,6 +8,7 @@
 #include "app/Clipboard.h"
 #include "app/CostBridge.h"
 #include "app/ExportSession.h"
+#include "app/SongPack.h"
 #include "app/HeldLocks.h"
 #include "app/Model.h"
 #include "app/PanelState.h"
@@ -47,7 +48,8 @@ class Panel {
           browser_(lib, sv, sv),
           cardSlots_(sv),
           recSess_(sv, sv),
-          exportSess_(sv),
+          pack_(*this, sv),
+          exportSess_(pack_),
           undo_(pj, tp, sv) {}
     virtual ~Panel() {}
 
@@ -73,6 +75,7 @@ class Panel {
     SampleBrowser browser_;
     CardSlots cardSlots_;
     RecordSession recSess_;
+    SongPack pack_;
     ExportSession exportSess_;
     Undo undo_;
     ToastCenter toasts_;
@@ -270,6 +273,7 @@ class Panel {
     virtual void ensurePage() = 0;
     virtual void pressKey(Key k) = 0;
     virtual void loadSlot() = 0;
+    virtual void openSong(const char* path) = 0;   // a song file outside the slots
     virtual void saveSlot() = 0;
     virtual void deleteSlot() = 0;
     virtual void copySlot() = 0;

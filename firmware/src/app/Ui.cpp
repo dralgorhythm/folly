@@ -1183,7 +1183,7 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
             setMode(Mode::Browse);
             break;
         case Place::Memory:   // the song in memory; else the new songs if there is work; else the first saved
-            slot_ = undo_.beside.slot != kNoSlot ? undo_.beside.slot : edited() ? kNewRow : cardSlots_.first();
+            slot_ = undo_.beside.slot >= kDemoRow ? undo_.beside.slot : edited() ? kNewRow : cardSlots_.first();
             setMode(Mode::ProjectM);
             break;
         case Place::World:
@@ -2316,7 +2316,7 @@ void Ui::songTurnedBack() {
 }
 
 void Ui::exportSong() {
-    if (tp_.playing && exportSess_.kind() != EXPORT_MIDI) stop();   // a MIDI file needs no stop
+    if (tp_.playing && !exportsBeside(exportSess_.kind())) stop();
     lightsOut();
     exportSess_.setSong(projectMode_.exportSong());
     if (!exportSess_.start()) {
@@ -2377,7 +2377,7 @@ void Ui::cardNews(Toast why) {
 
 void Ui::startedOn(const WorkPlace& at) {
     static_assert(kCardSlots <= INT8_MAX, "Beside::slot holds every one");
-    const bool row = at.slot >= kDemoRow && at.slot < kCardSlots;
+    const bool row = (at.slot >= kDemoRow && at.slot < kCardSlots) || at.slot == kFileRow;
     if (row && at.slot >= 0) cardSlots_.look(at.slot);
     undo_.beside.slot = !row || (at.slot >= 0 && !cardSlots_.has(at.slot)) ? kNoSlot : at.slot;
     undo_.beside.tape = cardSlots_.tape(undo_.beside.slot);

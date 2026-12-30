@@ -177,7 +177,7 @@ bool ExportSession::start() {
     setNote(ToastMsg{});
     if (!exporter_.exportStart(kind_, song_)) {
         const Toast why = exporter_.exportWhy();
-        setNote(ToastMsg{why != Toast::None ? why : Toast::NotExported});
+        setNote(ToastMsg{why != Toast::None ? why : Toast::NotExported, 0, 0, exporter_.exportWhere()});
         return false;
     }
     running_ = true;
@@ -192,6 +192,7 @@ ExportSession::Pump ExportSession::pump() {
     if (status_.result == EXPORT_DONE && status_.missing) setNote(ToastMsg{Toast::ExportMissing, status_.missing});
     else if (status_.result == EXPORT_DONE) {
         const Toast saved = status_.kind == EXPORT_MIDI ? Toast::MidiSaved
+            : status_.kind == EXPORT_PACK               ? Toast::SongPacked
             : status_.kind == EXPORT_STEMS              ? Toast::StemsSaved
                                                         : Toast::SongSaved;
         setNote(ToastMsg{saved, 0, 0, exporter_.exportWhere()});
@@ -199,7 +200,7 @@ ExportSession::Pump ExportSession::pump() {
         setNote(ToastMsg{Toast::ExportStopped});
     } else {
         const Toast why = exporter_.exportWhy();
-        setNote(ToastMsg{why != Toast::None ? why : Toast::ExportFailed});
+        setNote(ToastMsg{why != Toast::None ? why : Toast::ExportFailed, 0, 0, exporter_.exportWhere()});
     }
     return Pump::Finished;
 }

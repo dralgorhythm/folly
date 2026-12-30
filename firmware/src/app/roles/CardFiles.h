@@ -4,8 +4,12 @@
 #include <stdint.h>
 
 #include "app/FileRows.h"
+#include "app/Fmt.h"
 
 namespace app {
+
+struct Project;
+struct SampleLib;
 
 struct FileLook {
     uint32_t bytes = 0;
@@ -19,6 +23,8 @@ struct SongUse {
     uint8_t song = 0;   // the places of one song say the same
     bool uses = false, unread = false;
 };
+
+enum class SongFile : uint8_t { None, Same, Other };   // Same: as the last time it was asked
 
 enum class FilesRead : uint8_t { More, Whole, Failed };
 
@@ -42,6 +48,12 @@ class CardFiles {
     // paths go on with it, others begin anew, and nullptr lets go of it: what was written goes. Failed, too, where the
     // file's folder has a TAGS.TXT that names it: CardStore::cardProblem says why
     virtual FilesRead copySome(const char* from, const char* to, int& done) { return FilesRead::Failed; }
+    virtual SampleLib* list() { return nullptr; }   // the samples, to mark
+    // Makes a folder, with a number behind its name if that is taken or FOLLY/SAMPLES has one of that name.
+    virtual bool newFolder(Str<48>& path) { return false; }
+    virtual void dropFolder(const char* path) {}   // an empty one
+    virtual bool writeSong(const char* path, const Project& pj) { return false; }   // as a slot's; reads it back
+    virtual SongFile openSong(const char* path) { return SongFile::None; }   // else kFileRow is this one from here on
     virtual void movedFile(const char* from, const char* to) {}   // SampleLib::moved
     virtual void hideFile(const char* path, bool on) {}   // SampleLib::hide
     virtual int64_t bytesLeft() { return -1; }   // on the card; -1: not known yet

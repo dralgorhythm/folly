@@ -497,6 +497,17 @@ class BoardServices : public app::Services {
     app::FilesRead copySome(const char* from, const char* to, int& done) override {
         return board::card.copySome(from, to, done);
     }
+    app::SampleLib* list() override { return samples; }
+    bool newFolder(app::Str<48>& path) override {
+        if (!board::card.newFolder(path)) return false;
+        board::card.keepLateTakes(*samples);   // a take with no file yet can't be copied
+        return true;
+    }
+    void dropFolder(const char* path) override { board::card.dropFolder(path); }
+    bool writeSong(const char* path, const app::Project& pj) override {
+        return board::card.writeSong(path, pj, *samples);
+    }
+    app::SongFile openSong(const char* path) override { return board::card.openSong(path); }
     void movedFile(const char* from, const char* to) override { samples->moved(from, to); }
     void hideFile(const char* path, bool on) override { samples->hide(path, on); }
     int64_t bytesLeft() override { return board::card.bytesLeft(); }
