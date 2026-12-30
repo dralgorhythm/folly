@@ -47,7 +47,10 @@ def main():
         bad = wrong(files)
         print("format: %d files, %s" % (len(files), "FAILED: run tools/format.py " + " ".join(bad) if bad else "ok"))
         return bool(bad)
-    left = [os.path.relpath(os.path.abspath(f), REPO) for f in args] or files
+    other = [f for f in args if not f.endswith((".h", ".cpp"))]
+    if other:  # clang-format takes any file for C++, and scrambles a document
+        print("format: left alone, not C++: " + " ".join(other))
+    left = [os.path.relpath(os.path.abspath(f), REPO) for f in args if f not in other] if args else files
     for _ in range(4):  # a moved comment can move the next line: a second pass settles it
         clang_format(left, "-i")
         left = wrong(left)
