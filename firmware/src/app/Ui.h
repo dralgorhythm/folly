@@ -998,7 +998,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     }
     void lookUnsaved(uint32_t now);   // edited(), once the hands have rested
     bool unsaved_ = false, unsavedDue_ = false;
-    void keepWork(uint32_t now);
+    void keepWork(uint32_t now, bool atOnce = false);   // atOnce: does not wait for the card check
     bool keepDue_ = false, keepFailed_ = false;
     bool saidBefore_ = false;   // where the save before is
     bool justSaved_ = false;

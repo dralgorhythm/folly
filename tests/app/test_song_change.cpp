@@ -2968,6 +2968,30 @@ static void testPlayedWith() {
        "kept while playing, it is a tape that was played with: " + std::to_string(r.sv.playKeeps));
 }
 
+// It has the memory for minutes: what plays now goes to the card before it, whatever the card does.
+static void testShowUnderCheck() {
+    for (const bool save : {false, true}) {
+        Rig r;
+        bring(r, false, 3);
+        change(r);
+        r.sv.cardChecks = true;
+        if (save) {
+            tapKey(r, Key::File);
+            for (int k = 0; k < 2; ++k) {   // it asks
+                r.ui->keyDown(Key::Shift);
+                tapKey(r, Key::Ok);
+                r.ui->keyUp(Key::Shift);
+                saidIn(r, 500);
+            }
+            ok(r.ui->saveWaits(), "(a save waits)");
+        }
+        const int kept = r.sv.keeps;
+        const auto was = r.sv.card[3];
+        ok(r.ui->startShow() && r.sv.keeps == kept + 1, "the work is kept as a show starts, check or not");
+        ok((r.sv.card[3] != was) == save && r.sv.workAt.edited == !save, "after the save that waited");
+    }
+}
+
 // The show has the player's song in the card's room: the first touch brings it back, whatever the card did.
 static void testCardUnderShow() {
     enum { Same, Other, Empty, Unkept };
@@ -3146,6 +3170,7 @@ static void everything() {
     for (const bool past : {false, true})
         for (const bool card : {false, true}) testKitOfTheNewSong(past, card);
     testCardUnderShow();
+    testShowUnderCheck();
     for (const bool playing : {false, true}) testLeftovers(playing);
     testPlayedWith();
     testSaveOverComing();

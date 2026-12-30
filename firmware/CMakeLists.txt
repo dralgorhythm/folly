@@ -241,9 +241,12 @@ endif()
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of
 # 16 KB, and what of it stays (all but what is only copied on) is at most the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-set(PACKED_BYTES 1261568)   # How much of it is used: docs/PERFORMANCE.md
+set(PACKED_BYTES 1277952)   # How much of it is used: docs/PERFORMANCE.md
 if(DBOY_BOARD_SESSION)
     math(EXPR PACKED_BYTES "${PACKED_BYTES} + 49152")   # a card run brings 38 KB of its own; its samples pay, no player's
+endif()
+if(DBOY_DEBUG_HOOK)
+    math(EXPR PACKED_BYTES "${PACKED_BYTES} - 49152")   # its mailbox has RAM_D2: no code is copied on there or to RAM_D3
 endif()
 set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld ${PLAT}/packed_panel.ld)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
