@@ -310,6 +310,13 @@ std::vector<Act> actsOf(uint32_t seed, int n) {
     return v;
 }
 
+void anyOf(fx::lane::Record& r, const fx::lane::EffectDesc& d, std::mt19937& rng) {
+    r = {};
+    r.effect = d.id;
+    for (int k = 0; k < d.nParams; ++k)
+        r.v[k] = (int16_t)(d.params[k].lo + (int)(rng() % (uint32_t)(d.params[k].hi - d.params[k].lo + 1)));
+}
+
 // As many effects as run at once, with the two AMPs there are to lend
 void laneEffects(Project& pj, uint32_t seed) {
     std::mt19937 rng(seed + 77);
@@ -317,14 +324,12 @@ void laneEffects(Project& pj, uint32_t seed) {
         fx::lane::Record& r = pj.sounds[i % kLanes].slots.rec[i / kLanes];
         const fx::lane::EffectDesc& d =
             i < 2 ? *fx::lane::find(core::unit::LaneAmp) : *fx::lane::at((int)(rng() % (uint32_t)fx::lane::count()));
-        r = {};
-        r.effect = d.id;
-        for (int k = 0; k < d.nParams; ++k)
-            r.v[k] = (int16_t)(d.params[k].lo + (int)(rng() % (uint32_t)(d.params[k].hi - d.params[k].lo + 1)));
+        anyOf(r, d, rng);
     }
 }
 
-// LIVE on one to three lanes, a PAWNSHOP that hears one now and then, and what else 1.1 keeps in a song
+// LIVE on one to three lanes, most with VOICE TUNE, a PAWNSHOP that hears one now and then, and what else 1.1 keeps in
+// a song
 void liveLanes(Project& pj, uint32_t seed) {
     std::mt19937 rng(seed + 4242);
     const engines::EngineDesc& d = *engines::find(core::unit::Live);
@@ -335,6 +340,7 @@ void liveLanes(Project& pj, uint32_t seed) {
             if (rng() % 2)
                 pj.sounds[l].params[k] =
                     (int16_t)(d.params[k].lo + (int)(rng() % (uint32_t)(d.params[k].hi - d.params[k].lo + 1)));
+        if (rng() % 4) anyOf(pj.sounds[l].slots.rec[1], *fx::lane::find(core::unit::LaneVoiceTune), rng);
         if (rng() % 2)
             for (Ground& g : pj.grounds) {
                 WorldSetup& w = g.worlds[rng() % 2] = WorldSetup{};
@@ -1591,9 +1597,15 @@ struct Player {
                             ", has no end";
             return std::string();
         };
-        // a STRING at its longest rings for forty seconds
-        for (int i = 0; i < 200 && (i < 1 || !sounding().empty()); ++i) run(500);
-        if (!sounding().empty()) fail(sounding() + " 100 s after STOP");
+        run(500);
+        int most = 100;   // seconds: a STRING at its longest rings for forty
+        for (int l = 0; l < kSounds; ++l) {
+            if (pj->sounds[l].engine != core::unit::Sampler || pj->sounds[l].params[0] < 0) continue;
+            const SampleItem& it = lib->items[pj->sounds[l].params[0]];
+            most = std::max(most, (int)(32 * (uint64_t)it.length / std::max(it.rate, 1u)));   // five octaves down
+        }
+        for (int i = 0; i < 2 * most && !sounding().empty(); ++i) run(500);
+        if (!sounding().empty()) fail(sounding() + " " + std::to_string(most) + " s after STOP");
         if (inst->aheadHeld()) fail("a prebuilt patch is still held");
         sv.pulled = sv.saveFails = sv.deleteFails = sv.readFails = false;
         undoAll();
