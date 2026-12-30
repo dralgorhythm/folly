@@ -76,9 +76,13 @@ struct Voice {
     uint32_t w, hist;   // the next sample's index; samples written in this voice's life (at most kLine)
     int32_t pickWait, period, quiet, fade, ctl;
     float blockPeak;
+    struct {
+        uint32_t at, n;
+    } lower[2 * kMaxTaps];   // stretches of the line the envelope has still to bring down, to `lowTo`
+    float lowTo;
     dsp::Level lv;
     amp::State hand;
-    uint8_t nt, ont, lane, active, fresh, exciting, slow, let;
+    uint8_t nt, ont, lane, active, fresh, exciting, slow, let, lowering;
     uint8_t points;   // this hit's: Hermite weights read as linear ones, after a shed, make the loop grow
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "String patch over the cap");
@@ -297,6 +301,41 @@ inline bool sameTaps(const Tap* a, int na, const Tap* b, int nb) {
     return true;
 }
 
+// The next m samples of each stretch.
+void lowerLine(Voice& v, float* line, uint32_t m) {
+    uint32_t left = 0;
+    for (auto& s : v.lower) {
+        const uint32_t k = m < s.n ? m : s.n;
+        for (uint32_t j = 0; j < k; ++j) line[(s.at + j) & kMask] *= v.lowTo;
+        s.at += k;
+        left |= s.n -= k;
+    }
+    v.lowering = left != 0;
+}
+// A period at once is too much for one block, so each read has a stretch, from its oldest point to the next read's,
+// and lowerLine() goes ahead of all of them.
+void lowerFrom(Voice& v, float* line, float to) {
+    uint32_t age[2 * kMaxTaps] = {};
+    int n = 0;
+    const auto add = [&](const Tap* t, int nt) {
+        for (int k = 0; k < nt; ++k) {
+            uint32_t a = (uint32_t)t[k].d + 1u;
+            if (a > v.hist) a = v.hist;
+            int i = n++;
+            for (; i > 0 && age[i - 1] < a; --i) age[i] = age[i - 1];
+            age[i] = a;
+        }
+    };
+    add(v.tap, v.nt);
+    if (v.fade > 0) add(v.old, v.ont);
+    for (int i = 0; i < 2 * kMaxTaps; ++i) {
+        v.lower[i].at = v.w - age[i];
+        v.lower[i].n = age[i] - (i + 1 < 2 * kMaxTaps ? age[i + 1] : 0u);
+    }
+    v.lowTo = to;
+    lowerLine(v, line, kPoints - 1);
+}
+
 // Reads the listens, once a hit.
 void strike(Voice& v, const Patch& P, const ModIn& mod) {
     const float decayS = P.decayS * lean::fastExp2(2.0f * mod.listen[0]);
@@ -321,11 +360,7 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     v.exciting = 1;
     Tap t[kMaxTaps];
     const int nt = tapsFor(P, L, t);
-    if (v.hand.was < 1.0f && P.line) {   // a note its envelope had brought down stays there under the new one
-        const uint32_t most = (uint32_t)((float)v.period > L ? v.period : (int32_t)L) + kPoints;
-        for (uint32_t i = 1, n = most < v.hist ? most : v.hist; i <= n; ++i) P.line[(v.w - i) & kMask] *= v.hand.was;
-        for (float* const s : {&v.r1, &v.r2, &v.s1, &v.s2, &v.top}) *s *= v.hand.was;
-    }
+    if (v.lowering) lowerLine(v, P.line, kLine);   // two hits within a period
     if (v.hist > 0 && !sameTaps(t, nt, v.tap, v.nt)) {   // a new pitch on a ringing string
         memcpy(v.old, v.tap, sizeof v.old);
         v.ont = v.nt;
@@ -333,6 +368,11 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     }
     memcpy(v.tap, t, sizeof t);
     v.nt = (uint8_t)nt;
+    if (v.hand.was < 1.0f) {   // a note its envelope had brought down stays there under the new one
+        lowerFrom(v, P.line, v.hand.was);
+        for (float* const s : {&v.r1, &v.r2, &v.s1, &v.s2, &v.top}) *s *= v.hand.was;
+        v.hand.was = 1.0f;
+    }
     v.points = P.points;
     const Loop lp = loopFor(P, L, decayS, P.loss);
     v.k0 = lp.g * lp.loss;
@@ -512,6 +552,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 in = x;
             }
             float pk = 0.0f;
+            if (v.lowering) lowerLine(v, P.line, (uint32_t)m);
             if (v.slow) loopSlow(v, P.line, in, y, m, pk);
             else {
                 if (v.nt > 1) {
@@ -525,7 +566,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             }
             if (pk > v.blockPeak) v.blockPeak = pk;
             if (P.boxed) box(v, P.box, y, m);
-            const bool over = P.hand.on && !amp::run(v.hand, P.hand, y, m);
+            const bool over = amp::runs(v.hand, P.hand) && !amp::run(v.hand, P.hand, y, m);
             v.lv.add(lean::add(l + i, y, m), m);
             if (over) {
                 v.active = 0;

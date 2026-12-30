@@ -351,6 +351,7 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
             md.u *= v.hand.was;
             md.v *= v.hand.was;
         }
+    v.hand.was = 1.0f;
     v.exciting = 1;
     const float f0 = topped(P.baseHz * v.pitchMul * lean::fastExp2(tuneOct) * P.invSr);
     float f[kModes], g[kModes];
@@ -500,7 +501,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float x[kCtl], y[kCtl];
             for (int j = 0; j < m; ++j) y[j] = 0.0f;
             body(v, v.exciting && exciter::fill(v.ex, P.ex, v.vel, x, m) ? x : nullptr, y, m);
-            const bool over = P.hand.on && !amp::run(v.hand, P.hand, y, m);
+            const bool over = amp::runs(v.hand, P.hand) && !amp::run(v.hand, P.hand, y, m);
             v.lv.add(lean::add(l + i, y, m), m);
             if (over) {
                 v.active = 0;

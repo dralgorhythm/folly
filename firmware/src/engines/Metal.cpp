@@ -496,7 +496,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             if (v.b[0].env != 0.0f || v.b[1].env != 0.0f) cluster(v, P, noise, buf, m);
             else
                 for (int j = 0; j < m; ++j) buf[j] = 0.0f;
-            if (P.hand.on && !amp::run(v.hand, P.hand, buf, m)) v.b[0].env = v.b[1].env = 0.0f;
+            if (amp::runs(v.hand, P.hand) && !amp::run(v.hand, P.hand, buf, m)) v.b[0].env = v.b[1].env = 0.0f;
             float y = v.last, pk = 0.0f;
             const float g = v.vel;
             if (v.offN <= 0) {

@@ -104,6 +104,27 @@ int main() {
             played(d, shorter, {{0, 60, 127}, {ms(200), -1, 0}, {ms(270), 67, 40}}, ms(600));
         const std::vector<float> alone = played(d, shorter, {{0, 67, 40}}, ms(330));
         CHECK_IN(db(under, 300, 380) - db(alone, 30, 110), -1, 1, "a soft hit after an ended one, dB");
+        const std::vector<float> two =
+            played(d, shorter, {{0, 60, 127}, {ms(200), -1, 0}, {ms(270), 67, 40}, {ms(270), 67, 40}}, ms(600));
+        CHECK_IN(db(two, 300, 380) - db(alone, 30, 110), -1, 1, "two soft hits at one sample after it, dB");
+        // turned back to rest while it rings, it comes up without a jump
+        for (const auto& used : {with({{amp::kSustain, 100}, {amp::kDecay, 100}}), with({{amp::kRelease, 1000}})}) {
+            Lane L(d, used.data());
+            std::vector<float> y((size_t)ms(600), 0.0f);
+            NoteEvent ev{};
+            ev.step = core::kNoStep;
+            ev.note = 60;
+            ev.vel = 110;
+            ev.ratchet = 1;
+            ev.gate = 96;
+            d.start(L.voice, L.patch, ev, L.ctx);
+            L.render(y.data(), ms(100));
+            d.release(L.voice);
+            L.render(y.data() + ms(100), ms(400));
+            d.compile(v.data(), L.ctx, L.patch);
+            L.render(y.data() + ms(500), ms(100));
+            CHECK_IN(db(y, 500, 510) - db(y, 485, 495), -7, 7, "back to rest while it rings, dB");
+        }
     }
     CHECK(engines == 4);
     return done();

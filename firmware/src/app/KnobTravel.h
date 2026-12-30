@@ -18,13 +18,13 @@ constexpr float kSliver = 0.5f / (float)kKnobTurn;   // closer to an end is the 
 constexpr float kLastOpen = 1.0f - 1.0f / (float)kKnobTurn;   // the last before OFF on a kOffAtTop knob
 
 inline bool byRatio(const core::ParamDef& d) {
-    return d.show == core::Display::Ms || d.show == core::Display::MsRings || d.show == core::Display::TenthMs ||
-        d.show == core::Display::Hz || d.show == core::Display::CentiHz;
+    return core::inMs(d.show) || d.show == core::Display::TenthMs || d.show == core::Display::Hz ||
+        d.show == core::Display::CentiHz;
 }
 inline float travelRatio(const core::ParamDef& d) {
     if (d.flags & core::kOffAtTop) return (float)d.hi / (float)kDarkest;
     if (d.lo > 0 && (float)d.hi < kTravelRatio * (float)d.lo) return (float)d.hi / (float)d.lo;
-    return d.lo == 0 && d.show != core::Display::Ms ? kShortRatio : kTravelRatio;
+    return d.lo == 0 && !core::inMs(d.show) ? kShortRatio : kTravelRatio;
 }
 inline bool travelsEvenly(const core::ParamDef& d) { return !byRatio(d) && !(d.flags & core::kTravel); }
 // OFF is the most open of a kOffAtTop knob, the cleanest of a kDown one.

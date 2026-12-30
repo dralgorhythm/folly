@@ -11,20 +11,21 @@ DBOY_COLD void compile(const int16_t* v, float sampleRate, Patch& P) {
     const auto in = [&](int k, int lo, int hi) { return (float)(v[k] < lo ? lo : v[k] > hi ? hi : v[k]); };
     P.rings = v[kRelease] >= kRings;
     P.on = v[kAttack] > 0 || v[kSustain] < 1000 || !P.rings;
-    if (!P.on) return;
     const float attack = in(kAttack, 0, 1500), decay = in(kDecay, 5, 8000), msRate = 0.001f * sampleRate;
     P.sus = in(kSustain, 0, 1000) * 0.001f;
-    P.attackN = attack > 0.0f ? 1.0f / (attack * msRate) : 1.0f;
+    constexpr float kUp = 5.0f;   // ms: a note on its way up as ATTACK is turned to 0
+    P.rises = attack > 0.0f;
+    P.attackN = 1.0f / ((P.rises ? attack : kUp) * msRate);
     P.decayX = dsp::kLn1e3 / (decay * msRate);
     P.relX = dsp::kLn1e3 / (in(kRelease, 5, kRings) * msRate);
     P.ends = P.sus <= 0.0f ? (attack + decay) * 0.001f : 0.0f;
 }
 
 void start(State& s, const Patch& P, bool sounding, uint16_t gate) {
-    s.was = sounding ? s.env : 1.0f;
+    s.was = sounding ? s.was * s.env : 1.0f;
     s.let = 0;
     s.oneShot = P.sus <= 0.0f || gate == 0;   // gate 0: the engine decides the length
-    const bool rises = P.on && P.attackN < 1.0f;
+    const bool rises = P.rises;
     s.stage = rises ? kRising : kFalling;
     s.env = rises ? 0.0f : 1.0f;
     constexpr int kFade = 66;   // 1.5 ms
@@ -53,7 +54,8 @@ static float ramp(float* y, int m, float e, float step) {
 }
 
 bool run(State& s, const Patch& P, float* y, int m) {
-    if (s.let && !s.oneShot && !P.rings) s.stage = kReleased;
+    if (P.rings) s.stage = s.stage == kReleased ? kFalling : s.stage;
+    else if (s.let && !s.oneShot) s.stage = kReleased;
     float e = s.env;
     int j = 0;
     if (s.stage == kRising) {
@@ -73,7 +75,7 @@ bool run(State& s, const Patch& P, float* y, int m) {
         const float fall = x * (1.0f + x * (0.5f + x * (1.0f / 6.0f + x * (1.0f / 24.0f + x * (1.0f / 120.0f)))));
         const float end = e + (e - to) * fall;
         ramp(y + j, m - j, e, (end - e) / (float)(m - j));
-        e = end;
+        e = to >= 1.0f && end > 0.9999f ? 1.0f : end;
     }
     s.env = e;
     for (j = 0; j < m && s.offN > 0; ++j, --s.offN) {

@@ -26,8 +26,9 @@ enum class Display : uint8_t {
     Sample,
     Bits,   // a word length: 0 and the top are OFF
     Crush,   // 0..1000 as the bits left of ten, down to two; 0 is OFF
-    MsRings,   // Ms; the top is RINGS, no end at all
+    MsRings,   // Ms; the top is RINGS, no end at all. Songs store it, so such a knob's `hi` never moves
 };
+constexpr bool inMs(Display d) { return d == Display::Ms || d == Display::MsRings; }   // who asks for Ms means this
 
 enum ParamFlag : uint8_t {
     kLive = 1,   // safe to turn while it plays, on its key's first face

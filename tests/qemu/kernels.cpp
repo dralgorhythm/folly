@@ -388,9 +388,10 @@ struct EngineLane {
 };
 EngineLane lane;
 // a preset with its AMP page in use: the most the envelope costs, always on its way
-void ampPrepare(const engines::EngineDesc& d, const char* preset, int attack) {
+void ampPrepare(const engines::EngineDesc& d, const char* preset, int attack, int stringTune = 0) {
     static int16_t v[cap::kSoundParams];
     memcpy(v, engines::presetValues(d, preset), sizeof(int16_t) * d.nParams);
+    if (stringTune) v[engines::string::TUNE] = (int16_t)stringTune;
     v[attack + engines::amp::kAttack] = 20;
     v[attack + engines::amp::kDecay] = 400;
     v[attack + engines::amp::kSustain] = 500;
@@ -2285,6 +2286,9 @@ const Kernel kKernels[] = {
     {"engine.string",
      [] { lane.prepare(engines::string::kDesc, engines::presetValues(engines::string::kDesc, "PIPE")); },
      [] { lane.block(); }},
+    // the hit's block: a low string its envelope has brought down
+    {"engine.string.amp", [] { ampPrepare(engines::string::kDesc, "PLUCK", engines::string::ATTACK, 240); },
+     [] { lane.block(); }, kRuns, true},
     {"engine.bow", [] { lane.prepare(engines::bow::kDesc, engines::presetValues(engines::bow::kDesc, "CELLO")); },
      [] { lane.block(); }},
     // a note from silence every block, the lowest the lines hold: seven lanes that start together pay it seven times

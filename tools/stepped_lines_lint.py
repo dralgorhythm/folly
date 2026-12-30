@@ -24,6 +24,7 @@ ROWS = {
     "gfx/pages/Slices.cpp": (2, "a sample's outline (kLeads) and its reflection"),
     "gfx/pages/Sleeve.cpp": (1, "a sample's outline on its sleeve (kLeads)"),
     "gfx/pages/Surface.cpp": (2, "the falls of light under a tone, and the faint line of what could be heard"),
+    "gfx/scenes/AmpPlace.cpp": (1, "a struck sound's hit as painted ground under its envelope, whose line is soft"),
     "gfx/scenes/Aquarium.cpp": (2, "the jellyfish"),
     "gfx/scenes/Bakery.cpp": (3, "bread, the sheen on it, the oven's fire"),
     "gfx/scenes/Beach.cpp": (6, "a sample's rocks, a pixel a column; the two deeper waters, a glint, the surf"),

@@ -367,7 +367,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float buf[kCtl] = {};
             if (v.L[0].stage != kOff) renderLayer(v.L[0], P.L[0], gA, buf, m);
             if (v.L[1].stage != kOff) renderLayer(v.L[1], P.L[1], gB, buf, m);
-            if (P.hand.on && !amp::run(v.hand, P.hand, buf, m)) v.L[0].stage = v.L[1].stage = kOff;
+            if (amp::runs(v.hand, P.hand) && !amp::run(v.hand, P.hand, buf, m)) v.L[0].stage = v.L[1].stage = kOff;
             const float vel = v.vel, dcA = P.dcA;
             float y = v.last, pk = 0.0f, z = v.dc.z;
             if (v.offN > 0 || (v.L[0].stage == kOff && v.L[1].stage == kOff)) {
