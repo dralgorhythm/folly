@@ -350,10 +350,11 @@ class ReverbCore {
     bool glide_ = false, canGlide_ = false;
     void glideChunk() noexcept;
 
+    // Every ring is written at one place in step with the others, so they stand this many samples further apart than a
+    // power of two: each write is in a D-cache set of its own.
+    static constexpr int kApart = 261;
     Real* lineBuf_ = nullptr;   // kLines × lineStride_, then preBuf_'s, then each diffuser's
-    std::size_t lines() const noexcept {
-        return static_cast<std::size_t>(kLines) * static_cast<std::size_t>(lineStride_);
-    }
+    int preAt() const noexcept { return kLines * lineStride_ + kApart / 2; }   // between two of the lines' sets
     std::array<Real, kLines> requestedDelay_{};
     std::array<Real, kLines> lineDelay_{};
     std::array<Real, kLines> decayGain_{};

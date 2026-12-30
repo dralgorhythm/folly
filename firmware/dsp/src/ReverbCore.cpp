@@ -97,7 +97,7 @@ DBOY_COLD std::size_t ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, 
     glide_ = false;
     moving_ = -1;
 
-    lineStride_ = lineSize_ + 261;   // so each line's write is in a D-cache set of its own
+    lineStride_ = lineSize_ + kApart;
 
     const Real wantPre = clampD(maxPreDelayMs, 0.0, 1.0e6) * sampleRate_ * 0.001;
     int prePow2 = 8;
@@ -108,8 +108,8 @@ DBOY_COLD std::size_t ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, 
     maxPreDelaySamples_ = clampD(wantPre, 0.0, static_cast<Real>(preSize_) - 2.0);
 
     const int maxDiffSamples = static_cast<int>(kMaxDiffuserMs * sampleRate_ * 0.001) + 1;
-    std::size_t wanted = lines() + static_cast<std::size_t>(preSize_);
-    for (auto& ap : diffusers_) wanted += static_cast<std::size_t>(ap.prepare(maxDiffSamples));
+    int wanted = preAt() + preSize_;
+    for (auto& ap : diffusers_) wanted += kApart + ap.prepare(maxDiffSamples);
 
     // Defaults a caller may set over: lines from 20 to 80 ms.
     for (int i = 0; i < kLines; ++i) {
@@ -127,23 +127,24 @@ DBOY_COLD std::size_t ReverbCore::prepare(Real sampleRate, Real maxLineDelayMs, 
     tapGain_ = std::sqrt(2.0 / m) * kTapLift;
 
     dirty_ = true;
-    return wanted;
+    return static_cast<std::size_t>(wanted);
 }
 
 DBOY_COLD void ReverbCore::useLines(Real* room) noexcept {
     lineBuf_ = room;
-    preBuf_ = room + lines();
+    preBuf_ = room + preAt();
     Real* next = preBuf_ + preSize_;
     for (auto& ap : diffusers_) {
+        next += kApart;
         ap.useLine(next);
         next += ap.size();
     }
 }
 
-void ReverbCore::reset() noexcept { resetSome(static_cast<int>(lines()) + preSize_, 0); }
+void ReverbCore::reset() noexcept { resetSome(preAt() + preSize_, 0); }
 
 int ReverbCore::resetSome(int maxSamples, int at) noexcept {
-    const int total = static_cast<int>(lines()) + preSize_, end = maxSamples < total - at ? at + maxSamples : total;
+    const int total = preAt() + preSize_, end = maxSamples < total - at ? at + maxSamples : total;
     for (int k = at; k < end; ++k) lineBuf_[k] = 0.0;
     if (end < total) return end;
     resetState();
