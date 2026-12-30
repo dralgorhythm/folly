@@ -301,6 +301,7 @@ struct Rig {
         else key(k);
     }
     void okLoad() {
+        sv.now += 1000;   // straight after a save three bars does nothing
         const int s = ui->slot();
         memory(s);
         key(Key::Ok);
@@ -2402,7 +2403,7 @@ static void testTheatreLayers() {
     r.ui->keyUp(Key::Spare);
     rests();
     r.shiftKey(Key::Ok);
-    ok(r.ui->mode() == Mode::Mixer && r.ui->face() == 0 && has(r.toast(), "SAVED TO SLOT"),
+    ok(r.ui->mode() == Mode::Mixer && r.ui->face() == 0 && has(r.toast(), "SAVED: "),
        "nine dots + three bars saves the song and goes nowhere: " + r.toast());
     r.key(Key::Mixer);
     r.key(Key::Mixer);
@@ -5117,7 +5118,7 @@ static void testProjectFile() {
     r.key(Key::Ok);
     ok(has(r.toast(), "SLOT 3 IS EMPTY"), "loading an empty slot says so");
     r.shiftKey(Key::Ok);
-    ok(!r.sv.card[2].empty() && has(r.toast(), "SAVED TO SLOT 3"), "SHIFT + OK saves the whole project to slot 3");
+    ok(!r.sv.card[2].empty() && has(r.toast(), "SAVED: PROJECT 3"), "SHIFT + OK saves the whole project to slot 3");
     ok(r.ui->loadedSlot() == 2 && r.val(4) == "3", "the slot is no longer empty");
     const int bpm = r.pj->bpm, root = laneEd(*r.pj, 0, 0).root, cut = partEd(*r.pj, 0).pages[PG_FLT1][1];
     r.pj->bpm = 77;
@@ -5135,12 +5136,40 @@ static void testProjectFile() {
     // UNDO never touches a file: a save over the slot stays saved
     r.pj->bpm = 99;
     r.saves();
-    ok(has(r.toast(), "OVERWROTE SLOT 3"), "overwriting says so");
+    ok(has(r.toast(), "SAVED: PROJECT 3") && !r.ui->asking(), "over its own earlier save it needs no second press");
     r.undoes();
     {
         SlotInfo si;
         r.sv.slotInfo(2, si);
         ok(si.bpm == 99, "UNDO leaves the saved file");
+    }
+    {
+        const auto older = r.sv.before[2];
+        r.pj->bpm = 99;
+        r.ui->startedOn({2, false});
+        r.memory(2);
+        r.saves();
+        ok(!older.empty() && r.sv.before[2] == older && has(r.toast(), "SAVED: PROJECT 3"), "nothing changed: SAVED, and nothing is written");
+        r.key(Key::Ok);
+        ok(has(r.toast(), "SAVED: "), "three bars straight after a save does nothing");
+        ok(r.label(2) == "VERSION" && r.val(2) == "NEWEST", "PROJECTS knows two saves: " + r.val(2));
+        r.turn(2, -1);
+        ok(r.val(2) == "LAST SAVE" && r.ui->saveBefore() && r.ui->saveBefore()->bpm == bpm, "the one before, on the tape");
+        r.turn(2, 1);
+        ok(r.val(2) == "NEWEST" && !r.ui->saveBefore(), "and back");
+        r.turn(2, -1);
+        r.turn(4, 1);
+        r.turn(4, -1);
+        ok(r.val(2) == "NEWEST", "another row and back: the newest again");
+        r.turn(2, -1);
+        r.sv.now += 1000;
+        r.key(Key::Ok);
+        ok(r.pj->bpm == bpm && has(r.toast(), "LAST SAVE") && r.ui->edited() && r.ui->loadedSlot() == 2,
+           "it opens as a change over the newest: " + r.toast());
+        r.undoes();
+        ok(r.pj->bpm == 99, "UNDO brings the newest back");
+        r.memory(2);
+        ok(r.val(2) == "NEWEST", "a load is done with it");
     }
     r.pj->bpm = (uint16_t)bpm;
     r.memory(2);
@@ -5429,6 +5458,7 @@ static void testSamplePaths() {
         r.memory();
         r.shiftKey(Key::Ok);
         r.sv.lib = &c;
+        r.sv.now += 1000;
         r.key(Key::Ok);
         ok(has(r.toast(), "SAMPLES MISSING: 1"), "loading on a card without the sample says so: " + r.toast());
         r.memory();
@@ -6904,7 +6934,7 @@ static void testSlices() {
             ok(r.ui->edited(), "and once it is cut again " + std::to_string(i));
         }
         save();
-        ok(r.sv.card[0] == saved, "so SAVE asks before it goes over that");
+        ok(r.sv.card[0] != saved && r.sv.before[0] == saved, "SAVE writes this one, and that is the save before");
     }
     {
         Project* p = new Project;
@@ -9342,6 +9372,7 @@ static void testCathodeProject() {
        "locks set");
     r.memory();
     r.shiftKey(Key::Ok);
+    r.sv.now += 1000;
     r.key(Key::Ok);
     ok(has(r.toast(), "LOADED") && !has(r.toast(), "CONVERTED"),
        "a project with CATHODE lanes loads as any other: " + r.toast());
@@ -9845,7 +9876,7 @@ static void testFactoryProjects() {
        "and it cannot be deleted: " + r.toast());
     r.pj->bpm = 140;
     r.saves();
-    ok(r.ui->slot() == 0 && has(r.toast(), "SAVED TO SLOT 1"),
+    ok(r.ui->slot() == 0 && has(r.toast(), "SAVED: PORCH LIGHT"),
        "a save on its row goes to the first empty slot: " + r.toast());
     {
         SlotInfo si;

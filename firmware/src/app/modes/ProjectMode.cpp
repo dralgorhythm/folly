@@ -236,6 +236,8 @@ int ProjectMode::firstFree() const {
     return n;
 }
 
+const SlotInfo* ProjectMode::before() const { return p_.takesBefore() ? &before_ : nullptr; }
+
 bool ProjectMode::names() const {
     return !info() && !exportRow() && p_.slot_ >= 0 && p_.undoing().beside.slot == p_.slot_;
 }
@@ -276,6 +278,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             return true;
         }
         case CardSlot:
+            p_.before_ = -1;
             if (p_.ps.knobKey) {   // from part to part of the shelf
                 static constexpr int kShelfStops[] = {kDemoRow, kEmptyRow, 0, kCardSlots};
                 int to = p_.slot_;
@@ -411,6 +414,7 @@ bool ProjectMode::key(Key k) {
                 return true;
             }
             p_.slot_ = to;
+            p_.before_ = -1;
             p_.dirty();
             return true;
         }

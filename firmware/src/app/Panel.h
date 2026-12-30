@@ -244,7 +244,10 @@ class Panel {
     int activeVoices(int part) const { return status_.activeVoices(part); }
     bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }
     bool takesBefore() const { return before_ >= 0 && before_ == slot_; }
-    void refreshCard() { cardSlots_.readAgain(); }
+    void refreshCard() {
+        cardSlots_.readAgain();
+        before_ = -1;
+    }
     void samplesChanged() { cardSlots_.samplesChanged(); }   // the list has more, or some are back
     bool readSlot() { return cardSlots_.readOne(); }   // call once a main-loop pass. False: all were read
 

@@ -46,6 +46,7 @@ class SongLoads {
     // with changes: `wire` (a Program Change) always brings the changed one, a second press the other.
     void load(bool wire = false);
     void tick();   // call every pass
+    bool keepsTwo() const;   // it came from a slot's saved song, and that slot also keeps another with changes
     // call before any key, knob or MIDI event: the board reads the panel ahead of tick(), so a song may be half in
     void whole() {
         if (tp_.song.settled != tp_.song.landed) tick();
@@ -107,7 +108,6 @@ class SongLoads {
     int goesTo() const;   // the slot the song may be left beside, kNoSlot: none
     void leaves(const Project& song, int slot);
     bool ofFirmware() const { return undo_.beside.slot < 0 && undo_.beside.slot != kNoSlot; }
-    bool keepsTwo() const;   // it came from a slot's saved song, and that slot also keeps another with changes
     bool ofAnother() const { return ofFirmware() || keepsTwo(); }
     bool wrote(const Project& song) const { return ofAnother() && notesMark(song) != undo_.beside.notes; }
     bool takesSlot(Project& song);

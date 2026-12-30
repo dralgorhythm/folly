@@ -213,7 +213,8 @@ void saves() {
        "on EXPORT's row the song goes where it would from any page: " + r.said());
     r.pj->bpm = 99;
     r.all(Key::Ok);
-    ok(r.said().find("SAVES OVER") != std::string::npos, "its own earlier save, changed since: it asks: " + r.said());
+    ok(r.said().find("SAVED: ") != std::string::npos && !r.sv.before[0].empty(),
+       "its own earlier save, changed since: that one stays as the save before: " + r.said());
     r.rest(7000);
     const std::string was((const char*)r.sv.card[0].data(), r.sv.card[0].size());
     const auto same = [&] { return was == std::string((const char*)r.sv.card[0].data(), r.sv.card[0].size()); };

@@ -294,7 +294,7 @@ static void testSaveFaults() {
             WorkPlace at;
             const bool ok = kind == 1 || kind == 2 || kind == 4
                 ? board::card.loadWork(got, *scratch, *lib, at, missing) == board::Card::Work::Loaded
-                : board::card.loadSlot(3, got, *scratch, *lib, missing, kind == 3);
+                : board::card.loadSlot(3, got, *scratch, *lib, missing, kind == 3 ? app::Which::Left : app::Which::Saved);
             return ok ? got.bpm - 60 : -1;
         };
         const auto rest = [] {
@@ -2745,7 +2745,7 @@ static void testEarlierWork() {
     };
     const auto left = [](int slot) {
         int missing = 0;
-        return board::card.loadSlot(slot, *pj, *scratch, *lib, missing, true) ? pj->bpm - 60 : -1;
+        return board::card.loadSlot(slot, *pj, *scratch, *lib, missing, app::Which::Left) ? pj->bpm - 60 : -1;
     };
     baseCard();
     CHECK(boot());
@@ -2821,7 +2821,7 @@ static void testLeft() {
     const auto left = [](int slot) {
         int missing = 0;
         const bool there = board::card.hasLeft(slot),
-                   read = board::card.loadSlot(slot, *pj, *scratch, *lib, missing, true);
+                   read = board::card.loadSlot(slot, *pj, *scratch, *lib, missing, app::Which::Left);
         CHECK(there == read);
         return read ? pj->bpm - 60 : -1;
     };
@@ -2834,6 +2834,29 @@ static void testLeft() {
     }
     CHECK(leaves(0, 2) == Left::Kept && left(0) == 2 && loaded(0) == 9);
     CHECK(worst < 20);
+    {
+        const auto before = [](int slot) {
+            SlotInfo si;
+            int missing = 0;
+            const bool named = board::card.slotInfo(slot, si, app::Which::Before),
+                       read = board::card.loadSlot(slot, *pj, *scratch, *lib, missing, app::Which::Before);
+            CHECK(named == read && (!read || si.bpm == pj->bpm) && !board::card.loadFellBack());
+            return read ? pj->bpm - 60 : -1;
+        };
+        SlotInfo si;
+        project(20);
+        CHECK(board::card.saveSlot(4, *pj, *lib) && board::card.slotInfo(4, si) && !si.before && before(4) == -1);
+        for (int m = 21; m < 25; ++m) {
+            project(m);
+            CHECK(board::card.saveSlot(4, *pj, *lib) && board::card.slotInfo(4, si) && si.before &&
+                  si.bpm == 60 + m && before(4) == m - 1 && loaded(4) == m);
+        }
+        CHECK(start() && before(4) == 23 && loaded(4) == 24);
+        // opened and saved, it is the newest, and the one it was opened over is the save before
+        before(4);
+        CHECK(board::card.saveSlot(4, *pj, *lib) && loaded(4) == 23 && before(4) == 24);
+        CHECK(board::card.deleteSlot(4) && before(4) == -1 && before(0) == 8);
+    }
     long wrote = sd::stats.sectorsWritten;
     CHECK(leaves(0, 2) == Left::Same && sd::stats.sectorsWritten == wrote);
     CHECK(leaves(0, 3) == Left::Kept && leaves(0, 4) == Left::Kept && left(0) == 4 && loaded(0) == 9);
@@ -4994,7 +5017,7 @@ static void testSongInParts() {
             for (bool begin = true; r == SongRead::More; begin = false) {
                 sd::resetCounts();
                 sd::faults.directAll = true;
-                r = board::card.readSong(3, false, got, *lib, missing, begin);
+                r = board::card.readSong(3, app::Which::Saved, got, *lib, missing, begin);
                 sd::faults = sd::Faults{};
                 if (!way) most = std::max(most, (long)sd::stats.sectorsRead);
                 if (++n != at) continue;

@@ -2,6 +2,7 @@
 #define __APP_MODES_PROJECTMODE_H
 
 #include "app/modes/ModeController.h"
+#include "app/roles/CardStore.h"
 
 namespace app {
 
@@ -48,7 +49,7 @@ class ProjectMode final : public ModeController {
     int sub() const;   // 0 PROJECTS' slots, 1 MIDI, 2 EXPORT
     // the row is the song in memory, so its name can be typed
     bool names() const;
-    const SlotInfo* before() const { return p_.takesBefore() ? &before_ : nullptr; }   // VERSION's, for the tape
+    const SlotInfo* before() const;   // the save before, while VERSION has it
     int nameCursor() const { return cur_; }
 
    private:

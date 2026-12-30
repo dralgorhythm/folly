@@ -778,6 +778,7 @@ void Ui::turn(int enc, int detents) {
     gLastControl = 100 + enc;
 #endif
     okNow();
+    justSaved_ = false;
     songs_.whole();
     ownSounds();
     touched();
@@ -1901,8 +1902,9 @@ void Ui::pressKey(Key k) {
     }
     // rolled off C, P or a dot: it would load a song meant to be deleted
     if (k == Key::Ok && !ps.shift && holds_.verbUp && holds_.okAt - holds_.verbUp < feel::kHandOpensMs) return;
-    // the second press of who learned to save twice
-    if (k == Key::Ok && !ps.shift && clock_.nowMs() - savedAt_ < kSavedMs) return;
+    // the second press of who learned to save twice, unless something came between
+    if (justSaved_ && k == Key::Ok && !ps.shift && clock_.nowMs() - savedAt_ < kSavedMs) return;
+    if (k != Key::Shift) justSaved_ = false;
     if (k == Key::Ok && ask_ == Ask::Save) {
         saveSlot();
         return;
@@ -2515,10 +2517,11 @@ void Ui::saveGoes() {
     writeTake();
     SlotInfo prev;
     const bool had = cardSlots_.info(i, prev), own = had && i == undo_.beside.slot && onItsTape();
-    savedAt_ = clock_.nowMs();
     before_ = -1;
     // written again, the save before would be lost for nothing
     if (own && !edited() && card_.slotHas(i, clean())) {
+        justSaved_ = true;
+        savedAt_ = clock_.nowMs();
         say(Toast::SavedName, pj_.name);
         return;
     }
@@ -2552,6 +2555,7 @@ void Ui::saveGoes() {
     undo_.beside.apart = false;
     markSaved();
     undo_.saved(i);
+    justSaved_ = true;
     savedAt_ = clock_.nowMs();
     say(Toast::SavedName, pj_.name);
     if (!own || saidBefore_) return;
@@ -2570,6 +2574,7 @@ void Ui::copySlot() {
         return;
     }
     tape_ = slot_;
+    before_ = -1;   // the newest is copied
     say(Toast::SongCopied, si.name);
 }
 
@@ -2658,6 +2663,7 @@ void Ui::deleteSlot() {
         return;
     }
     deleteAsked_ = -1;
+    before_ = -1;
     dirty();
     deleteAskedAt_ = now;
     if (!card_.deleteSlot(i)) {

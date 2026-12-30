@@ -1910,9 +1910,7 @@ static void testTapesRemember(bool playing) {
         r.ui->keyDown(Key::Shift);
         tapKey(r, Key::Ok);
         r.ui->keyUp(Key::Shift);
-        ok(r.ui->asking(), "over the save it came from it asks" + how);
-        r.sv.now += 500;
-        tapKey(r, Key::Ok);
+        ok(!r.ui->asking() && r.sv.before[0] == saved, "over the save it came from: that is the save before" + how);
         ok(r.sv.card[0] == old && r.ui->slotInfo(0, si) && !si.left, "a save makes one of the two: " + r.toast() + how);
         bring(r, false, 3);
         bring(r, false, 0);

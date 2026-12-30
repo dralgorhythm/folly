@@ -1122,6 +1122,8 @@ inline const ScreenStateList& screenStates() {
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); }},
         {"project-unsaved", [](Rig& r) {
              r.sv.saveSlot(1, *r.pj); r.ui->startedOn({1, false}); r.key(Key::File); r.pj->bpm = 99; r.sv.now += 1000; r.ui->tick(); }},
+        {"project-last-save", [](Rig& r) {
+             r.sv.saveSlot(1, *r.pj); r.pj->bpm = 99; r.sv.saveSlot(1, *r.pj); r.ui->startedOn({1, false}); r.key(Key::File); r.ui->turn(2, -1); }},
         {"project-missing", [](Rig& r) {
              missSample(r); r.sv.saveSlot(1, *r.pj); r.ui->refreshCard(); r.key(Key::File); toRow(*r.ui, 1); r.sv.now += 1000; r.ui->tick(); }},
         {"sample-missing", [](Rig& r) { missSample(r); r.soundPage(PG_SMP); }},
