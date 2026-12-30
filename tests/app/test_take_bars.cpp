@@ -143,8 +143,7 @@ void lineIn() {
     ok(beat > 0, "and it goes round over the song");
     p.ui->turn(0, 20);
     p.run(0.05);
-    ok(p.ui->recSettings().source == 1 && p.sv.recorder.playing() > 0 &&
-           loud(&p.out[p.out.size() - 1000], 1000) > -60.0,
+    ok(p.ui->recFrom() == REC_FOLLY && p.sv.recorder.playing() > 0 && loud(&p.out[p.out.size() - 1000], 1000) > -60.0,
        "still over it, with HEARS turned for the next");
     p.ui->turn(0, -20);
     p.ui->turn(7, 3);
@@ -672,8 +671,7 @@ void songWithoutLane() {
     ok(p.until(REC_TAKING, 6.0), "the take runs");
     p.pj->hears = 0;
     p.run(0.05);
-    ok(p.ui->recSettings().source == REC_LANE && !p.ui->recHeardLane() && hears() == "LINE IN",
-       "no lane is named: " + hears());
+    ok(p.ui->recFrom() == REC_LANE && !p.ui->recHeardLane() && hears() == "LINE IN", "no lane is named: " + hears());
 }
 
 // Another song lands anywhere inside KEEP on 3 LANES: nothing of the take is in it, and one UNDO brings the old one

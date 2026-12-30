@@ -9,9 +9,10 @@ namespace app {
 struct SpreadRoom;
 
 // The REC screen's settings and the recording's state (audio/Recorder.h records).
-enum RecFrom : uint8_t { REC_LINE, REC_FOLLY, REC_LANE };   // audio::Recorder::Source, in its order
+// audio::Recorder::Source, in its order; which lane: Project::hears
+enum RecFrom : uint8_t { REC_LINE, REC_FOLLY, REC_LANE };
 struct RecSettings {
-    uint8_t source = REC_LINE;   // REC_FOLLY: all that Folly plays; REC_LANE: the one Project::hears names
+    uint8_t folly = 0;   // 1: the next take is of all that Folly plays, not of what it hears (app/Hears.h)
     uint8_t autoCapture = 1;   // 1: a take starts when the input passes the threshold
     uint8_t monitor = 0;   // 0..127: the line input's share in the outputs
     uint8_t laneOpen = 0;   // 1: a LIVE lane lets it be heard already, a little late, so MONITOR is silent
@@ -47,8 +48,9 @@ class Recorder {
     virtual ~Recorder() {}
     virtual bool recAvailable() { return false; }
     // on while the screen is open: the meter and the line input run
-    virtual void recListen(const RecSettings& s, bool on) {}
-    virtual bool recStart(const RecSettings& s) { return false; }   // false: no memory, or not enough for `need`
+    virtual void recListen(const RecSettings& s, RecFrom from, bool on) {}
+    // false: no memory, or not enough for `need`
+    virtual bool recStart(const RecSettings& s, RecFrom from) { return false; }
     virtual Toast recNoRoom() { return kNoToast; }   // why recStart was refused (none: NO ROOM FOR TAKES)
     // What Folly heard (LINE IN, or the lane it listens to) before the press, as a finished take: is there any; make it
     // (false: no room for it); let these of its bars count

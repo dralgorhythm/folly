@@ -227,7 +227,7 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
             static const char* const k[kBeatStopN] = {"A BEAT", "HALF A BAR", "1 BAR", "1.5 BARS",
                                                       "2 BARS", "3 BARS",     "4 BARS"};
             const int beats = pg.own[s].beats, rate = pg.rate > 0 ? pg.rate : 1;
-            if (!at.v) c.value.add("RATE: ").num(rate).add(rate == 1 ? " BAR" : " BARS");
+            if (!at.v) c.value.add("GROUND'S: ").num(rate).add(rate == 1 ? " BAR" : " BARS");
             else if (beats == kBeatStops[at.v - 1]) c.value.add(k[at.v - 1]);
             else c.value.num(beats).add(" BEATS");
             break;
@@ -244,8 +244,8 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
             break;
         case Voicing: {
             static const char* const k[kMaxChordNotes] = {"ROOT", "1ST", "2ND", "3RD", "4TH"};
-            if (!at.v) c.value.add("NEAR" GLYPH_DOT).add(k[look.turn < kMaxChordNotes ? look.turn : 0]);
-            else c.value.add(k[at.v - 1]).add(at.v == 1 ? " POS" : " INV");
+            const int v = at.v ? at.v - 1 : look.turn < kMaxChordNotes ? look.turn : 0;
+            c.value.add(at.v ? "" : "NEAR" GLYPH_DOT).add(k[v]).add(v ? " INV" : " POS");
             break;
         }
         case Spread: {
@@ -295,7 +295,7 @@ bool HarmonyMode::apply(const Bind& bd, int d) {
         pg.own[len] = ChordOwn{};
         pg.length = (uint8_t)(len + 1);   // (and where you stand is now a boat)
         p_.say(Toast::ChordTied, len + 1);
-        edit_ = true;
+        hear_ = edit_ = true;
         p_.dirty();
     }
     const int s = slot();

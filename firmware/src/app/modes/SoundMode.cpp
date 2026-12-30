@@ -1,5 +1,6 @@
 #include "app/modes/SoundMode.h"
 
+#include "app/Hears.h"
 #include "app/KnobTravel.h"
 #include "app/Looper.h"
 #include "app/Slicer.h"
@@ -8,7 +9,6 @@
 #include "app/Toasts.h"
 #include "audio/Sounds.h"
 #include "app/modes/BrowseMode.h"
-#include "app/modes/RecordMode.h"
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
 #include "engines/ListenLaw.h"
@@ -240,8 +240,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         case Hears:
             c.label.add("HEARS");
-            if (const int lane = p_.project().hears) c.value.add("LANE ").num(lane);
-            else c.value.add("LINE IN");
+            sayHears(c.value, p_.project());
             c.dis = p_.ps.lockOn;
             if (c.dis) c.why = Toast::SetupNotLockable;
             return true;

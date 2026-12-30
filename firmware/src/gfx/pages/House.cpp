@@ -153,13 +153,14 @@ struct House {
         return m && m->s[sliceOf(i, st)].flags & SLICE_MUTED;
     }
     // On a lane that plays one note at a time, or whose sound is a chord by itself.
-    bool rootAlone(int i, const StepView& st) const {
-        if (arps || smp || !st.chord) return false;
+    bool rootAlone(int i, const StepView& st) const { return rootWhy(i, st) != RootOnly::No; }
+    RootOnly rootWhy(int i, const StepView& st) const {
+        if (arps || smp || !st.chord) return RootOnly::No;
         int first = 0;
         const int locks = findLocks(g, stepPos(sel, i), &first);
         const Sound& snd = pj.sounds[sel];
-        return !takesChord(snd, &g.locks[first], locks) &&
-            rootOnly(snd, ui.samples(), &g.locks[first], locks) != RootOnly::No;
+        return takesChord(snd, &g.locks[first], locks) ? RootOnly::No
+                                                       : rootOnly(snd, ui.samples(), &g.locks[first], locks);
     }
     int stairOf(int i, const StepView& st, int* out) const {
         int notes[kMaxChordNotes];
@@ -767,8 +768,11 @@ struct House {
         else if (smp) t.sgn(st.notch);
         else if (const int m = stepPitch(pj, g, sel, st.note); m >= 0) noteName(t, m, pj);
         else stepDegree(pj, g, sel, st.note, t);
-        if (rootAlone(i, st))
-            t.add(" ROOT ONLY: VOICES ON MIDI");   // (where the lane gets more of them: MIDI's LANES page)
+        if (const RootOnly why = rootWhy(i, st); why != RootOnly::No)   // (VOICES is on MIDI's LANES page)
+            t.add(" ROOT ONLY: ")
+                .add(why == RootOnly::ChordSound      ? "SOUND IS A CHORD"
+                         : pj.sounds[sel].voices <= 1 ? "RAISE VOICES, MIDI"
+                                                      : "ONE-NOTE SOUND");
         else if (st.chord && !smp) {
             Str<16> c;
             stepChordName(pj, g, sel, st.note, st.chord, c);
