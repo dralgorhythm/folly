@@ -54,6 +54,11 @@ bool readProject(ByteSource& in, Project& scratch, Project& out, SampleLib* lib,
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib) {
     return encodeProject(pj, out, room, engines::paramsOf, lib);
 }
+ProjectReader::Part readPart(ProjectReader& r, ByteSource& src, Project& into, SampleLib* lib) {
+    const ProjectReader::Part p = r.more(src, into, engines::paramsOf, lib);
+    if (p == ProjectReader::Part::Whole) sanitizeTodaysPages(into);
+    return p;
+}
 bool packMore(ProjectPack& pack, const Project& pj, const SampleLib* lib) {
     return pack.more(pj, engines::paramsOf, lib);
 }
@@ -1350,63 +1355,94 @@ bool readHeader(ByteSource& in, FileHeader& h) {
         h.size <= kMaxFileBytes;
 }
 
-bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf paramsOf, SampleLib* lib, int* missing) {
-    if (missing) *missing = 0;
-    FileHeader h;
-    if (!readHeader(src, h)) return false;
-    makeProject(scratch, paramsOf);
+// The table follows everything it renumbers, and is done with in one go: a kit read between two parts uses the same
+// map.
+void ProjectReader::table(void* section, Project& into, SampleLib* lib) {
+    char* const room = lib && lib->pathRoom ? lib->pathRoom(0) : nullptr;
+    listed_ = lib ? lib->count : 0;
     for (int16_t& m : sampleTable().map) m = -1;
-    bool samples = false;
-    const int listed = lib ? lib->count : 0;
-    char* const paths = lib && lib->pathRoom ? lib->pathRoom(0) : nullptr;
-    In in{&src, true, 0};
-    Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
-    for (int i = 0; i < h.sections && in.ok; ++i) {
-        if (body.left < 12) {   // a section's frame
-            in.ok = false;
-            break;
-        }
-        const uint32_t t = body.u32(0);
-        const int version = body.u16(0);
-        body.u16(0);   // flags
-        Cur s = body.sub(body.u32(0));
-        if (version == kSectionVersion) {
-            if (t == kTagMeta) getMeta(s, scratch);
-            else if (t == kTagKit) {
-                const int n = s.u8(0);
-                for (int k = 0; k < n && in.ok; ++k) {
-                    Cur r = s.sub16();
-                    if (k < cap::kLanes) getSound(r, scratch.sounds[k], paramsOf);
-                    r.skip();
-                }
-            } else if (t == kTagFx) {
-                getFx(s, scratch.fx);
-                s.u8(0);
-                getMovers(s, scratch.mixMovers, kSoundsNow);
-            } else if (t == kTagGround) getGround(s, scratch);
-            else if (t == kTagSlices) getSlices(s, scratch);
-            else if (t == kTagLoops) getLoops(s, scratch);
-            else if (t == kTagSamples) {
-                getSamples(s, lib, missing);
-                samples = true;
-            } else if (t == kTagPhrases) getPhrases(s, scratch);
-            else if (t == kTagRow) getRow(s, scratch);
-            else if (t == kTagRowKits) getRowKits(s, scratch);
-            else if (t == kTagMoves) getMoves(s, scratch);
-            else if (t == kTagDeck) getDeck(s, scratch);
-        }
-        s.skip();   // the rest, or an unknown section
+    getSamples(*static_cast<Cur*>(section), lib, &missing_);
+    if (!lib) return;
+    remap(into);
+    added_ = lib->count - listed_;
+    paths_ = room;
+    pathsEnd_ = room ? lib->pathRoom(0) : nullptr;
+}
+// A damaged file's names go again, unless something came after them.
+ProjectReader::Part ProjectReader::bad(SampleLib* lib) {
+    if (added_ && lib->count == listed_ + added_ && (!paths_ || lib->pathRoom(0) == pathsEnd_)) {
+        lib->count = listed_;
+        if (paths_) lib->pathRoom((int)(paths_ - pathsEnd_));
     }
-    if (!in.ok || body.left != 0 || in.crc != h.crc) {
-        if (lib) lib->count = listed;   // a damaged file's names
-        if (paths) lib->pathRoom((int)(paths - lib->pathRoom(0)));
-        return false;
+    return Part::Bad;
+}
+ProjectReader::Part ProjectReader::more(ByteSource& src, Project& into, ParamsOf paramsOf, SampleLib* lib) {
+    if (!at_) {
+        FileHeader h;
+        if (!readHeader(src, h)) return Part::Bad;
+        at_ = (uint32_t)kFileHeaderBytes;
+        left_ = h.size - at_;
+        want_ = h.crc;
+        sections_ = h.sections;
+        makeProject(into, paramsOf);
+        memcpy(into.name, h.name, sizeof(into.name));
+        return Part::More;
     }
-    if (lib && samples) remap(scratch);
-    sanitize(scratch, paramsOf);
-    tidy(scratch);
-    oldAmpsMove(scratch);
-    out = scratch;
+    if (!sections_) {
+        if (left_ || crc_ != want_) return bad(lib);
+        sanitize(into, paramsOf);
+        tidy(into);
+        oldAmpsMove(into);
+        return Part::Whole;
+    }
+    In in{&src, left_ >= 12, crc_, steps_};   // 12: a section's frame
+    Cur body{&in, left_};
+    const uint32_t t = body.u32(0);
+    const int version = body.u16(0);
+    body.u16(0);   // flags
+    Cur s = body.sub(body.u32(0));
+    if (version == kSectionVersion) {
+        if (t == kTagMeta) getMeta(s, into);
+        else if (t == kTagKit) {
+            const int n = s.u8(0);
+            for (int k = 0; k < n && in.ok; ++k) {
+                Cur r = s.sub16();
+                if (k < cap::kLanes) getSound(r, into.sounds[k], paramsOf);
+                r.skip();
+            }
+        } else if (t == kTagFx) {
+            getFx(s, into.fx);
+            s.u8(0);
+            getMovers(s, into.mixMovers, kSoundsNow);
+        } else if (t == kTagGround) getGround(s, into);
+        else if (t == kTagSlices) getSlices(s, into);
+        else if (t == kTagLoops) getLoops(s, into);
+        else if (t == kTagSamples) {
+            table(&s, into, lib);
+        } else if (t == kTagPhrases) getPhrases(s, into);
+        else if (t == kTagRow) getRow(s, into);
+        else if (t == kTagRowKits) getRowKits(s, into);
+        else if (t == kTagMoves) getMoves(s, into);
+        else if (t == kTagDeck) getDeck(s, into);
+    }
+    s.skip();   // the rest, or an unknown section
+    if (!in.ok) return bad(lib);
+    at_ += left_ - body.left;
+    left_ = body.left;
+    crc_ = in.crc;
+    steps_ = in.steps;
+    --sections_;
+    return Part::More;
+}
+
+bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf paramsOf, SampleLib* lib, int* missing) {
+    ProjectReader r;
+    ProjectReader::Part p;
+    do p = r.more(src, scratch, paramsOf, lib);
+    while (p == ProjectReader::Part::More);
+    if (missing) *missing = r.missing();
+    if (p != ProjectReader::Part::Whole) return false;
+    if (&out != &scratch) out = scratch;
     return true;
 }
 

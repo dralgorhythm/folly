@@ -4957,6 +4957,73 @@ static void testMissingSamples() {
     printf("  missing samples: kept by SAVE, a copy, the kept work and a kit; heard again with the folder back\n");
 }
 
+// A song that will land on a bar line is read a part a pass, with the card in use between.
+static void testSongInParts() {
+    static Project got, first, second, third;
+    baseCard(8);
+    CHECK(boot());
+    int missing = 0, none4 = 0;
+    makeDemo(*pj);
+    pj->bpm = 61;
+    CHECK(board::card.saveSlot(3, *pj, *lib) && board::card.loadSlot(3, first, *scratch, *lib, missing));
+    pj->bpm = 62;
+    CHECK(board::card.saveSlot(3, *pj, *lib) && board::card.loadSlot(3, second, *scratch, *lib, missing));
+    pj->bpm = 99;
+    CHECK(board::card.saveSlot(4, *pj, *lib));
+    const auto card = sd::copy();
+    const auto same = [](const Project& a, const Project& b) {
+        return !memcmp((const void*)&a, (const void*)&b, sizeof a);
+    };
+    enum { Nothing, OtherSlot, OtherRead, Fails, Out, SavedTwice, Deleted, kWays };
+    int parts = 1, whole = 0, older = 0, none = 0;
+    long most = 0;
+    for (int at = 1; at <= parts; ++at)
+        for (int way = 0; way < kWays; ++way) {
+            sd::faults = sd::Faults{};
+            sd::restore(card);
+            CHECK(boot());
+            SongRead r = SongRead::More;
+            int n = 0;
+            for (bool begin = true; r == SongRead::More; begin = false) {
+                sd::resetCounts();
+                sd::faults.directAll = true;
+                r = board::card.readSong(3, false, got, *lib, missing, begin);
+                sd::faults = sd::Faults{};
+                if (!way) most = std::max(most, (long)sd::stats.sectorsRead);
+                if (++n != at) continue;
+                if (way == OtherSlot) CHECK(board::card.saveSlot(5, *pj, *lib));
+                if (way == OtherRead) CHECK(board::card.loadSlot(4, third, *scratch, *lib, none4) && third.bpm == 99);
+                if (way == Fails) {
+                    sd::faults.transferFails = 1;
+                    sd::faults.transferHangs = 2;
+                }
+                if (way == Out) pin(false);
+                if (way == SavedTwice)
+                    for (int bpm : {63, 64}) {
+                        pj->bpm = (uint16_t)bpm;
+                        CHECK(board::card.saveSlot(3, *pj, *lib));
+                    }
+                if (way == Deleted) CHECK(board::card.deleteSlot(3));
+            }
+            pin(true);
+            if (!way) parts = n;
+            if (r != SongRead::Whole) {
+                ++none;
+                CHECK(way > Fails);
+                continue;
+            }
+            const bool fell = board::card.loadFellBack();
+            CHECK(same(got, second) || same(got, first) || (way == SavedTwice && (got.bpm == 63 || got.bpm == 64)));
+            CHECK(fell || !same(got, first));
+            CHECK(way > OtherRead || (same(got, second) && !fell));
+            ++(fell ? older : whole);
+        }
+    CHECK(parts > 8 && most < 80);
+    printf(
+        "  a song read in %d parts, %ld sectors in one at most; disturbed at each: %d whole, %d the older, %d none\n",
+        parts, most, whole, older, none);
+}
+
 static void makeRoom() {
     lib = new SampleLib;
     pj = new Project;
@@ -5008,6 +5075,7 @@ void testCard() {
     testTakes();
     testFullCache();
     testMissingSamples();
+    testSongInParts();
     testStripRoom();
     testPowerCuts();
     testWorkCuts();

@@ -144,6 +144,7 @@ class Card {
     // `left`: with its unsaved changes (beginLeft)
     bool loadSlot(int slot, app::Project& pj, app::Project& scratch, app::SampleLib& lib, int& missing,
                   bool left = false);
+    app::SongRead readSong(int slot, bool left, app::Project& into, app::SampleLib& lib, int& missing, bool first);
     bool deleteSlot(int slot);
     // The unsaved work, kept over a power-off: WORK.DBP and WORK.BAK, taken in turn. loadWork: Damaged when no file
     // holds up; it uses both `pj` and `scratch`.
@@ -249,6 +250,7 @@ class Card {
     int returnTries_ = 0;
     uint32_t triedAt_ = 0, restarts_ = 0;
     bool fellBack_ = false;
+    bool inParts_ = false;   // readSong has the reader, not readWhole
     static constexpr int kWorkSlot = app::kCardSlots;   // after the slots
     struct {
         uint32_t generation = 0, crc = 0;   // 0: none
@@ -257,8 +259,8 @@ class Card {
     bool keepEarlierWork(int which);
     app::Toast put_ = app::kNoToast;
     bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);
-    bool readSlot(int slot, app::Project& pj, app::Project& scratch, app::SampleLib& lib, int& missing,
-                  app::WorkPlace* at);
+    app::SongRead readSome(int slot, app::Project& into, app::SampleLib& lib, bool first, uint32_t ms);
+    bool readWhole(int slot, app::Project& pj, app::Project& scratch, app::SampleLib& lib, int& missing);
     bool indexTried_ = false;   // once a start
     bool looked_ = false, checking_ = false;   // the check has run; it has begun
     // One SDRAM block, filled from the start, emptied as a whole.

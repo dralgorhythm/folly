@@ -285,7 +285,7 @@ SECTIONS
     */src/board/Card.cpp.*(.bss.*gCheckE .bss.*7gPlayedE .bss.*19finishPresetReplace* .bss.*11readFolders*
                            .bss.*11CardPresets9writeFile* .bss.*7hasLeft*3dir .bss.*13loadBackdrops*3dir
                            .bss.*11listPhrases*3sub .bss.*11listPhrases*3dir .bss.*9beginKits*3dir)
-    */src/board/Card.cpp.*(.bss.*L5gFileE .bss.*L7gSampleE .bss.*L7gExportE .bss.*L5gPackE .bss.*L9gKeepFileE .bss.*11gExportPathE .bss.*7ownPath*4path .bss.*8folderAt*)
+    */src/board/Card.cpp.*(.bss.*L5gFileE .bss.*5gSongE .bss.*L7gSampleE .bss.*L7gExportE .bss.*L5gPackE .bss.*L9gKeepFileE .bss.*11gExportPathE .bss.*7ownPath*4path .bss.*8folderAt*)
     */src/app/Model.cpp.*(.bss.*11sliceMapFor*6played)
     */src/app/Slicer.cpp.*(.bss.*7gSearch*)
     */src/app/Ui.cpp.*(.bss.*9cutSlices*)

@@ -121,6 +121,9 @@ struct Rig {
         c.value = 0;
         ui->midiControl(c);
     }
+    void readsIn() {   // the chosen song, if it is read a part a pass
+        for (int b = 0; b < 100 && HostServices::songParts && !sv.songWaiting; ++b) block();
+    }
     bool all(int from, int to, int which) const {
         for (int g = from; g < to; ++g)
             if ((sink.lanes[(size_t)g] & 3u) != (1u << which)) {
@@ -354,6 +357,7 @@ static void testOnTheBar() {
         ok(comes(r, "NEW ONE"), "the press says the song waits for the bar: " + r.toast());
         ok(r.ui->waiting().song && !r.ui->waiting().round && r.ui->waiting().atBar(),
            "NEXT has the song, for the bar line");
+        r.readsIn();
         ok(r.tp.playing && !strcmp(r.pj->name, "OLD ONE") && r.sv.songWaiting == r.other.get(),
            "what plays plays on, and the card is told which song waits");
         r.to(15);
@@ -989,6 +993,36 @@ static void testStopMeanwhile() {
     r.to(8);
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
+// STOP loads the song that waits, another one is loaded after it, and later the first is chosen again.
+static void testChosenAgainAfterStop() {
+    for (const int wait : {0, 1, 40}) {
+        Rig r;
+        const auto stop = [&] {
+            r.ui->keyDown(Key::Stop);
+            r.ui->keyUp(Key::Stop);
+            for (int b = 0; b < 8; ++b) r.block();
+        };
+        makeSong(*r.made, kNew);
+        strcpy(r.made->name, "THIRD ONE");
+        r.sv.saveSlot(4, *r.made);
+        rowSlotInsert(*r.pj, 0, 0);
+        r.pj->row[0].times = 4;
+        r.tp.songPlaying = 1;
+        r.play();
+        r.to(5);
+        r.load(3);
+        for (int b = 0; b < wait; ++b) r.block();
+        stop();
+        ok(r.ui->loadedSlot() == 3, "(STOP loads it)");
+        r.load(4);
+        ok(r.ui->loadedSlot() == 4, "(another one after it)");
+        r.play();
+        r.to(5);
+        r.load(3);
+        r.to(5 + 16 * 9);
+        ok(r.ui->loadedSlot() == 3, "chosen again, it comes: " + r.toast());
+    }
+}
 
 // What the hand posts after PLAY is the new song's, and what waited in the old one goes with it.
 static void testTapePlays() {
@@ -1474,7 +1508,8 @@ static void testLoadSays(bool playing) {
         Rig r;
         r.sv.lastBusy = kNoToast;
         bringIn(r, playing);
-        ok(r.sv.lastBusy == Toast::Loading && has(r.toast(), "NEW ONE LOADED"),
+        ok((r.sv.lastBusy == Toast::Loading || (playing && HostServices::songParts)) &&
+               has(r.toast(), "NEW ONE LOADED"),
            "LOADING while the card is read, then its name: " + r.toast() + how);
     }
     {   // a song from before a step stored its pitch
@@ -2679,6 +2714,7 @@ static void testOtherCardLate(bool same) {
         r.to(3);
         r.load(3);
         ok(comes(r, "NEW ONE"), "(it waits for the bar)" + how);
+        r.readsIn();
         r.sv.pulled = true;
         r.ui->cardNews(Toast::NoCard);
         r.to(6);
@@ -2961,7 +2997,67 @@ static void testPedalAcross() {
     ok(inside >= kKnobs, "(it landed between the knobs: " + std::to_string(inside) + ")");
 }
 
-int main() {
+// Something happens between any two parts of the read.
+static void testReadDisturbed() {
+    enum { Nothing, Stop, Again, Another, Undo, Broken, Gone, Deleted, SavedTwice, Halved, Changed, kWays };
+    int at = 1, landed = 0, kept = 0;
+    for (bool within = true; within; ++at)
+        for (int way = 0; way < kWays; ++way) {
+            Rig r;
+            makeSong(*r.made, kNew);
+            strcpy(r.made->name, "THIRD ONE");
+            r.sv.saveSlot(4, *r.made);
+            r.play();
+            r.to(20);
+            change(r);
+            r.to(22);
+            r.load(3);
+            for (int b = 1; b < at; ++b) r.block();
+            within = !r.sv.songWaiting;
+            if (!within) break;
+            const std::string how = " (way " + std::to_string(way) + ", after part " + std::to_string(at) + ")";
+            ok(comes(r, "NEW ONE"), "NEXT names it from the press" + how);
+            const char* want = "NEW ONE";
+            const auto press = [&](Key k) {
+                r.ui->keyDown(k);
+                r.ui->keyUp(k);
+            };
+            if (way == Stop) press(Key::Stop);
+            if (way == Again) r.load(3);
+            if (way == Another) r.load(4), want = "THIRD ONE";
+            if (way == Undo) press(Key::SongK), want = nullptr;
+            if (way == Broken) r.sv.readFails = true, want = "OLD ONE";
+            if (way == Gone) r.sv.pulled = true, want = "OLD ONE";
+            if (way == Deleted) r.sv.card[3].clear(), want = nullptr;
+            if (way == SavedTwice) r.sv.card[3] = r.sv.card[4], want = nullptr;
+            if (way == Halved) r.sv.card[3].resize(r.sv.card[3].size() / 2), want = nullptr;
+            if (way == Changed) r.sv.card[3][r.sv.card[3].size() - 5] ^= 1, want = nullptr;
+            for (int b = 0; b < 60; ++b) r.block();
+            r.to(50);
+            const std::string name = r.pj->name;
+            ok(want ? name == want : name == "OLD ONE" || name == "NEW ONE" || name == "THIRD ONE",
+               "it ends with a whole song: " + name + how);
+            ok(!r.tp.song.waits() && !r.sv.songWaiting && !r.ui->waiting().song, "nothing waits" + how);
+            ok(way == Stop || r.tp.playing, "and the music goes on" + how);
+            if (name == "NEW ONE") {
+                ++landed;
+                makeSong(*r.made, kNew);
+                ok(!memcmp((const void*)r.pj->grounds, (const void*)r.made->grounds, sizeof r.pj->grounds),
+                   "all of it" + how);
+                continue;
+            }
+            if (name != "OLD ONE") continue;
+            ++kept;
+            ok(r.all(24, 50, kOld), "every step of the song that plays sounds" + how);
+            // what the read wrote over is no song to go back to
+            press(Key::SongK);
+            for (int b = 0; b < 200; ++b) r.block();
+            ok(!strcmp(r.pj->name, "OLD ONE"), "UNDO stays in this song" + how);
+        }
+    ok(at > 12 && landed > 20 && kept > 40, "(it was read in parts, " + std::to_string(at) + ")");
+}
+
+static void everything() {
     testPedalAcross();
     for (const bool past : {false, true})
         for (const bool card : {false, true}) testKitOfTheNewSong(past, card);
@@ -3024,7 +3120,16 @@ int main() {
     testPulled();
     testCardOutAgain();
     testStopMeanwhile();
+    testChosenAgainAfterStop();
     testTapePlays();
+}
+
+int main() {
+    for (const int parts : {0, 1}) {
+        HostServices::songParts = parts;
+        everything();
+    }
+    testReadDisturbed();
     printf("song change: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
