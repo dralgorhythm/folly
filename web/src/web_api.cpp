@@ -735,8 +735,7 @@ int WebServices::recKeep(const char* song) {
     if (recorder.state() != audio::Recorder::Done) return -1;
     recorder.fromTheTop(take.data());
     char name[kSampleNameLen];
-    W->lib->takeName(song, -1, 0, name);
-    if (!addTake(name, recorder.data(), recorder.frames())) return -1;
+    if (!W->lib->takeName(song, -1, 0, name) || !addTake(name, recorder.data(), recorder.frames())) return -1;
     changed.insert(std::string("REC/") + name);
     recorder.clear();
     return W->lib->count - 1;

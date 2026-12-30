@@ -7,6 +7,7 @@
 #include "app/FactoryPhrases.h"
 #include "app/MidiPhrase.h"
 
+#include <ctype.h>
 #include <initializer_list>
 #include <stdlib.h>
 #include <string.h>
@@ -669,9 +670,29 @@ int16_t* Card::lendPool(size_t& frames) {
 }
 
 static constexpr char kLate[] = "UNSAV00";   // a take in memory only
-static bool isLateTake(const SampleItem& it) { return !it.path && it.data && !strncmp(it.name, kLate, 5); }
+constexpr size_t kLateName = sizeof kLate - 1;
+static bool isLateTake(const SampleItem& it) {
+    return !it.path && it.data && !strncmp(it.name, kLate, 5) && isdigit((unsigned char)it.name[5]) &&
+        isdigit((unsigned char)it.name[6]) && !it.name[kLateName];
+}
 
 namespace {
+// What a take in memory only keeps in its name's bytes, after UNSAV01 and its end.
+struct Behind {
+    char song[9] = "";   // the word it is called after
+    uint8_t number[2] = {};   // the last one it had: a song kept then names that file. 0: none
+    int last() const { return number[0] | number[1] << 8; }
+    void had(int n) {
+        number[0] = (uint8_t)n;
+        number[1] = (uint8_t)(n >> 8);
+    }
+};
+static_assert(kLateName + 1 + sizeof(Behind) <= app::kSampleNameLen);
+Behind behindOf(const SampleItem& it) {
+    Behind b;
+    memcpy(&b, it.name + kLateName + 1, sizeof b);
+    return b;
+}
 // A take on its way to its file, a piece a call: main loop.
 struct TakeJob {
     enum Step : uint8_t { Idle, Open, Write, Verify } step = Idle;
@@ -680,27 +701,31 @@ struct TakeJob {
     int item = 0;
     char* path = nullptr;   // the item's
     char was[8] = "";   // its name until now
-    int number = 0;
+    Behind behind;
     char own[sizeof("REC/LONGWORD TAKE 0000.wav")] = "";   // for `path` when the list's paths are full: until the end
     uint32_t volume = 0, restarts = 0;
     uint32_t done = 0, crc = 0, seen = 0;
 } gTake;
 constexpr char kRecFolder[] = "Sample/REC";
-constexpr int kTakes = 10000;
-constexpr size_t kLateName = 7;   // UNSAV01
-char gTakesSong[9] = "";   // the word the next take is called after
-
-// False: too many. The song may miss a take that has no file, so its number is past the highest of the list.
-bool numberTake(const SampleLib& lib, int i, char* path) {
-    SampleItem& it = gTake.lib->items[i];
+// False: too many. `again`: the number it had before, if no other sample has it.
+bool numberTake(int i, bool again) {
+    SampleLib& lib = *gTake.lib;
+    SampleItem& it = lib.items[i];
+    int above = gTake.behind.last();
+    for (int k = 0; k < lib.count; ++k) {   // a song may name the file of a take that has none yet
+        if (k == i || !isLateTake(lib.items[k])) continue;
+        const Behind b = behindOf(lib.items[k]);
+        if (!strcasecmp(b.song, gTake.behind.song) && b.last() > above) above = b.last();
+    }
     char name[app::kSampleNameLen];
-    gTake.number = lib.takeName(gTakesSong, i, gTake.number, name);
-    if (gTake.number >= kTakes) return false;
+    const int n = lib.takeName(gTake.behind.song, i, above, name, again ? gTake.behind.last() : 0);
+    if (!n) return false;
+    gTake.behind.had(n);
     memset(it.name, 0, sizeof it.name);
     strcpy(it.name, name);
-    strcpy(path, "REC/");
-    strcat(path, name);
-    strcat(path, ".wav");
+    strcpy(gTake.path, "REC/");
+    strcat(gTake.path, name);
+    strcat(gTake.path, ".wav");
     return true;
 }
 void takeFile(char (&path)[40]) {
@@ -725,9 +750,14 @@ bool Card::beginTake(SampleLib& lib, int i) {
     gTake.item = i;
     gTake.restarts = restarts_;
     memcpy(gTake.was, it.name, kLateName);
-    gTake.path = pathRoom(sizeof(gTake.own));
-    if (!gTake.path) gTake.path = gTake.own;
-    numberTake(lib, i, gTake.path);
+    gTake.behind = behindOf(it);
+    gTake.path = gTake.own;
+    if (!numberTake(i, true)) {   // it stays as it is
+        gTake.step = TakeJob::Idle;
+        saveError_ = 102;
+        return false;
+    }
+    if (char* room = pathRoom(sizeof(gTake.own))) gTake.path = strcpy(room, gTake.own);
     it.path = gTake.path;
     return true;
 }
@@ -746,6 +776,7 @@ void Card::letGoTake(int why) {
     it.path = nullptr;
     memset(it.name, 0, sizeof it.name);
     memcpy(it.name, gTake.was, kLateName);
+    memcpy(it.name + kLateName + 1, &gTake.behind, sizeof gTake.behind);
     lateTriedAt_ = gTake.restarts;
     saveError_ = why;
 }
@@ -776,7 +807,7 @@ Card::Keep Card::takeSome(bool now) {
             takeFile(path);
             const FRESULT r = openWrite(gExport, path, FA_CREATE_NEW | FA_WRITE);
             if (r == FR_EXIST) {   // not in the list
-                if (!numberTake(*gTake.lib, gTake.item, gTake.path)) return fails(102);   // too many
+                if (!numberTake(gTake.item, false)) return fails(102);   // too many
                 return Keep::More;
             }
             if (r != FR_OK) return fails((int)r);
@@ -838,7 +869,6 @@ bool Card::finishTake() {
 int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate, const char* song) {
     if (lib.count >= kMaxSamples || !frames) return -1;
     finishTake();   // the one before
-    strncpy(gTakesSong, song, sizeof(gTakesSong) - 1);
     const int i = lib.count;
     SampleItem& it = lib.items[i];
     memset(&it, 0, sizeof(it));
@@ -851,6 +881,9 @@ int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate, const ch
     memcpy(it.name, kLate, kLateName);
     it.name[5] = (char)('0' + unsaved / 10);
     it.name[6] = (char)('0' + unsaved % 10);
+    Behind behind;
+    strncpy(behind.song, song, sizeof behind.song - 1);
+    memcpy(it.name + kLateName + 1, &behind, sizeof behind);
     it.cat = (uint8_t)lib.addCategory("REC");
     placed(it.data, frames);
     ++lib.count;

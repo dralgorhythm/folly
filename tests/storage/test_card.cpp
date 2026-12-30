@@ -1684,11 +1684,11 @@ static void testTakes() {
 
     // while a song plays: a piece a pass
     using Keep = board::Card::Keep;
-    const auto begin = [&](int mark) {
+    const auto begin = [&](int mark, const char* song = "PAPER TRAM") {
         size_t room = 0;
         int16_t* at = board::card.lendPool(room);
         for (uint32_t i = 0; i < frames; ++i) at[i] = (int16_t)(i * 7 + mark);
-        const int n = board::card.keepRecording(*lib, frames, 44100, "PAPER TRAM");
+        const int n = board::card.keepRecording(*lib, frames, 44100, song);
         board::card.endLend();
         return n;
     };
@@ -1767,6 +1767,40 @@ static void testTakes() {
     n = begin(5);   // an export writes through the same file: the take is finished first
     CHECK(board::card.takeSome() == Keep::More && board::card.exportOpen("Song", "x.wav") && !board::card.takeGoes());
     CHECK(whole("Sample/REC/PAPER TAKE 4.wav", 5, there) && there && !board::card.exportClose(false));
+
+    // The write fails after a song named the file: takes of its song and of another in between change nothing for it.
+    comes(true);
+    n = begin(6, "PAPER");
+    CHECK(board::card.takeSome() == Keep::More && !strcmp(lib->items[n].path, "REC/PAPER TAKE 1.wav"));
+    pin(false);
+    loopFor(200);
+    CHECK(board::card.takeSome() == Keep::Failed);
+    pin(true);
+    CHECK(loopFor(200) == 1);
+    const int tin = begin(7, "TIN"), paper = begin(8, "PAPER");
+    CHECK(board::card.keepLateTakes(*lib) == 0 && !strcmp(lib->items[tin].path, "REC/TIN TAKE 1.wav") &&
+          !strcmp(lib->items[paper].path, "REC/PAPER TAKE 2.wav") &&
+          !strcmp(lib->items[n].path, "REC/PAPER TAKE 1.wav"));
+    CHECK(whole("Sample/REC/PAPER TAKE 1.wav", 6, there) && there);
+
+    // after 9999 a free number is taken
+    comes(true);
+    const auto lists = [&](const char* name, const char* path) {
+        SampleItem& it = lib->items[lib->count++];
+        it = {};
+        strcpy(it.name, name);
+        it.path = path;
+    };
+    lists("PAPER TAKE 9999", "REC/PAPER TAKE 9999.wav");
+    n = begin(9, "PAPER");
+    CHECK(board::card.keepLateTakes(*lib) == 0 && !strcmp(lib->items[n].path, "REC/PAPER TAKE 1.wav"));
+
+    // a song called UNSAVED, with no room for paths: a take that has its file is not a late one
+    comes(true);
+    n = begin(10, "UNSAVED");
+    CHECK(board::card.keepLateTakes(*lib) == 0 && !strcmp(lib->items[n].name, "UNSAVED TAKE 1"));
+    lib->items[n].path = nullptr;
+    CHECK(!board::card.hasLateTakes(*lib));
     CHECK(problems(true) == 0);
 }
 

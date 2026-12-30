@@ -75,6 +75,12 @@ int main() {
             has(name);
         ok(next("PAPER KITE") == "PAPER TAKE 10", "past the highest: " + next("PAPER KITE"));
         ok(next("PAPER", 30) == "PAPER TAKE 31" && next("TIN") == "TIN TAKE 41", "each word counts for itself");
+        ok(lib.takeName("PAPER", -1, 30, n, 5) == 5 && lib.takeName("PAPER", -1, 30, n, 9) == 31,
+           "its own number again");
+        has("PAPER TAKE 9999");
+        has("PAPER TAKE 1");
+        ok(next("PAPER") == "PAPER TAKE 3" && next("PAPER", 3) == "PAPER TAKE 4" && !lib.takeName("PAPER", -1, 9999, n),
+           "after 9999, one that is free: " + next("PAPER"));
         ok(next("BLACKBIRDS AT NOON") == "BLACKBIR TAKE 1" && next("A/B*?") == "A-B-- TAKE 1" && next("") == "TAKE 1",
            "any song's name makes a file's name: " + next("A/B*?"));
     }

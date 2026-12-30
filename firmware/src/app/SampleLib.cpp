@@ -169,7 +169,7 @@ void SampleLib::nameOf(const char* file, char (&out)[kSampleNameLen]) {
     out[kHead + 1 + k] = 0;
 }
 
-int SampleLib::takeName(const char* song, int but, int above, char (&out)[kSampleNameLen]) const {
+int SampleLib::takeName(const char* song, int but, int above, char (&out)[kSampleNameLen], int want) const {
     constexpr int kWord = 8;   // with four digits a file name of 18, which nameOf leaves whole
     int n = 0;
     for (; n < kWord && song[n] && song[n] != ' '; ++n) {
@@ -180,17 +180,30 @@ int SampleLib::takeName(const char* song, int but, int above, char (&out)[kSampl
     if (n) out[n++] = ' ';
     memcpy(out + n, "TAKE ", 5);
     n += 5;
-    int top = above;
-    for (int i = 0; i < count; ++i) {
+    constexpr int kLast = 9999;
+    const auto numberOf = [&](int i) {   // 0: not one of these
         const char* at = items[i].name;
-        if (i == but || strncasecmp(at, out, (size_t)n)) continue;
+        if (i == but || strncasecmp(at, out, (size_t)n)) return 0;
         const size_t digits = strspn(at + n, "0123456789");
-        if (digits && digits <= 4 && !at[(size_t)n + digits]) top = atoi(at + n) > top ? atoi(at + n) : top;
+        return digits && digits <= 4 && !at[(size_t)n + digits] ? atoi(at + n) : 0;
+    };
+    const auto taken = [&](int number) {
+        for (int i = 0; i < count; ++i)
+            if (numberOf(i) == number) return true;
+        return false;
+    };
+    int number = want;
+    if (!want || taken(want)) {
+        number = above;
+        for (int i = 0; i < count; ++i) number = numberOf(i) > number ? numberOf(i) : number;
+        if (++number > kLast)
+            for (number = above + 1; number <= kLast && taken(number);) ++number;
+        if (number > kLast) return 0;
     }
-    Str<12> number;
-    number.num(top + 1);
-    strcpy(out + n, number.c_str());
-    return top + 1;
+    Str<12> digits;
+    digits.num(number);
+    strcpy(out + n, digits.c_str());
+    return number;
 }
 
 int SampleLib::whole(const char* key) const {
