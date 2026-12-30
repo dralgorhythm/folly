@@ -201,12 +201,16 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
                 inRange(so.engine, v, nd);
                 for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);
                 scene(cv, in, kPartHex[ui.part()]);
+                const bool picks = pages[enginePageOf(page)].group == engines::Group::Body;   // the knobs are here
                 if (f.heard.bench && f.heard.bench->cancels())
-                    note(cv, "LEFT AND RIGHT CANCEL OUT: " GLYPH_SHIFT " + " GLYPH_REC ", INPUT PICKS ONE");
+                    note(cv,
+                         picks ? "LEFT AND RIGHT CANCEL OUT: INPUT PICKS ONE"
+                               : "LEFT AND RIGHT CANCEL OUT: BODY, INPUT PICKS ONE");
                 else if (f.heard.bench && !f.heard.bench->heard()) {
                     Text t;
                     nothingFrom(t, ui.project());
-                    note(cv, t.add(": " GLYPH_SHIFT " + " GLYPH_REC " PICKS WHAT LIVE HEARS").c_str());
+                    if (!picks) t.add(": BODY PICKS WHAT LIVE HEARS");
+                    note(cv, t.c_str());
                 }
                 drawNeeds(cv, waits, kPartHex[ui.part()]);
                 return;

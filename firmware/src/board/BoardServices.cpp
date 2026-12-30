@@ -278,7 +278,6 @@ class BoardServices : public app::Services {
         if (recorder.state() != audio::Recorder::Done) return -1;
         size_t room = 0;
         recorder.fromTheTop(board::card.lendPool(room));
-        showBusy(app::Toast::Saving);
         const int n = board::card.keepRecording(*samples, recorder.frames(), (uint32_t)AUDIO_SAMPLE_RATE);
         recorder.clear();
         board::card.endLend();
@@ -376,6 +375,7 @@ class BoardServices : public app::Services {
         return !gKeep.whole;
     }
     bool keepsPlaying() override { return ownSong() && !rendering && board::card.mounted(); }
+    bool takeGoes() override { return board::card.takeGoes(); }
     bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override {
         gKeep.inPlayPass = true;
         gKeep.atStop = false;

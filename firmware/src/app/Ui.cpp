@@ -96,7 +96,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
     c = Cell();
     if (bd.id == B::Table) {
         bindDescribe(bindDesc(bd.bd), bindCtx(bd), c);
-        if (ps.lockOn && ps.mode == Mode::Mixer) {
+        if (ps.lockOn && (ps.mode == Mode::Mixer || ps.mode == Mode::Sound)) {
             c.dis = true;
             c.why = Toast::SetupNotLockable;
         }
@@ -2407,10 +2407,15 @@ void Ui::lookUnsaved(uint32_t now) {
     dirty();
 }
 
+void Ui::takeFailed() {
+    if (const ToastMsg why = recSess_.saveNote()) say(why);
+    keepAgain();   // it has another name now
+}
+
 void Ui::keepWork(uint32_t now) {
     // a recorder waiting for a sound does not count: it may wait all evening
-    const bool open =
-        temp_.byHand() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state == REC_TAKING;
+    const bool open = temp_.byHand() || tempPending(tp_.temp) || kitPending(tp_.kit) ||
+        recSess_.status().state == REC_TAKING || card_.takeGoes();
     if (tp_.playing || open) {
         if (!open) keepPlaying(now);
         keepDue_ = true;

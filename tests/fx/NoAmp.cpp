@@ -5,6 +5,8 @@
 namespace fx {
 __attribute__((weak)) void FxAmp::set(const AmpSettings&) {}
 __attribute__((weak)) void FxAmp::reset() {}
+__attribute__((weak)) void FxAmp::quiet() {}
+__attribute__((weak)) void FxAmp::run(bool) {}
 __attribute__((weak)) void FxAmp::begin(const AmpSettings&) {}
 __attribute__((weak)) void FxAmp::process(float*, float*, int) {}
 __attribute__((weak)) bool FxAmp::process(const float*, const float*, float*, float*, int, float&) { return false; }

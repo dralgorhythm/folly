@@ -1470,13 +1470,13 @@ DBOY_COLD void Instrument::takeMidi() {
     }
 }
 
-void Instrument::clearFx() {
+void Instrument::clearFx(bool sameSong) {
     fxHoldReq_ = 1;
     // the audio interrupt answers at its next block (< 1 ms); with nothing rendering the spin runs out
     for (uint32_t spin = 0; !fxHoldAck_ && spin < 4000000u; ++spin) __atomic_signal_fence(__ATOMIC_SEQ_CST);
     // before the lines are emptied, or the last song's settings take them back
     for (int l = 0; l < kSounds; ++l) setLaneFx(l, pj_->sounds[l].slots);
-    fx_.clear();
+    fx_.clear(sameSong);
     limit_.reset();
     fxHoldReq_ = 0;
 }
@@ -2379,6 +2379,7 @@ void Instrument::render(float* left, float* right, int frames) {
         fx_.flatStrips(rests >> app::OFF_EQ & 1);
         if (tp_->knobs.touched) res_.lookFx();   // a kit or a song landed inside this block
         const app::FxSettings& fx = res_.fx();
+        if (fxRuns_ != (tp_->playing != 0)) fx_.run(fxRuns_ = !fxRuns_);
         if (fx_.lanes().timed()) placeFx(frames);
         fx_.setKey(pj_->key, pj_->scale);
         const bool laid = fx_.apply(fx, bpm(), res_.made());
