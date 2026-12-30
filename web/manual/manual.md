@@ -967,7 +967,7 @@ To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at
 Press {{key:SHIFT}} + {{key:PROJECTS}} and go to the first of its three pages. {{key:FACE ON}} goes to the next.
 
 - `CABLES`: how the sockets are used, the same for every song.
-- `LANES`: what plays the lane on screen, on the left, and where it sends its notes, on the right. Saved with the song.
+- `LANES`: what plays the lane on screen (left) and where it sends its notes (right). Saved with the song.
 - `TAUGHT`: the controllers you have taught a knob.
 
 A wire with nothing moving on it gets no signal. Bright runs are a clock, a small amber light is a note. The lamp burns at whoever leads: on a pole, or under the roof when Folly keeps its own time.
@@ -976,7 +976,7 @@ A wire with nothing moving on it gets no signal. Bright runs are a clock, a smal
 {{shot:project-midi|LANES: what comes in for each lane, and where it goes out.}}
 {{knobs:MIDI/LANES}}
 
-On `CABLES`, {{key:UNDO}} takes back your last turn, and {{key:CLEAR}} held with {{key:OK}}, twice, sets every socket as it was on the first day. Hold {{key:KNOBS}} there for `SCREEN`, how bright the screen is, and `KEY LIGHTS`, which can go to `DIM`. The instrument remembers both.
+On `CABLES`, {{key:UNDO}} takes back your last turn, and {{key:CLEAR}} held with {{key:OK}}, twice, sets every socket as on the first day. Hold {{key:KNOBS}} for `SCREEN`, its brightness, `KEY LIGHTS`, which can `DIM`, and `PHONES`, how loud the headphones are beside `LINE OUT`. Folly remembers all three.
 
 ### Play Folly from a keyboard
 Plug it in, and it plays the lane on screen, whatever channel it sends on, and pads on channel 10 play the drums.
