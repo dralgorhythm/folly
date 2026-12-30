@@ -498,8 +498,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint16_t lastBarPos_ = 0;   // a fall is a bar line
     bool barPosValid_ = false;
     void updateMovers(int frames);
-    void hearLanes(int frames);   // only with useFx_: a lane needs its own buffer
-    uint16_t guides() const;   // the lanes whose loudness is wanted
+    void hearLanes(int frames);
+    void findGuides(bool any);   // lanes whose loudness a mover wants
     bool guides(int p) const;   // a stem's lane or the mix follows how loud it is
     void readForMovers(MoverHost::Block& b, int frames);
     void updateMixMovers(MoverHost::Block& b);

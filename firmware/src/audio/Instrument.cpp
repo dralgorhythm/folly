@@ -1801,6 +1801,26 @@ DBOY_COLD void Instrument::choke(int p, int group) {
     }
 }
 
+DBOY_COLD void Instrument::findGuides(bool any) {
+    uint32_t bits = any ? loudLanes(pj_->mixMovers) : 0;
+    for (uint32_t t = any ? movable_ : 0; t; t &= t - 1) bits |= loudLanes(sound(__builtin_ctz(t)).movers);
+    loudFrom_ = (uint16_t)bits;
+}
+
+// Before the fader, PUMP and the lane's own effects.
+DBOY_COLD void Instrument::hearLanes(int frames) {
+    if (!useFx_) return;   // a lane has its own buffer only there
+    for (uint32_t t = loudFrom_; t; t &= t - 1) {
+        const int p = __builtin_ctz(t);
+        movers_.loud(p, sounding_ & t & -t ? loudnessOf(outL_[p], outR_[p], frames) : 0.0f);
+        // a stem: it played only to be heard here
+        if (onlyLane_ < 0 || p == onlyLane_ || (p == duckSource_ && fx_.unheard())) continue;
+        memset(outL_[p], 0, (size_t)frames * sizeof(float));
+        memset(outR_[p], 0, (size_t)frames * sizeof(float));
+        sounding_ &= ~(t & -t);
+    }
+}
+
 DBOY_COLD bool Instrument::guides(int p) const {
     return onlyLane_ >= 0 && (loudLanes(sound(onlyLane_).movers) | loudLanes(pj_->mixMovers)) >> p & 1;
 }
@@ -2485,7 +2505,7 @@ void Instrument::render(float* left, float* right, int frames) {
     const uint32_t cSmp = cyclesFn_ ? cyclesFn_() : 0;
     if (leaving_) keepLast(frames);
     renderSamplers(frames);
-    if (loudFrom_ && useFx) hearLanes(frames);
+    if (loudFrom_) hearLanes(frames);
     tapped_ = false;
     if (heard >= 0 && useFx) tapLane(heard, left, right, frames);
     if (cyclesFn_) sec_.sampler += (uint32_t)(cyclesFn_() - cSmp);

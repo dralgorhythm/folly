@@ -103,29 +103,10 @@ void Instrument::updateMovers(int frames) {
         have = true;
         updateMixMovers(b);
     }
-    loudFrom_ = have ? guides() : 0;
+    findGuides(have);
     movers_.heard();
     barPosValid_ = have;
     if (have) lastBarPos_ = b.zero[0];
-}
-
-__attribute__((noinline)) uint16_t Instrument::guides() const {   // not in ITCM
-    uint32_t bits = loudLanes(pj_->mixMovers);
-    for (uint32_t t = movable_; t; t &= t - 1) bits |= loudLanes(sound(__builtin_ctz(t)).movers);
-    return (uint16_t)bits;
-}
-
-// Before the fader, PUMP and the lane's own effects.
-void Instrument::hearLanes(int frames) {
-    for (uint32_t t = loudFrom_; t; t &= t - 1) {
-        const int p = __builtin_ctz(t);
-        movers_.loud(p, sounding_ & t & -t ? loudnessOf(outL_[p], outR_[p], frames) : 0.0f);
-        // a stem: it played only to be heard here
-        if (onlyLane_ < 0 || p == onlyLane_ || (p == duckSource_ && fx_.unheard())) continue;
-        memset(outL_[p], 0, (size_t)frames * sizeof(float));
-        memset(outR_[p], 0, (size_t)frames * sizeof(float));
-        sounding_ &= ~(t & -t);
-    }
 }
 
 }   // namespace audio
