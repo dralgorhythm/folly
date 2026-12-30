@@ -459,18 +459,19 @@ static std::string euStr(int n, int k, int r) {
 }
 
 // app/EventQueue.h against a plain sorted list
+template <int kNear>
 static void testEventQueue() {
     struct E {
         uint64_t at;
         uint32_t seq;
         int id;
     };
-    static EventQueue<E, 16> q;
+    using Queue = EventQueue<E, 16, kNear>;
+    static Queue q;
     std::vector<E> ref;
     auto place = [&](const E& e) {
-        ref.insert(std::upper_bound(ref.begin(), ref.end(), e,
-                                    [](const E& a, const E& b) { return EventQueue<E, 16>::before(a, b); }),
-                   e);
+        ref.insert(
+            std::upper_bound(ref.begin(), ref.end(), e, [](const E& a, const E& b) { return Queue::before(a, b); }), e);
     };
     uint32_t r = 12345, seq = 0;
     int id = 0;
@@ -479,21 +480,21 @@ static void testEventQueue() {
         r = r * 1664525u + 1013904223u;
         const int op = (int)(r >> 28);
         if (op < 7 && !q.full()) {   // times collide often, to work the tie order
-            const uint8_t slot = q.take();
-            q[slot] = E{(r >> 8) % 12, 0, id++};
-            q.enter(slot);
-            place(E{q[slot].at, seq++, q[slot].id});
+            E* const e = q.take();
+            *e = E{(r >> 8) % 12, 0, id++};
+            q.enter(e);
+            place(E{e->at, seq++, e->id});
         } else if (op < 11 && q.count() > 0) {
             same = same && q.top().id == ref.front().id;
-            const uint8_t slot = q.pop();
-            same = same && q[slot].id == ref.front().id;
+            E* const e = q.pop();
+            same = same && e->id == ref.front().id;
             ref.erase(ref.begin());
-            if (op == 10) {   // a start becoming its own end: the same slot, entered again as the newest
-                q[slot].at += 3;
-                q.enter(slot);
-                place(E{q[slot].at, seq++, q[slot].id});
+            if (op == 10) {   // a start becoming its own end: the same event, entered again as the newest
+                e->at += 3;
+                q.enter(e);
+                place(E{e->at, seq++, e->id});
             } else {
-                q.give(slot);
+                q.give(e);
             }
         } else if (op < 13 && q.count() > 0) {   // a full queue's drop: any heap position
             const int i = (int)((r >> 4) % (uint32_t)q.count());
@@ -510,33 +511,33 @@ static void testEventQueue() {
                 place(e);
             }
         } else if (op == 14) {   // STOP: some kept, renumbered in heap order
-            uint8_t keep[16];
-            int k = 0;
-            std::vector<E> old;
-            old.swap(ref);
-            for (int i = 0, c = q.count(); i < c; ++i) {
-                const uint8_t slot = q.slotAt(i);
-                if (q[slot].id & 1) keep[k++] = slot;
-                else q.give(slot);
-            }
-            q.unheap();
-            for (int i = 0; i < k; ++i) {
-                q.enter(keep[i]);
-                place(E{q[keep[i]].at, seq++, q[keep[i]].id});
-            }
+            ref.clear();
+            q.sift([&](E& e) {
+                if (!(e.id & 1)) return false;
+                e.at /= 2;
+                place(E{e.at, seq++, e.id});
+                return true;
+            });
         }
         same = same && q.count() == (int)ref.size() && (ref.empty() || q.top().id == ref.front().id);
         bounded = bounded && q.count() <= 16;
     }
     while (q.count() > 0) {
-        const uint8_t slot = q.pop();
-        same = same && q[slot].id == ref.front().id;
+        E* const e = q.pop();
+        same = same && e->id == ref.front().id;
         ref.erase(ref.begin());
-        q.give(slot);
+        q.give(e);
     }
     ok(same && ref.empty(),
        "the event queue gives events back by time, equal times in the order they went in, through pushes, drops, retimes and STOP");
-    ok(bounded && id > 16 * 100, "its slots are reused: far more events went through than it holds");
+    ok(bounded && id > 16 * 100, "its events are reused: far more events went through than it holds");
+    // after a burst that used every event, a few take the near ones again
+    std::vector<E*> all;
+    for (int i = 0; i < 16; ++i) all.push_back(q.take());
+    for (int i = 0; i < 16; ++i) q.give(all[(size_t)(i * 7 % 16)]);
+    bool near = true;
+    for (int i = 0; i < kNear; ++i) near = near && q.isNear(q.take());
+    ok(near, "an event in fast memory is used before one that isn't");
 }
 
 // The song row plays (app/Row.h): slot by slot, changes on their steps, to its end or round again.
@@ -13339,7 +13340,8 @@ int main() {
     testCounterDiceAndTicks();
     testLaneTrack();
     testLaneKeysPlay();
-    testEventQueue();
+    testEventQueue<16>();
+    testEventQueue<5>();
     testRowPlays();
     testRowFace();
     testTableFace();

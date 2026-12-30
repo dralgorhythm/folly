@@ -46,6 +46,8 @@ struct Sink : app::NoteSink {
     void noteOff(int, int32_t, int) override {}
 };
 
+int gWaits = 0;   // events in the sequencer's queue, at most, in all that play() played
+
 // `card` lands on the first bar line or on bar line `at`; `fill` holds FILL for the second bar.
 Sink play(app::Project& pj, int bpm, uint16_t card = app::kNoCard, int bars = kBars, int at = 0, bool fill = false) {
     app::Transport tp;
@@ -69,6 +71,7 @@ Sink play(app::Project& pj, int bpm, uint16_t card = app::kNoCard, int bars = kB
         if (fill && now(2 * bar)) hold(app::FH_NONE);
         sink.block = (int)f;
         seq.process(32, (uint32_t)(f * 1000 / kRate));
+        gWaits = std::max(gWaits, seq.pending());
     }
     return sink;
 }
@@ -468,6 +471,8 @@ int main() {
     int reached = 0;
     for (int i = 0; i < kDeckCards; ++i) reached += dealt[i];
     CHECK(owns >= 1, "a Starter shows chords of their own: %d do", owns);
+    CHECK(gWaits <= cap::kEventsNear, "%d events wait at once, %d places are in fast memory", gWaits, cap::kEventsNear);
+    printf("starters: at most %d events wait at once\n", gWaits);
     printf("starters: their hands reach %d of the deck's %d Dares and Moves\n", reached, kDeckCards - kStarterCount);
     CHECK(phraseLanes > 0, "some Starter names a phrase");
     printf("starters: worst kit %.2f of %d voice units\n", worst, kVoiceBudget);

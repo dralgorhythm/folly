@@ -13,7 +13,7 @@ For each region (`tools/mem_ratchet.py`), `delta` is the used bytes minus the ba
 4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` fails when a function in that list is
    not at an ITCM address: a renamed one would leave with every count unchanged.
 
-Samples' room, at least: 5029 KB
+Samples' room, at least: 5010 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -25,10 +25,10 @@ at once (4.3 MB: the one that plays, the next slot's, the waiting song's).
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
 | FLASH | 20480 | 8192 | Keeps a card build linking: `DBOY_BOARD_SESSION` with `DBOY_SEQ_CYCLES` needs 13.6 KB more than a player's build (counted 2026-12-26), and the rest is for a card's new runs (`tools/staged_build.sh` fails under 1 KB). Within 10 KB of the floor, a PR that adds flash trims the same, unless the integrator signs off. |
-| RAM_D1 | 8192 | 30720 | Above the floor lies code of the sound's (`platform/d1_code.ld`), which flash then holds packed, at about half. When something needs the room more, take a file out of that list; RAM_D3's row says what that costs the samples. `app::Sequencer` (29 KB) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the tables that name each knob, engine, effect and World (`.tables`, 20 KB), which flash holds packed. What pages remember between pictures (27 KB) lies in SDRAM instead (`.sdram_bss`): at most 0.1 ms a picture (modelled, 47 pages), and so do the notes of the card's and the log's code and the card's open files (9 KB) and what the screen's tiles showed (3 KB), which only the main loop reads. CHORUS's memory (16 KB) lies in SDRAM too: it is read and written in a row, a few lines of the cache a block. So does the picture's list (48 KB, `main.cpp`): 0.16 ms (modelled, 65 pages) |
+| RAM_D1 | 8192 | 30720 | Above the floor lies code of the sound's (`platform/d1_code.ld`), which flash then holds packed, at about half. When something needs the room more, take a file out of that list; RAM_D3's row says what that costs the samples. `app::Sequencer` (13 KB) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the tables that name each knob, engine, effect and World (`.tables`, 20 KB), which flash holds packed. What pages remember between pictures (27 KB) lies in SDRAM instead (`.sdram_bss`): at most 0.1 ms a picture (modelled, 47 pages), and so do the notes of the card's and the log's code and the card's open files (9 KB) and what the screen's tiles showed (3 KB), which only the main loop reads. CHORUS's memory (16 KB) lies in SDRAM too: it is read and written in a row, a few lines of the cache a block. So does the picture's list (48 KB, `main.cpp`): 0.16 ms (modelled, 65 pages) |
 | DTCMRAM | 8192 | 4096 | `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember), `app::Transport` (3 KB) and the 16 KB stack |
 | RAM_D2 | - | - | PRISM's, FM's and SPRING's code (`platform/d2_code.ld`): what they grow by must fit in what is left. In a build with `DBOY_DEBUG_HOOK` the debug mailbox (19.3 KB) instead |
-| RAM_D3 | - | - | its first 2 KB are not cached, for transfers. The rest: the code of COLOUR, TAPE and three Worlds (13.8 of 14 KB, `platform/d3_code.ld`). What is copied on stands 3.4 KB over a step of 16 KB, so taking more than that out of ITCM and RAM_D1 to D3 costs the samples 16 KB, and `tools/sample_room.py` fails |
+| RAM_D3 | - | - | its first 2 KB are not cached, for transfers. The rest: the code of COLOUR, TAPE and three Worlds (13.8 of 14 KB, `platform/d3_code.ld`). What is copied on stands 6.1 KB over a step of 16 KB, so taking more than that out of ITCM and RAM_D1 to D3 costs the samples 16 KB, and `tools/sample_room.py` fails |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
 What takes SDRAM, each once at start-up (the heap never frees and is sealed after it, `memory/SdramHeap.h`); the samples' room gates the sum:
@@ -37,6 +37,7 @@ What takes SDRAM, each once at start-up (the heap never frees and is sealed afte
 - The song that waits for its bar line, then the one that left (`app/SongSwap.h`): one `Project`, 167 KB.
 - The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB, whether or not a song uses them.
 - What the sound pages read (`fx/lane/LaneScope.h`): 45 KB.
+- The sequencer's events past the first 50 (`cap::kEventsNear`, `app/EventQueue.h`): 19 KB, which only a burst reaches.
 - What the card's check and the MIDI export work in, by turns (`app/Workroom.h`): 384 KB. A search for slices and the export too: 32 KB.
 - What FX and SOUNDS keep of the steps' locks they pass (`app/HeldLocks.h`): 64 KB, as many as sixteen full Grounds hold.
 - What is unpacked at start-up (`memory/Packed.h`), at the end of the SDRAM: `PACKED_BYTES` in `firmware/CMakeLists.txt`.
@@ -257,16 +258,16 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.grain.shed | 11471 | the same after both shed steps |
 | engine.modal | 6047 | TOM, twelve modes, struck every 8 blocks |
 | engine.modal.bend | 5937 | BELL, its pitch moving every block |
-| seq.block | 393 | the sequencer alone on the stress scene: the mean |
-| seq.step | 16466 | that run's worst block: ten lanes step and queue |
-| seq.step.fill | 27554 | the same with FILL held: ten lanes accent and roll |
-| seq.step.fill.scale | 27950 | seq.step.fill with a SCALE on |
-| seq.step.fill.chord | 30661 | seq.step.fill, every lane on FOLLOWS CHORD under another chord |
+| seq.block | 379 | the sequencer alone on the stress scene: the mean |
+| seq.step | 15662 | that run's worst block: ten lanes step and queue |
+| seq.step.fill | 26430 | the same with FILL held: ten lanes accent and roll |
+| seq.step.fill.scale | 26820 | seq.step.fill with a SCALE on |
+| seq.step.fill.chord | 29528 | seq.step.fill, every lane on FOLLOWS CHORD under another chord |
 | seq.step.thin | 20608 | seq.step with THIN at half on ten lanes |
-| seq.step.fill.thin | 29999 | the same with FILL held |
+| seq.step.fill.thin | 28901 | the same with FILL held |
 | seq.step.ride | 18148 | seq.step with ten lanes aboard SWITCHYARD |
-| seq.step.ride.fill | 26014 | seq.step.fill with ten lanes aboard |
-| seq.ride.again | 29931 | a door held after a step's line: the step again |
+| seq.step.ride.fill | 25198 | seq.step.fill with ten lanes aboard |
+| seq.ride.again | 28065 | a door held after a step's line: the step again |
 | stress.step | 144547 | the whole instrument's worst block, locked patches built ahead |
 | stress.first | 154863 | the first block of a fresh instrument, with no warm-up |
 | stress.mix | 150816 | the full mix from PLAY with AMP, CHORUS, REVERB and COMP |

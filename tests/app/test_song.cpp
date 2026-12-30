@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#define HEAP_SEAL_COUNTS
 #include "HostServices.h"
 #include "LaneEd.h"
 #include "SaveTo.h"
@@ -323,6 +324,13 @@ static void testSongLeaves() {
         } o;
         ok(writeSongMidi(*r.pj, kRowSong, r.lib.get(), o) && o.n && same(r, *was),
            "a MIDI file of the song leaves the project as it was");
+        midiExportInit();
+        gLateAllocs = 0;
+        {
+            const HeapSealed s;
+            writeSongMidi(*r.pj, kRowSong, r.lib.get(), o);
+        }
+        ok(!gLateAllocs, "a MIDI file is made without new memory: the board has none after its start");
     }
 }
 
