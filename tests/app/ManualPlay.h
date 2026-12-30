@@ -19,6 +19,7 @@
 #include "app/RowEdit.h"
 #include "app/Slides.h"
 #include "app/modes/Views.h"
+#include "app/Workroom.h"
 #include "engines/Live.h"
 #include "midi/ControlMap.h"
 #include "app/Deck.h"
@@ -94,6 +95,7 @@ class Reader : public Rig {
             if (c.id == chapter) ch_ = &c;
         ok(ch_ != nullptr, "the manual has a chapter " + id_);
         if (ch_) ch_->played = true;
+        app::workroom();
         tp.kit.staged = &staged_;   // (as main() does at start-up)
         tp.songKit.home = &yours_;
         tp.song.other = &other_;
@@ -384,7 +386,7 @@ void readPanel() {
     r.press("MOD");
     r.is(r.ui->place() == Place::Colour, "the same key again: the page before it");
     r.press("HOME");
-    r.at("If you only need a page for a moment");
+    r.at("For a moment on a page");
     for (const char* page : {"MIX", "WORLD", "STEPS", "NOTES", "EXCITE", "BODY", "COLOUR"}) {
         r.hold(page);
         r.wait(400);
@@ -561,7 +563,7 @@ void readPanel() {
     r.press("UNDO");
     r.press("STEPS");
     r.press("HOME");
-    r.at("To put a knob of a sound");
+    r.at("held while you turn puts a knob");
     r.press("COLOUR");
     r.turn("DRIVE", 9);
     r.hold("CLEAR");
@@ -1443,7 +1445,7 @@ void readHome() {
     r.with("SHIFT", "CLEAR");
     r.is(!r.hits(1) && !r.hits(2) && !memcmp(&kick, &r.pj->sounds[0], sizeof kick),
          "twice, and it is empty; the sounds stay");
-    r.at("Go to the break, hold {{key:FILL}}");
+    r.at("In some Starters, Ground 2 lifts");
     r.hold("HOME");
     r.lane(3);
     r.letGo("HOME");
@@ -1643,7 +1645,7 @@ void readStep() {
     r.press("REC");
     r.press("STOP");
     r.is(!r.ui->recWaits() && !r.ui->stepRecording(), "STOP ends it too");
-    r.at("For just a few hits");
+    r.at("For a few hits, hold {{key:REC}}");
     r.press("REC");
     r.is(r.ui->recWaits(), "stopped, it waits for PLAY");
     r.press("PLAY");
@@ -2527,6 +2529,39 @@ void readSounds() {
     r.wait(300);
     r.is(memcmp(&kick, &r.pj->sounds[0], sizeof kick), "a kit, on the bar");
     r.press("STOP");
+    r.at("left past `KITS` for `FILES`");
+    r.sv.lib = r.lib;
+    r.sv.moreFiles = {"DRUMS/a.txt", "DRUMS/Thud.wav"};
+    static char paths[256];
+    r.lib->pathRoom = [](int bytes) { return bytes <= (int)sizeof paths ? paths : nullptr; };
+    r.press("HOME");
+    r.press("SOUNDS");
+    r.turnTo("ENGINE", "FILES", -1);
+    r.wait(100);
+    const Dig& files = r.ui->browse().dig();
+    const auto findKind = [&](FileKind k) {
+        for (int i = 0; i < files.count() && files.kind(r.ui->browseIdx()) != k; ++i) r.turn("SCROLL", 1);
+        return files.kind(r.ui->browseIdx()) == k;
+    };
+    r.is(findKind(FileKind::Folder), "the card's folders");
+    r.press("OK");
+    r.wait(100);
+    r.turn("SCROLL", 1);
+    r.is(*files.folder(), "OK opens one");
+    r.wait(400);
+    r.turn("FOLDER", -1);
+    r.wait(400);
+    r.is(!*files.folder(), "FOLDER to the left goes up");
+    r.turn("FOLDER", 1);
+    r.wait(100);
+    r.is(*files.folder(), "and to the right goes in");
+    r.is(findKind(FileKind::Wav), "a WAV in it");
+    r.wait(400);
+    r.is(files.heard() >= 0, "stop on a WAV to hear it");
+    r.press("OK");
+    r.is(r.ui->isSamplerPart(r.ui->curSound()), "a WAV on a synth lane");
+    r.press("UNDO");
+    r.press("HOME");
     r.at("**A sound**");
     r.press("BODY");
     r.marked("PRINT");
