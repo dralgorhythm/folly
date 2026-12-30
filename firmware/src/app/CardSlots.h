@@ -137,6 +137,7 @@ class CardSlots {
     }
     void lookForLeft(int i) {
         info_[i].left = has_[i] && card_.hasLeft(i, info_[i].save);
+        toCount_ |= 1u << i;   // it may be another of the slot's songs that comes next
         toRead_ &= ~(1u << i);
     }
 
