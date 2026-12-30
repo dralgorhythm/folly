@@ -148,7 +148,7 @@ int SampleLib::find(const char* key) const {
 
 void SampleLib::nameOf(const char* file, char (&out)[kSampleNameLen]) {
     constexpr int kHead = 8, kTail = 8;   // together what a knob's cell shows
-    const int n = (int)strlen(file) - 4;
+    const int all = (int)strlen(file), n = all < 4 ? all : all - 4;   // a damaged song's may have no .wav
     if (n < kSampleNameLen) {
         memcpy(out, file, (size_t)n);
         out[n] = 0;
