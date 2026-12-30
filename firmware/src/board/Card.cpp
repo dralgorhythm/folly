@@ -2,6 +2,7 @@
 #include "core/capacity/Phrases.h"
 #include "core/capacity/Screen.h"
 #include "board/Card.h"
+#include "board/Session.h"
 #include "gfx/Cast.h"
 
 #include "app/FactoryPhrases.h"
@@ -20,6 +21,7 @@
 #include "gfx/Canvas.h"
 #include "main.h"
 #include "memory/SdramHeap.h"
+#include "perf/CycleCounter.h"
 #include "sdmmc.h"
 #include "storage/CardCheck.h"
 #include "storage/Wav.h"
@@ -322,6 +324,26 @@ void ioWav(uint32_t t0, uint32_t frames, bool whole) {   // one pass
     gIo.wavFrames += frames;
     gIo.wavMs += HAL_GetTick() - t0;
 }
+// One call, from here to the end of its scope
+class Timed {
+   public:
+    explicit Timed(CardCall c) : call_(c), at_(cycles()) {}
+    ~Timed() {
+        if (kBoardSessions) Card::called(call_, (cycles() - at_) / (SystemCoreClock / 1000000u));
+    }
+    Timed(const Timed&) = delete;
+
+   private:
+    static uint32_t cycles() {
+#if defined(__arm__)
+        return kBoardSessions ? perf::cycles() : 0;
+#else
+        return 0;   // the host only counts: its SD model steps with every HAL_GetTick
+#endif
+    }
+    CardCall call_;
+    uint32_t at_;
+};
 storage::CardCheck gCheck;
 CardSectors gCheckDisk;
 uint8_t* gCheckMap = nullptr;   // app/Workroom.h
@@ -353,6 +375,14 @@ bool checkGoesOn(uint32_t reads) {
 }   // namespace
 
 const Card::IoStats& Card::io() { return gIo; }
+void Card::callsAnew() {
+    for (IoStats::Call& c : gIo.calls) c = {};
+}
+void Card::called(CardCall c, uint32_t us) {
+    IoStats::Call& of = gIo.calls[(int)c];
+    ++of.n;
+    if (us > of.mostUs) of.mostUs = us;
+}
 uint8_t* Card::piece() { return gBuf; }
 
 const char* Card::checkAgain() {
@@ -998,6 +1028,7 @@ bool tagged(const char* file) {
 }   // namespace
 
 app::FilesRead Card::copySome(const char* from, const char* to, int& done) {
+    const Timed timed(CardCall::Copies);
     using app::FilesRead;
     const auto ends = [&](FilesRead r) {
         if (r != FilesRead::Whole) stopCopy();
@@ -2525,6 +2556,7 @@ bool Card::slotInfo(int slot, SlotInfo& out, app::Which which) {
 }
 
 app::SongTold Card::songTells(int slot, bool left, const SampleLib& lib) {
+    const Timed timed(CardCall::Tells);
     SlotFile f[2];
     if (left) slot += kLeftSlots;
     const int which = mounted() && lookBoth(slot, f) ? newest(f) : -1;
@@ -2927,11 +2959,13 @@ bool Card::newFolder(app::Str<48>& path) {
 }
 void Card::dropFolder(const char* path) { f_unlink(path); }
 bool Card::writeSong(const char* path, const Project& pj, const SampleLib& lib) {
+    const Timed timed(CardCall::Writes);
     if (!beginWrite() || !gCheckMap) return false;
     const uint32_t bytes = encodeProject(pj, gCheckMap, kSongRoom - (uint32_t)sizeof(SlotMark), &lib);
     return bytes && putSong(path, markFor(1, bytes, crc32(gCheckMap, bytes)));
 }
 app::SongFile Card::openSong(const char* path) {
+    const Timed timed(CardCall::Opens);
     char was[sizeof gSongFile];
     strcpy(was, gSongFile);
     if (strlen(path) >= sizeof gSongFile) return app::SongFile::None;
@@ -3004,6 +3038,7 @@ app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first
     return SongRead::More;
 }
 app::SongRead Card::readSong(int slot, app::Which which, Project& into, SampleLib& lib, int& missing, bool first) {
+    const Timed timed(CardCall::Opens);
     const bool left = which == app::Which::Left;
     if (first && left) dropLeft();   // it may be this one
     first = first || !inParts_;   // another song was read between: from the start
@@ -3206,6 +3241,7 @@ bool Card::keepEarlierWork(int which) {
 // Two places a slot: its two saves, then what was left of it. Then the songs kept beside the slots, and the kept work
 // where it is not the song in hand.
 bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out) {
+    const Timed timed(CardCall::Asks);
     constexpr const char* kBeside[] = {"KEPT.DBP", "CRASH.DBP"};
     constexpr int kSlotPlaces = 2 * kCardSlots, kWorkPlace = kSlotPlaces + (int)(sizeof kBeside / sizeof kBeside[0]);
     out = {};
@@ -3272,6 +3308,7 @@ bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out
 }
 
 app::FilesRead Card::dropFile(const char* path, bool now) {
+    const Timed timed(CardCall::Drops);
     if (!now && mounted() && !checked_ && !looked_) return app::FilesRead::More;
     if (!path) return app::FilesRead::Whole;
     if (!beginWrite()) return app::FilesRead::Failed;

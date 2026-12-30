@@ -663,7 +663,7 @@ target_include_directories(spread_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_link_libraries(spread_test PRIVATE fw_dsp)
 target_compile_options(spread_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME spread COMMAND spread_test)
-add_executable(released_test app/test_released.cpp ${_render_srcs})
+add_executable(released_test app/test_released.cpp ${FW}/audio/Hearing.cpp ${FW}/audio/Marks.cpp ${FW}/audio/Strip.cpp ${_render_srcs})
 target_include_directories(released_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_definitions(released_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
 target_link_libraries(released_test PRIVATE fw_dsp)
@@ -1016,6 +1016,10 @@ add_test(NAME memory_march COMMAND memory_march_test)
 add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionViews.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS}
     ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionParts.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/RandomHands.cpp
                $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+# the instrument, for the parts whose voices run out
+set(_sound_srcs ${_render_srcs})
+list(REMOVE_ITEM _sound_srcs ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES} ${FX_LANE_SRCS} ../firmware/src/fx/FxAmp.cpp)
+target_sources(session_views_test PRIVATE ${_sound_srcs})
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
