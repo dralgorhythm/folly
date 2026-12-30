@@ -52,7 +52,7 @@ ONCE = r"^app::(Ui::(putTake|handKey|tempTurn)|RowMode::deal|Undo::(look|tick|ki
 CALLED = [
     (r"^(gfx::kModeViews|gfx::.*::kScenes|gfx::page::kFinds[A-Z]\w+|gfx::page::.*::kPlaces|views::k\w+|app::leds::kLedRows)$|^gfx::samplerScene\(", "a page as it is drawn, and the lamps: the main loop"),
     (r"^worlds::\w+::kDesc$", "draw and face: a page. (The audio interrupt calls start and tick, and those CALLS in tools/stack_check.py follows)"),
-    (r"^vtable for app::(Ui|\w+Mode|MixPages|SlotPages|TheatreKnobs)$|^app::kBindDescs$", "the main loop: nothing in audio/, app/Sequencer or app/Performers holds a Panel, a ViewSource, a mode or a Bind"),
+    (r"^vtable for app::(Ui|\w+Mode|MixPages|SlotPages|TheatreKnobs|SongPack)$|^app::kBindDescs$", "the main loop: nothing in audio/, app/Sequencer or app/Performers holds a Panel, a ViewSource, a mode or a Bind"),
     (r"^app::kFindRows$", "Finds::tick, which only the panel calls (app/UiFinds.cpp): the main loop"),
     (r"^vtable for app::.*::Collector$", "a NoteSink, as the instrument is, but given only to the sequencer that writeSongMidi makes for itself"),
     (r"^vtable for (app|audio)::.*(Counter|HeadSeen|FileSink)$", "a file being read or written: the main loop"),

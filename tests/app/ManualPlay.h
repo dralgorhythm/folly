@@ -2779,7 +2779,7 @@ void readSounds() {
 
 void readEngines() {
     Reader r("engines");
-    r.at("turn {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}");
+    r.at("Turn {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}");
     r.press("SOUNDS");
     r.turnTo("ROLE", "ALL", -1);
     const int all = r.ui->browseCount();
@@ -4208,6 +4208,39 @@ void readExport() {
     r.press("STOP");
     r.is(r.sv.exportCancels, "it gives up");
     r.is(r.pj->rowLen || r.says("EXPORTS") == "G1", "no song row, one Ground: " + r.says("EXPORTS"));
+    r.at("`TO SHARE` puts the song and your samples");
+    r.sv.exportResult = EXPORT_STOPPED;
+    r.wait(400);
+    r.sv.lib = r.lib;
+    r.turnTo("EXPORT", "TO SHARE", 1);
+    r.press("OK");
+    r.wait(400);
+    r.is(!r.ui->exporting() && r.sv.songFiles.size() == 1, "the song is in its folder");
+    char folder[64] = "", song[64] = "";
+    if (r.sv.songFiles.empty()) return;
+    r.is(sscanf(r.sv.songFiles.begin()->first.c_str(), "Sample/%63[^/]/%63[^/]", folder, song) == 2, "in Sample");
+    r.press("SOUNDS");
+    r.turnTo("ENGINE", "FILES", -1);
+    r.wait(400);
+    const Dig& files = r.ui->browse().dig();
+    const auto into = [&](const char* name) {
+        for (int i = 0; i < files.count() && strcmp(files.name(r.ui->browseIdx()), name); ++i) r.turn("SCROLL", 1);
+        r.press("OK");
+        r.wait(400);
+    };
+    into("Sample");
+    into(folder);
+    into(song);
+    r.is(r.ui->loadedSlot() == kFileRow, "and it plays");
+    r.pj->rowLen = 1;
+    r.pj->row[0].kit = kSlotKitNamed;
+    strcpy(r.pj->rowKits[0], "MY KIT");
+    r.press("PROJECTS");
+    r.hold("KNOBS");
+    r.turn("ROW", 2);
+    r.letGo("KNOBS");
+    r.press("OK");
+    r.is(!r.ui->exporting(), "a song with a card kit");
 }
 void readFinds() {
     Reader r("finds");
@@ -4477,7 +4510,7 @@ void readMidi() {
     cc(4, 60);
     r.letGo("HARMONY");
     r.is(has(toast(r), "4"), "CC 4 it is");
-    r.at("The exception is a program change");
+    r.at("To let a program change load songs");
     setup();
     r.hold("KNOBS");
     r.is(has(r.turn("SONG CHANGE", 1), "ON"), "it may load songs");

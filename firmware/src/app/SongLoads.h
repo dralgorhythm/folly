@@ -46,6 +46,8 @@ class SongLoads {
     // The slot the panel points at: now, or on a bar line if something plays. A slot can have two songs, saved and left
     // with changes: `wire` (a Program Change) always brings the changed one, a second press the other.
     void load(bool wire = false);
+    void load(int slot, bool wire);   // or kFileRow
+    void loadFile(const char* path);   // a song file outside the slots, by its path from the card's root
     void tick();   // call every pass
     bool keepsTwo() const;   // it came from a slot's saved song, and that slot also keeps another with changes
     // the save before of `slot` waits for its bar: a save there would write over it
@@ -110,8 +112,10 @@ class SongLoads {
     void cameFrom(int slot, Face face);
     int goesTo() const;   // the slot the song may be left beside, kNoSlot: none
     void leaves(const Project& song, int slot, bool opened);
-    bool ofFirmware() const { return undo_.beside.slot < 0 && undo_.beside.slot != kNoSlot; }
-    bool ofAnother() const { return ofFirmware() || keepsTwo(); }
+    static bool ofFirmware(int slot) { return slot < 0 && slot >= kDemoRow; }
+    // or of a file: with notes of its own it gets a slot
+    bool ofOthers() const { return undo_.beside.slot < 0 && undo_.beside.slot != kNoSlot; }
+    bool ofAnother() const { return ofOthers() || keepsTwo(); }
     bool wrote(const Project& song) const { return ofAnother() && notesMark(song) != undo_.beside.notes; }
     bool takesSlot(Project& song);
     void promised(const Project& song);

@@ -632,6 +632,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void stop();
     void waitsOutside();
     void loadSlot() override { songs_.load(); }
+    void openSong(const char* path) override { songs_.loadFile(path); }
     void songKits();
     bool songEdited() override { return edited(); }
     bool leftEdited(const Project& song) const override {

@@ -928,6 +928,7 @@ bool lanePlays(const Project& pj, int lane);
 // Rows on PROJECTS above the card's: DEMO, an empty song, then one from each Starter (FactoryProjects.cpp).
 constexpr int kFactoryProjects = 1 + cap::kStarters + 1;
 constexpr int kDemoRow = -kFactoryProjects, kEmptyRow = kDemoRow + 1, kNewRow = kEmptyRow + 1;
+constexpr int kFileRow = -127;   // no row: a song file outside the slots (CardFiles::openSong)
 const char* factoryProjectName(int i);
 class KitBank;
 // kits: the card's, for a Starter that plays one

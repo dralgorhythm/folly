@@ -28,6 +28,7 @@ class ByteSource {
 
 // Returns the byte count; 0: `room` is too small. `lib`: its samples' names go into the file; null writes none.
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib = nullptr);
+void samplesNamed(const Project& pj, SampleSet& used, int count);   // those its file names
 void projectFileInit();   // the board must call it at start-up, before the heap is sealed
 // Writes `out` only when the file is good. `missing`: the samples `lib` lacks.
 bool readProject(ByteSource& in, Project& scratch, Project& out, SampleLib* lib = nullptr, int* missing = nullptr);

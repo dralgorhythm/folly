@@ -997,6 +997,7 @@ static void testStopMeanwhile() {
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
 // STOP loads the song that waits, another one is loaded after it, and later the first is chosen again.
+static void testSongFile(bool playing);
 static void testChosenAgainAfterStop() {
     for (const int wait : {0, 1, 40}) {
         Rig r;
@@ -2129,6 +2130,57 @@ static void writes(Rig& r, int step = 3) {
     r.ui->undoing().more();
     for (int i = 0; i < 40; ++i) r.block();
 }
+// A song file outside the slots, opened from FILES: it lands like a slot's, changed it gets a tape, and after the power
+// went it is still nobody's slot.
+static void testSongFile(bool playing) {
+    const std::string how = playing ? ", playing" : ", stopped";
+    Rig r;
+    r.sv.canKeepPlaying = true;
+    r.sv.songFiles["PACK/ONE.DBP"] = r.sv.card[3];
+    strcpy(r.other->name, "SECOND");
+    makeSong(*r.other, kNew);
+    strcpy(r.other->name, "SECOND");
+    ok(r.sv.writeSong("PACK/TWO.DBP", *r.other), "(another file)");
+    r.ui->startedOn({0, false});
+    if (playing) {
+        r.play();
+        r.to(2);
+    }
+    const auto waits = [&] {
+        for (int b = 0; playing && b < 200000 && r.ui->loadedSlot() != kFileRow; ++b) r.block();
+        for (int b = 0; b < 100; ++b) r.block();
+    };
+    static_cast<Panel&>(*r.ui).openSong("PACK/TWO.DBP");   // another one before it lands: the last one chosen comes
+    if (playing) {
+        ok(strcmp(r.pj->name, "SECOND"), "it waits for its bar");
+        r.ui->exportSession().setKind(app::EXPORT_PACK);
+        static_cast<Panel&>(*r.ui).exportSong();
+        ok(!r.ui->exporting() && has(r.toast(), "NEXT SONG COMES IN FIRST"),
+           "no pack of a song that leaves: " + r.toast());
+    }
+    for (int b = 0; b < 3; ++b) r.block();
+    static_cast<Panel&>(*r.ui).openSong("PACK/ONE.DBP");
+    waits();
+    ok(r.ui->loadedSlot() == kFileRow && r.isNew() && !r.ui->edited() && r.tp.playing == playing,
+       "a song file comes: " + r.toast() + how);
+    static_cast<Panel&>(*r.ui).openSong("PACK/NONE.DBP");
+    ok(has(r.toast(), "UNREADABLE") && r.isNew(), "one that is not there: " + r.toast() + how);
+    ok(r.sv.workAt.slot != kNoSlot, "");
+    int tapes = 0;
+    for (const auto& c : r.sv.card) tapes += !c.empty();
+    writes(r);
+    ok(r.ui->edited(), "(changed)");
+    const std::string name = r.pj->name;
+    bring(r, playing, 3);
+    const std::string words = saidIn(r, 6000);
+    int now = 0;
+    for (const auto& c : r.sv.card) now += !c.empty();
+    ok(now == tapes + 1, "changed, it gets a tape of its own: " + words + how);
+    // the power went
+    r.ui->startedOn({kFileRow, true});
+    ok(r.ui->loadedSlot() == kFileRow && r.ui->edited(), "it is known after a start" + how);
+}
+
 static void testWrittenTape(bool playing) {
     const std::string how = playing ? ", playing" : ", stopped";
     const auto started = [&](Rig& r, int row) {
@@ -3424,6 +3476,8 @@ static void everything() {
     testChosenAgainAfterStop();
     testLastSave();
     testTapePlays();
+    testSongFile(false);
+    testSongFile(true);
 }
 
 int main() {

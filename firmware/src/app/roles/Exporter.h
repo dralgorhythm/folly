@@ -7,8 +7,10 @@
 
 namespace app {
 
-enum ExportKind : uint8_t { EXPORT_WAV, EXPORT_STEMS, EXPORT_MIDI };
-constexpr int kExportKinds = 3;
+enum ExportKind : uint8_t { EXPORT_WAV, EXPORT_STEMS, EXPORT_MIDI, EXPORT_PACK };
+constexpr int kExportKinds = 4;
+// Writes from the song as it lies in memory: what plays plays on.
+constexpr bool exportsBeside(int kind) { return kind >= EXPORT_MIDI; }
 enum ExportResult : uint8_t { EXPORT_RUNNING, EXPORT_DONE, EXPORT_STOPPED, EXPORT_FAILED };
 struct ExportStatus {
     uint8_t kind = 0, result = EXPORT_RUNNING, percent = 0, stem = 0, stems = 0;
