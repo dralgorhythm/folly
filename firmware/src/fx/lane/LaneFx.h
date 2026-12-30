@@ -141,15 +141,15 @@ struct EffectDesc {
     // as set() gets them, in their ranges, an open step's locks over them; a mover or another step's lock may wake it
     // all the same. The knob still turns. A value the MODEL has no use for leaves `pages` instead. null: none waits
     const char* (*needs)(const int16_t* v, int k) = nullptr;
-    // For its page: level()'s k that is over 0 while the effect follows what comes in. Its page then moves while PLAY
-    // is off too, for as long as that lasts or a knob turns, and comes to rest after. -1: only PLAY and the notes move
-    // it
+    // For its page: level()'s k that is over 0 while the effect follows what comes in, and exactly 0 at rest: one that
+    // only dies away keeps the page drawing. The page then moves while PLAY is off too, for as long as that lasts or a
+    // knob turns and 1.7 s more, so its scene must stand still by then. -1: only PLAY and the notes move it
     int8_t follows = -1;
 };
 
 constexpr bool fitsCaps(const EffectDesc& d) {
     return d.nParams <= cap::kFxValues && d.nParams > MODEL && d.stateBytes <= cap::kFxStateBytes &&
-        d.lineBytes <= cap::kFxLineBytes;
+        d.lineBytes <= cap::kFxLineBytes && (d.follows < 0 || d.level);
 }
 
 // null: an id this build lacks (the record is kept, the lane plays on without it)
