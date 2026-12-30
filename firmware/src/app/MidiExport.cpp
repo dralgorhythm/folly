@@ -57,7 +57,7 @@ struct Event {
     uint8_t lane, status, note, vel;
 };
 constexpr int kEvents = 2 * kMidiMostNotes;
-static_assert(sizeof(Event) * kEvents <= kWorkroom && sizeof(Sequencer) <= kSideroom);
+static_assert(sizeof(Event) * kEvents <= kWorkroom && sizeof(Sequencer) + Sequencer::farBytes() <= kSideroom);
 Event* gEvents = nullptr;
 void* gSequencer = nullptr;
 void* gTransport = nullptr;
@@ -200,7 +200,7 @@ bool collect(Project& pj, int song, uint64_t len, Collector& c) {
     } else tp.pat = (uint8_t)song;
     tp.playing = 1;
     tp.playGen = 1;
-    Sequencer* seq = new (gSequencer) Sequencer(pj, tp, c);
+    Sequencer* seq = new (gSequencer) Sequencer(pj, tp, c, (char*)gSequencer + sizeof(Sequencer));
     seq->setSampleRate(kRate);
     uint64_t at = 0;
     const uint64_t most = (uint64_t)(kMostSeconds * kRate);

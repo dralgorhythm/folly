@@ -26,3 +26,7 @@
     */src/fx/FxSection.cpp.*(.text .text.*)
     */src/fx/FxDelay.cpp.*(.text .text.*)
     */src/fx/FxPunch.cpp.*(.text .text.*)
+    */src/fx/lane/VoiceTune.cpp.*(.text .text.*)
+    */src/audio/EngineLanes.cpp.*(.text .text.*)
+    */src/fx/FxPlate.cpp.*(.text .text.*)
+    */src/fx/lane/Crease.cpp.*(.text .text.*)

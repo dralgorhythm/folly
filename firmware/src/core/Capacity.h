@@ -34,6 +34,7 @@ constexpr int kCondCycle = 8;   // 3 bits each of StepCore's condition
 constexpr int kSoundParams = 72;   // nine pages of eight, the retired Cathode's
 constexpr int kColourParams = 24;   // COLOUR and the lane's EQ, COMP and SLIDE (an even number, for whole words)
 constexpr int kEventQueue = 256;
+constexpr int kEventsNear = 50;   // of those, the ones in fast memory. The Starters have 29 waiting at most
 constexpr int kLandings = 16;   // changes waiting for their step line; a power of two
 constexpr int kPhraseSteps = 64;   // at most kMaxSteps
 constexpr int kProjectPhrases = 16;   // held whole so they play without the card (528 B each)

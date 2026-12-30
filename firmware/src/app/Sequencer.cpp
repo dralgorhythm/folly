@@ -120,9 +120,9 @@ DBOY_COLD void Sequencer::retime(core::TickPos from) {
     if (moved) q_.reorder();
 }
 
-void Sequencer::enter(uint8_t slot) {
+void Sequencer::enter(Ev* e) {
     SEQ_SPAN(queue, nQueue);
-    q_.enter(slot);
+    q_.enter(e);
 }
 
 DBOY_COLD void Sequencer::removeAt(int i) {
@@ -170,9 +170,9 @@ DBOY_COLD __attribute__((noinline, cold)) bool Sequencer::makeRoom(const Ev& in)
 
 void Sequencer::push(const Ev& in) {
     if (q_.full() && !makeRoom(in)) return;
-    const uint8_t slot = q_.take();
-    copyWhole(q_[slot], in);
-    enter(slot);
+    Ev* const e = q_.take();
+    copyWhole(*e, in);
+    enter(e);
 }
 
 void Sequencer::again() {
@@ -180,7 +180,7 @@ void Sequencer::again() {
     q_.again();
 }
 
-uint8_t Sequencer::pop() {
+Sequencer::Ev* Sequencer::pop() {
     SEQ_SPAN(queue, nQueue);
     return q_.pop();
 }
@@ -192,22 +192,15 @@ DBOY_COLD void Sequencer::dropStarts() {
     const uint64_t last = clock_ + (uint64_t)(4 * step + 0.5);
     for (KeyHeld& k : keyHeld_)
         if (k.on) keyLength(k, clock_);
-    uint8_t keep[kQueue];
-    int n = 0;
-    for (int i = 0, c = q_.count(); i < c; ++i) {
-        const uint8_t slot = q_.slotAt(i);
-        if (!q_[slot].start && q_[slot].fx == 0) {
-            Ev& e = q_[slot];
-            e.rule = Fixed;
-            if (!e.token && e.at > last) e.at = last;
-            keep[n++] = slot;
-        } else {
-            forget(q_[slot]);
-            q_.give(slot);
+    q_.sift([&](Ev& e) {
+        if (e.start || e.fx) {
+            forget(e);
+            return false;
         }
-    }
-    q_.unheap();
-    for (int i = 0; i < n; ++i) enter(keep[i]);
+        e.rule = Fixed;
+        if (!e.token && e.at > last) e.at = last;
+        return true;
+    });
     sink_.fxReleaseAll();
     for (int li = 0; li < kLanes; ++li)
         if (sliceMode(li) == SLICE_SYNC) sink_.sliceCut((uint8_t)li, li);
@@ -224,8 +217,7 @@ DBOY_COLD void Sequencer::restLanes(uint64_t end) {
 void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
     if (tp_.rests) restLanes(end);
     while (q_.count() > 0 && q_.top().at < end) {
-        const uint8_t slot = q_.slotAt(0);
-        Ev& e = q_[slot];   // it stays on top until popped or entered again: no sink queues anything
+        Ev& e = q_.top();   // it stays on top until popped or entered again: no sink queues anything
         const int off = e.at > clock_ ? (int)(e.at - clock_) : 0;
         if (e.fx == 1) {
             sink_.fxSet(e.note.lane, e.note.part, fxShelf_.locks(e.note.ahead), fxShelf_.count(e.note.ahead), e.token,

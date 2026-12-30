@@ -82,8 +82,11 @@ class Sequencer {
     static void* operator new(size_t bytes);
     static void* operator new(size_t, void* at) { return at; }
     static void operator delete(void* p);
-    Sequencer(Project& pj, Transport& tp, NoteSink& sink)
-        : pj_(pj), tp_(tp), sink_(sink), worlds_(pj, tp, ticks_), harm_(pj, tp), performers_(pj, tp) {}
+    // `far`: farBytes() for the queue. Without it they are taken from the heap, which the board allows only at its
+    // start.
+    Sequencer(Project& pj, Transport& tp, NoteSink& sink, void* far = nullptr)
+        : pj_(pj), tp_(tp), sink_(sink), q_(far), worlds_(pj, tp, ticks_), harm_(pj, tp), performers_(pj, tp) {}
+    static constexpr size_t farBytes() { return Queue::kFarBytes; }
     void setSampleRate(double sr) {
         sr_ = sr;
         clockBpm_ = -1;
@@ -246,7 +249,8 @@ class Sequencer {
         bool start;
         NoteStart note;
     };
-    static constexpr int kQueue = 256;
+    static constexpr int kQueue = cap::kEventQueue;
+    using Queue = EventQueue<Ev, kQueue, cap::kEventsNear>;
 
     struct StepRead {
         int note, vel, gate, prob;   // gate in 32nds of a step, prob in %
@@ -516,9 +520,9 @@ class Sequencer {
                     uint32_t nowMs);
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until);
-    uint8_t pop();
+    Ev* pop();
     void again();
-    void enter(uint8_t slot);
+    void enter(Ev* e);
     bool patternEnd();   // false: a song that stops has ended
     void push(const Ev& e);
     void dropStarts();
@@ -631,7 +635,7 @@ class Sequencer {
     uint32_t fxToken_ = 0;
     LockShelf<kLanes * 2> fxShelf_;   // a step's and the next's per lane
     uint32_t locksUnkept_ = 0;
-    EventQueue<Ev, kQueue> q_;
+    Queue q_;
     static constexpr uint32_t kSeed = 0x9e3779b9u;
     uint32_t seed_ = kSeed;   // for the next PLAY
     uint32_t runSeed_ = kSeed;
