@@ -34,6 +34,7 @@
 #include "app/ProjectMark.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
+#include "board/CardTimes.h"
 #include "board/CrashGuard.h"
 #include "board/Session.h"
 #include "engines/ColourParams.h"
@@ -3116,6 +3117,53 @@ static void testWorkSetAside() {
     CHECK(runs > 0 && lost == 0 && unclean == 0);
 }
 
+// The timings of a session's `files gov` (issue 2546) leave the card as it was, also after a power cut.
+static void testFileTimes() {
+    baseCard();
+    CHECK(boot());
+    CHECK(f_mkdir("Sample/REC") == FR_OK);
+    wav("Sample/REC/REC0001.WAV", 7, 200000);   // longer than a preview
+    for (int i = 0; i < 4; ++i) wav(("Sample/Kick/K" + std::to_string(i) + ".WAV").c_str(), 9, 9000);
+    CHECK(boot());
+    static SampleLib own;
+    memset(&own, 0, sizeof own);
+    CHECK(board::card.indexSamples(own) == 6);
+    board::card.openPool();
+    project(1);
+    int lane = 0;
+    while (pj->sounds[lane].engine != core::unit::Sampler || pj->sounds[lane].mute) ++lane;
+    const int16_t had = pj->sounds[lane].params[0];
+    FILINFO fi;
+    static board::CardTimes t;
+    int heard = 0;
+    uint32_t now = 1000;
+    char line[600];
+    const auto gone = [&] { return f_stat(board::CardTimes::kFolder, &fi) == FR_NO_FILE; };
+    for (int part = 0; part < board::CardTimes::kTimings; ++part) {
+        t.begin(part, now);
+        for (const uint32_t from = now; now - from < 60000 && !t.step(*pj, own, now);) {
+            now += 5;
+            if (t.ownsFeed()) heard += own.items[pj->sounds[lane].params[0]].data != nullptr;
+        }
+        t.line(line, sizeof(line));
+        printf("  %s", line);
+        CHECK(strstr(line, " error=0 ") != nullptr);
+        t.end(*pj);
+        CHECK(!t.ownsFeed() && pj->sounds[lane].params[0] == had);
+        if (strstr(line, "files clear")) CHECK(gone());
+    }
+    CHECK(gone() && heard > 1000 && problems(true) == 0);
+
+    t.begin(1, now);
+    for (int i = 0; i < 3; ++i) t.step(*pj, own, now);
+    CHECK(!gone());
+    board::CardTimes next;
+    int took = 0;
+    while (next.clearSome()) ++took;
+    CHECK(gone() && took == 3 * board::CardTimes::kInEach + 3 + 1 && problems(true) == 0);
+    printf("  file timings: the card is as before, after a power cut too\n");
+}
+
 // In pieces with the keys polled between: the same audio as one read whole, and nothing half published.
 static void testReadsInPieces() {
     baseCard();
@@ -3402,7 +3450,7 @@ static void testHandsHaveTheirOwnFolder() {
     CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K21 next=3") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
-    for (const char* run : {"K25", "K25 next=1", "K25 next=2", "K26", "K26 next=3"})
+    for (const char* run : {"K26", "K26 next=3", "K27", "K27 next=1", "K27 next=9"})
         CHECK(homeAt(run) == std::string(board::kLiveHome) + "/");
     CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
@@ -4934,7 +4982,7 @@ void testCard() {
     testSessionLeavesARelease({"K21B", "PLAY"});
     testSessionLeavesARelease({"K23", "PLAY"});
     testSessionLeavesARelease({"K24", "PLAY"});
-    testSessionLeavesARelease({"K25", "PLAY"});
+    testSessionLeavesARelease({"K27", "PLAY"});
     testSessionLeavesARelease({"K26", "PLAY"});
     testHandsComeAfterTheCables();
     testHandsHaveTheirOwnFolder();
@@ -4956,6 +5004,7 @@ void testCard() {
     testFolderGrowth();
     testFolderTail();
     testSoak();
+    testFileTimes();
     testTakes();
     testFullCache();
     testMissingSamples();

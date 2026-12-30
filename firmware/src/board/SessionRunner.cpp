@@ -10,6 +10,7 @@
 #include "board/BoardServices.h"
 #include "board/CableCount.h"
 #include "board/Card.h"
+#include "board/CardTimes.h"
 #include "board/Device.h"
 #include "board/Diag.h"
 #include "board/Input.h"
@@ -55,6 +56,7 @@ struct SessionState {
     ViewTour views{ViewTour::Views};
     PartTour parts{PartTour::Songs};
     CableCount cables;
+    CardTimes files;
     uint32_t partMax = 0, partBlocks = 0;   // the run's worst block so far; the count when this part began
     uint64_t partSum = 0, partSlots = 0;   // partSlots: cycles of the lanes' own effects
     int partVoices = 0;
@@ -190,6 +192,16 @@ static CableCount::Bytes midiBytes() {   // of one moment: read again if a byte 
         ? gS->cables.emptyLine(gS->partLine, sizeof(gS->partLine), transport)
         : gS->cables.line(gS->partLine, sizeof(gS->partLine), transport, midiBytes());
     writeDiag(gS->partLine, (size_t)n);
+}
+
+[[gnu::noinline]] static void filesPart(uint32_t now, bool over) {
+    CardTimes& f = gS->files;
+    if (over) {
+        writeDiag(gS->partLine, (size_t)f.line(gS->partLine, sizeof(gS->partLine)));
+        f.end(*project);
+    } else if (gS->parts.started()) f.begin(gS->parts.at(), now);
+    else if (!gS->parts.done() && f.step(*project, *samples, now)) gS->parts.cut();
+    holdFeed(f.ownsFeed());
 }
 
 static void layPartSlots() {
@@ -362,6 +374,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     }
     if (phase == 0) {   // the boot has settled
         if (now < 5000) return;
+        if (gS->files.clearSome()) return;   // from a run that was cut off
         if (byHand && !transport.playing) return;   // at the person's PLAY
         instrument.setAutoDegrade(gRun->governor != 0);
         if (!byHand) sessionKey(app::Key::Play);
@@ -452,6 +465,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         const bool over = gS->parts.step(*ui, *project, transport, now);
         if (over) partLine(now, "part", gS->parts.name(), ":");
         if (over && cabled) cableLine();
+        if (gRun->parts == SessionParts::Files) filesPart(now, over);
         if (gS->parts.started()) {
             if (gRun->parts == SessionParts::Slots) layPartSlots();
             partOpens(now);

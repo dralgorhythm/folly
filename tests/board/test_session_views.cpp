@@ -1,4 +1,5 @@
 // A board session that runs by itself (board/Session.h), walked on the host panel.
+#include "board/CardTimes.h"
 #include "board/Session.h"
 #include "board/SessionParts.h"
 #include "board/SessionViews.h"
@@ -94,6 +95,7 @@ struct PartSeen {
     int keys = 0, lit = 0, worlds = 0, running = 0, homes = 0, live = 0;
     bool varied = false;
     int heard = 0;
+    core::UnitId lastFx = {};
 };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     static Project other;   // as on the board: a song loaded while one plays waits for the bar
@@ -177,6 +179,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
                                           [](const Sound& s) { return s.engine == core::unit::Live; })});
         out.back().heard = r.pj->hears;
         out.back().varied = varied;
+        out.back().lastFx = r.pj->sounds[kSounds - 1].slots.rec[0].effect;
         varied = false;
         worldsSeen.clear();
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name,
@@ -283,8 +286,29 @@ int main() {
             if (has("REC, 2")) check(p.toast.find("REC") != std::string::npos, "REC was asked for");
             if (has("MOVE")) check(p.asSong, "the song plays from its parts");
             if (has("VARY")) check(p.varied, "VARY turned the sound");
+            if (has("VOICE TUNE"))
+                check(p.live == 2 && p.lastFx == core::unit::LaneVoiceTune, "VOICE TUNE on the LIVE lanes");
             if (has("SHORTWAVE")) check(p.fx == core::unit::LaneShortwave, "SHORTWAVE in the first lane");
         }
+    }
+    {   // each part ends when its work does
+        Rig r;
+        makeDemo(*r.pj);
+        r.ui->startedOn({kDemoRow, 0});
+        r.play(400);
+        board::PartTour t(board::PartTour::Files);
+        int n = 0;
+        for (; !t.done() && n < 100; ++n) {
+            t.step(*r.ui, *r.pj, r.tp, r.sv.now);
+            if (!t.started()) break;
+            const std::string name = t.name();
+            const bool over = name.find("CHECK") == 0 || name.find("PLAYING") != name.npos || name.find("SAMPLES") == 0;
+            check(!r.tp.playing == !over, name + (over ? ": over a song" : ": stopped"));
+            check(!t.step(*r.ui, *r.pj, r.tp, r.sv.now), name + ": goes on");
+            t.cut();
+            check(t.step(*r.ui, *r.pj, r.tp, r.sv.now), name + ": ends with its work");
+        }
+        check(t.done() && n == board::CardTimes::kTimings, std::to_string(n) + " parts for the card's files");
     }
     for (const auto kind : {board::PartTour::Vending, board::PartTour::Mirror}) {
         Rig r;

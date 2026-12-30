@@ -10,6 +10,7 @@
 #include "board/BoardServices.h"
 #include "board/Card.h"
 #include "board/Device.h"
+#include "board/Session.h"
 #include "main.h"
 
 using namespace device;
@@ -181,6 +182,9 @@ static bool needKit(const app::Kit& k) {
 
 constexpr uint32_t kKitWaitMs = 4000;
 
+static bool feedHeld = false;
+void holdFeed(bool on) { feedHeld = on; }
+
 // The samples of the pattern on screen and of a queued one, before they play; then those of the waiting song.
 void loadNeededSamples() {
     app::KitSwapLog& ks = transport.kit;
@@ -190,7 +194,7 @@ void loadNeededSamples() {
     kitWaits = ks.unread;
     // Called off, or too long on its way: it lands with the samples it has.
     if (ks.unread && (!app::kitPending(ks) || HAL_GetTick() - kitSince > kKitWaitMs)) ks.unread = false;
-    if (auditionWanted >= 0) return;
+    if (auditionWanted >= 0 || (kBoardSessions && feedHeld)) return;
     if (recording()) return;   // a recording is in the free memory: nothing may move until it ends
     const int pats[] = {transport.pat, transport.nextPat};
     for (int pi : pats)

@@ -18,7 +18,7 @@
 namespace board {
 
 constexpr const char* kHandsHome = "_HANDS";   // at most ten letters, for a song's path
-constexpr const char* kLiveHome = "_LIVE";   // K25, K26: songs with an engine no release has yet
+constexpr const char* kLiveHome = "_LIVE";   // K26, K27: songs with what no release has yet
 constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
 // "A" to "E" on a card that compares builds: the later ones wait in _next
 constexpr const char* kCardBuild = DBOY_CARD_BUILD;
@@ -67,6 +67,7 @@ enum class SessionParts : uint8_t {
     Opens,
     Live,
     Newest,
+    Files,
     Random
 };
 
