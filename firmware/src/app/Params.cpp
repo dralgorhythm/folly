@@ -525,7 +525,9 @@ const char* soundName(UnitId engine, int preset, int role) {
 bool presetReady(int id) { return builtin(id) || (id >= 0 && cacheFind(id) != nullptr); }
 
 // At each load: a card put back moves the numbers
-static void findSample(PresetRecord& rec) { rec.sampleAt = (int16_t)(rec.sample[0] ? listedSample(rec.sample) : -1); }
+static void findSample(PresetRecord& rec) {
+    rec.sampleAt = (int16_t)(rec.sample[0] ? listedSample(rec.sample, true) : -1);
+}
 
 bool presetLoad(int id) {
     if (id < 0) return false;
@@ -808,6 +810,7 @@ PresetDrop presetDrop(int id) {
     indexFollows();
     return PresetDrop::Gone;
 }
+bool presetCanBack() { return gGone >= 0 && gStorage; }
 int presetBack() {
     if (gGone < 0 || !gStorage || presetExists(gGone) || gListN >= gListCap) return -1;
     PresetRecord& rec = gCache[kPresetCache].rec;

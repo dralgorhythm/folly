@@ -310,6 +310,7 @@ void BrowseMode::clearOwn() {
 
 bool BrowseMode::ownBack() {
     // something was done since, and UNDO is for that
+    ownGone_ = ownGone_ && presetCanBack();   // the card has been out since
     if (!ownGone_ || ownGoneAt_ != p_.undoing().newest()) return false;
     p_.card().busy(Toast::Saving);
     const int id = presetBack();

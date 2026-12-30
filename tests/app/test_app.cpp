@@ -10753,6 +10753,44 @@ static void testYours() {
     pass(3);
     r.key(Key::SongK);
     ok(presetCount() == before + 1, "UNDO takes back what was done since: " + r.toast());
+    // the card out and in again: nothing is left to put back, and UNDO goes on to what was done before
+    r.marked(Key::Clear);
+    pass(3);
+    r.marked(Key::Clear);
+    pass(3);
+    ok(has(r.toast(), "DELETED"), "one more goes: " + r.toast());
+    presetsOpen(dp);
+    pass(60);
+    const int left = presetCount();
+    r.key(Key::SongK);
+    ok(presetCount() == left && !has(r.toast(), "FAILED") && !has(r.toast(), "BACK"),
+       "UNDO does not stick on it: " + r.toast());
+    // a sample the card lacks: the lane names it, so a save keeps the name
+    static char room[64];
+    const auto wasRoom = r.lib->pathRoom;
+    setSampleLib(r.lib);
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 && bytes <= (int)sizeof room ? room : nullptr; };
+    PresetRecord lost;
+    memset(&lost, 0, sizeof lost);
+    lost.engine = core::unit::Sampler;
+    lost.role = (uint8_t)Role::Snare;
+    lost.voices = 1;
+    strcpy(lost.name, "Lost");
+    strcpy(lost.sample, "Snare/gone one.wav");
+    defaultSampler(lost.v);
+    int lostId = -1;
+    ok(presetSave(lost, -1, lostId) == PresetSave::Ok, "a sound whose sample is not on the card");
+    r.home();
+    r.tap(kSmp);
+    yours();
+    ok(on() == "Lost", "it is on the shelf: " + on());
+    r.key(Key::Ok);
+    pass(3);
+    const SampleItem& named = r.lib->items[r.lane(kSmp).sample()];
+    ok(named.gone && named.path && !strcmp(named.path, "Snare/gone one.wav"),
+       "the lane has the missing one, no other: " + std::string(named.name));
+    r.lib->pathRoom = wasRoom;
+    setSampleLib(nullptr);
     while (r.ui->browseCount()) {
         r.marked(Key::Clear);
         pass(3);
