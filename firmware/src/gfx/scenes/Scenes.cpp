@@ -43,7 +43,7 @@ SceneDraw sceneOf(core::UnitId engine, const engines::PageDef& page) {
     return r ? r->draw : nullptr;
 }
 bool hasScene(core::UnitId engine, const engines::PageDef& page) {
-    return !scenes::isAmpPlace(engine, page) && rowOf(engine, page);
+    return scenes::isAmpPlace(engine, page) || rowOf(engine, page);
 }
 SceneDraw samplerScene(int page) {
     return page == app::PG_SMP ? scenes::beach : page == app::PG_SFLT ? scenes::beachWave : nullptr;

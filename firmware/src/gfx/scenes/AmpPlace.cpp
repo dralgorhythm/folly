@@ -1,13 +1,12 @@
-// AMP of the struck engines: the envelope is a line over the engine's own place by night, and the sound that falls by
-// itself lies filled under it. ATTACK, DECAY and RELEASE are as wide as their time; RINGS runs out of the picture.
+// ENVELOPE of the struck engines: a bed of plants on the engine's own ground (gfx/scenes/Reeds.h). The grass is the
+// envelope, the plants with heads are the sound that falls by itself under it. ATTACK, DECAY and RELEASE are as wide as
+// their time; under RINGS the bed runs out of the picture.
 #include "engines/Amp.h"
 #include "engines/Drum.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/String.h"
-#include "gfx/WaveScratch.h"
-#include "gfx/fonts/Fonts.h"
-#include "gfx/pages/Page.h"
+#include "gfx/scenes/Reeds.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
 
@@ -15,32 +14,67 @@ namespace gfx {
 namespace scenes {
 namespace {
 
-using page::kDim;
-using page::kInk;
-using page::kWhite;
-namespace F = fonts;
-
 constexpr uint8_t kNone = engines::kNoParam;
 struct Row {
     core::UnitId engine;
     uint8_t attack;
     // the two parts of the body, each its DECAY and LEVEL; without a second DECAY it is the top, which DAMP shortens
     uint8_t decay, level, decay2, level2, damp;
-    Figure sits;
+    Crop crop;
 };
 namespace dr = engines::drum;
 namespace me = engines::metal;
 namespace mo = engines::modal;
 namespace st = engines::string;
 constexpr Row kRows[] = {
-    {core::unit::Drum, dr::ATTACK, dr::A_DECAY, dr::A_LEVEL, dr::B_DECAY, dr::B_LEVEL, kNone, {181, 61, 22, 29}},
-    {core::unit::Metal, me::ATTACK, me::LO_DECAY, me::LO_LEVEL, me::HI_DECAY, me::HI_LEVEL, kNone, {5, 91, 22, 29}},
-    {core::unit::Modal, mo::ATTACK, mo::DECAY, kNone, kNone, mo::HARDNESS, mo::DAMP, {30, 67, 28, 28}},
-    {core::unit::String, st::ATTACK, st::DECAY, kNone, kNone, st::HARDNESS, st::DAMP, {197, 59, 22, 29}},
+    {core::unit::Drum,
+     dr::ATTACK,
+     dr::A_DECAY,
+     dr::A_LEVEL,
+     dr::B_DECAY,
+     dr::B_LEVEL,
+     kNone,
+     {0x2c6438, 0x1c4830, 0x4c9040, 0x9cc454, 0xf4d078, 0x4c8848, 0xa8d078, 0x24482c, 0x5c9048, 161, 110,
+      Head::Horsetail}},
+    {core::unit::Metal,
+     me::ATTACK,
+     me::LO_DECAY,
+     me::LO_LEVEL,
+     me::HI_DECAY,
+     me::HI_LEVEL,
+     kNone,
+     {0x94704c, 0x5c4844, 0xb88c54, 0xe4bc78, 0xffecb8, 0x4c3438, 0x7c5844, 0xb4c4e4, 0xf4f8fc, 238, 130, Head::Umbel}},
+    {core::unit::Modal,
+     mo::ATTACK,
+     mo::DECAY,
+     kNone,
+     kNone,
+     mo::HARDNESS,
+     mo::DAMP,
+     {0x84602c, 0x4c3c2c, 0xb47c34, 0xe8b45c, 0xfce4a0, 0xa87034, 0xf0c070, 0x34382c, 0x7c6c3c, 86, 130,
+      Head::Cattail}},
+    {core::unit::String,
+     st::ATTACK,
+     st::DECAY,
+     kNone,
+     kNone,
+     st::HARDNESS,
+     st::DAMP,
+     {0x8c4c58, 0x5c3854, 0xb4645c, 0xe89468, 0xfcc888, 0x7c5450, 0xe0a078, 0x6c4038, 0xb87858, 175, 150, Head::Tulip}},
 };
 
-constexpr int kLeft = 40, kFoot = 393, kTop = 134;
+constexpr int kLeft = 40;
 constexpr float kTime = 40.0f, kHeld = 130.0f;   // px a step of turns(); between DECAY's end and the note's
+
+// 0..1: how far the end has run out of the picture: at once on a page that opens, else over six pictures.
+float runsOut(bool rings, uint32_t nowMs) {
+    static float out;
+    static uint32_t seen;
+    const float step = (float)(nowMs - seen) * 0.005f;
+    seen = nowMs;
+    out = rings ? fminf(1.0f, out + step) : fmaxf(0.0f, out - step);
+    return out;
+}
 
 }   // namespace
 
@@ -58,20 +92,21 @@ void ampPlace(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const Moves& m = in.moves;
     const float attack = (float)v[amp::kAttack], hold = (float)v[amp::kSustain] * 0.001f,
                 x1 = (float)kLeft + 6.0f + kTime * turns(attack), x2 = x1 + 8.0f + kTime * turns((float)v[amp::kDecay]),
-                x3 = x2 + kHeld, x4 = x3 + 8.0f + kTime * turns((float)v[amp::kRelease]);
-    const bool rings = v[amp::kRelease] >= amp::kRings, shot = v[amp::kSustain] <= 0;
+                out = runsOut(v[amp::kRelease] >= amp::kRings, in.nowMs), x3 = x2 + kHeld + out * ((float)kWidth - x2),
+                x4 = x3 + 8.0f + kTime * turns((float)v[amp::kRelease]);
+    const bool shot = v[amp::kSustain] <= 0;
     const auto envelope = [&](float x) {
         const auto fall = [](float part) { return (1.0f - part) * (1.0f - part); };
         if (x < x1) return (x - (float)kLeft) / (x1 - (float)kLeft);
         if (x < x2) return hold + (1.0f - hold) * fall((x - x1) / (x2 - x1));
-        return x < x3 || rings ? hold : x < x4 ? hold * fall((x - x3) / (x4 - x3)) : 0.0f;
+        return x < x3 ? hold : x < x4 ? hold * fall((x - x3) / (x4 - x3)) : 0.0f;
     };
     const auto timeAt = [&](float x) {
         return x < x1 ? attack * (x - (float)kLeft) / (x1 - (float)kLeft)
                       : attack + 20.0f * (expf((x - x1) / kTime) - 1.0f);
     };
     const auto of = [&](uint8_t k, float none) { return k == kNone ? none : (float)in.v[k]; };
-    const float shake = 1.0f + 0.05f * shaken(m, 500.0f, 0.02f), tall = (float)(kFoot - kTop);
+    const float shake = 1.0f + 0.05f * shaken(m, 500.0f, 0.02f);
     struct Part {
         float level, fall;   // ms
     };
@@ -82,50 +117,35 @@ void ampPlace(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const float left = 1.0f - timeAt(x) / (p.fall > 1.0f ? p.fall : 1.0f);
         return left > 0.0f ? p.level * left * left * left * envelope(x) : 0.0f;
     };
-    const bool swap = part[1].fall > part[0].fall;   // the longer one behind
-    const uint32_t pale = mix(kWhite, lane, 120), body = mix(lane, 0x10131c, 215);
-    int16_t *const lo = gColumns.a, *const foot = gColumns.b;
-    uint8_t* const pick = gColumns.pick;
-    for (int which = 0; which < 2; ++which) {
-        const Part& p = part[(which == 0) == swap];
-        int n = 0;
-        for (; n < (kWidth - kLeft) / kPx; ++n) {
-            const float x = (float)(kLeft + n * kPx), h = tall * high(p, x);
-            if (h < 1.0f && x > x1) break;
-            lo[n] = (int16_t)(kFoot - nearest(h));
-            foot[n] = kFoot;
-            pick[n] = 0;
-        }
-        const uint32_t c = &p == &part[0] ? body : pale;
-        if (n > 0) cv.columns(kLeft, lo, foot, pick, n, c, c, kPx);
+    const int letGo = shot ? nearest(x2) / kPx : nearest(x3) / kPx;
+    int16_t *const grass = reedGrass(), *const heard = reedHeard();
+    for (int i = 0; i < kReedCols; ++i) {
+        const float x = (float)(i * kPx + 1) < (float)kLeft ? (float)kLeft : (float)(i * kPx + 1), a = high(part[0], x),
+                    b = high(part[1], x);
+        grass[i] = (int16_t)(kReedTall * 16.0f * envelope(x));
+        heard[i] = (int16_t)(kReedTall * 16.0f * (a > b ? a : b));
     }
-    cv.fill(kLeft, kFoot, kWidth - 2 * kLeft, kPx, kDim);
-    if (!shot) {   // where the note ends; RELEASE goes on from here
-        const int x = nearest(x3);
-        art::dots(cv, x, kTop, x, kFoot, 12, kDim);
-        cv.text(F::kDisplay600_16, x + 5, kTop - 27, "KEY UP", rings ? kDim : kInk);
-    }
-    const int end = rings && !shot ? kWidth : nearest(shot ? x2 : x4), n = end - kLeft;
-    int16_t* const ys = gColumns.a;
-    for (int i = 0; i < n; ++i)
-        ys[i] = (int16_t)nearest((float)Canvas::kFine * ((float)kFoot - tall * envelope((float)(kLeft + i))));
-    cv.line(kLeft, ys, n, 8, 0x0b0d14);
-    cv.line(kLeft, ys, n, 4, mix(kWhite, lane, nearest(20.0f + 90.0f * m.heard)));
-    // a knob that waits for SUSTAIN keeps its mark on the line, and the mark still moves
-    if (hold >= 1.0f) cv.fill(nearest(x2) - 1, kTop - 6, kPx, 12, kDim);
-    if (shot) cv.fill(nearest(x4) - 1, kFoot - 6, kPx, 12, kDim);
-    if (in.cast && r->sits.w) {
-        const Figure& f = r->sits;
-        const int w = f.w * kPx, at = nearest(x4) + 12, most = kWidth - kLeft - w;
-        cv.figure(at < most ? at : most, kFoot - f.h * kPx, f.w, f.h, *in.cast, f.x, f.y, lane, lane);
-    }
-    if (const int size = nearest(11.0f * m.heard); size > 0) {   // the note, on the body it is falling with
+    Stand s;
+    s.first = kLeft / kPx + 1;
+    s.letGo = letGo;
+    s.rests = arrived(m) <= 0.0f;
+    if (!s.rests) {
         const float age = (float)m.past[0],
                     x = age < attack ? (float)kLeft + (x1 - (float)kLeft) * age / attack
-                                     : x1 + kTime * turns(age - attack),
-                    held = x < x3 ? x : x3, a = high(part[0], held), b = high(part[1], held);
-        art::disc(cv, nearest(held), kFoot - nearest(tall * (a > b ? a : b)), size, kWhite, 255, true);
+                                     : x1 + kTime * turns(age - attack);
+        s.at = (x < x3 ? x : x3) / (float)kPx;
+        const int col = s.at < (float)kReedCols ? (int)s.at : kReedCols - 1;
+        s.loud = arrived(m) * root4((float)heard[col] / (kReedTall * 16.0f)) * (0.5f + 0.5f * m.force);
     }
+    if (in.turnMs < 700 && in.turning >= 4) {
+        const float at[] = {(float)kLeft, x1, x2, x3, x4};
+        const int k = in.turning - 4;
+        s.from = nearest(at[k]) / kPx;
+        s.to = nearest(at[k + 1]) / kPx;
+    }
+    if (in.engine == core::unit::Modal)   // the drum's rock
+        round(cv, 480, 351, 165.0f, 40.0f, 0x20585c);
+    reeds(cv, r->crop, s, m, lane);
 }
 
 }   // namespace scenes
