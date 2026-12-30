@@ -332,6 +332,11 @@
     X(NotAFolder, "NOT A FOLDER") \
     X(NoFolderAbove, "NO FOLDER ABOVE") \
     X(NotAWav, "NOT A WAV") \
+    X(ShippedStays, "FOLLY'S OWN: IT STAYS") \
+    X(SongPlaysIt, "THIS SONG PLAYS IT") \
+    X(LooksInSongs, "LOOKING IN YOUR SONGS") \
+    X(FileAgain, GLYPH_RING GLYPH_OK " AGAIN DELETES IT") \
+    X(HowToDelete, GLYPH_RING GLYPH_OK " DELETES A FILE") \
     X(PathTooLong, "PATH TOO LONG") \
     X(FilesFit, "ONLY # FILES FIT") \
     /* effects, filters, the CPU governor */ \

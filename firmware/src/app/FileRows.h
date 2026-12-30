@@ -42,6 +42,10 @@ class FileRows {
         ++n_;
         return true;
     }
+    void drop(int row) {
+        memmove(end_ - n_ + 1, end_ - n_, sizeof(uint32_t) * (size_t)(n_ - 1 - row));
+        --n_;
+    }
     int find(const char* name) const {   // -1: none
         for (int row = 0; row < n_; ++row)
             if (!strcasecmp(this->name(row), name)) return row;

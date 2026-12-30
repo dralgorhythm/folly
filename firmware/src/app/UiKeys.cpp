@@ -474,11 +474,12 @@ const char* Ui::verbMarks() const {
     if (ps.mode == Mode::ProjectM) return "SONG";
     if (place() == Place::Fx) return ring ? "RESET" : "EFFECT";
     if (!ring) return nullptr;
-    return onCables()                                   ? "CABLES"
-        : onTaught()                                    ? "ROW"
-        : ps.mode == Mode::Browse && browseKits()       ? "KIT"
-        : ps.mode == Mode::Mixer && mixPages().beside() ? "RESET"
-                                                        : nullptr;
+    return onCables()                                    ? "CABLES"
+        : onTaught()                                     ? "ROW"
+        : ps.mode == Mode::Browse && browseKits()        ? "KIT"
+        : ps.mode == Mode::Browse && browseMode_.files() ? "FILE"
+        : ps.mode == Mode::Mixer && mixPages().beside()  ? "RESET"
+                                                         : nullptr;
 }
 void Ui::verbKeyDown(Key k) {
     if (holds_.rolled >= 0 && holds_.verb != Key::Count) verbLane(holds_.rolled);
@@ -524,6 +525,7 @@ void Ui::sayCopied() {
 }
 void Ui::verbTap(Key k) {
     if (k == Key::Clear && ask_ == Ask::Ground) emptyGroundKey();
+    else if (k == Key::Clear && ps.mode == Mode::Browse && browseMode_.files()) say(Toast::HowToDelete);
     else if (k == Key::Clear) {   // on every page: asks by the lane's name; a second press empties it
         Str<24> name;
         name.num(ps.sel + 1).add(" ").upper(laneName(ps.sel));

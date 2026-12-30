@@ -2,9 +2,10 @@
 
 #include <string.h>
 
-#include "app/Fmt.h"
 #include "app/Panel.h"
+#include "app/PresetFile.h"
 #include "app/Workroom.h"
+#include "app/modes/BrowseMode.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -21,11 +22,13 @@ void Dig::shut() {
     if (state_ == State::Ready && row_ < count()) strcpy(on_, name(row_));
     p_.files().openFolder(nullptr);
     state_ = State::Shut;
+    ask_ = Ask::No;
     rests_ = looked_ = false;
     heard_ = -1;
 }
 
 void Dig::read() {
+    ask_ = Ask::No;
     rests_ = looked_ = false;
     heard_ = -1;
     row_ = 0;
@@ -39,8 +42,17 @@ void Dig::read() {
 }
 
 void Dig::tick() {
-    if (state_ == State::Shut) return;
-    if (p_.files().cardNow() != card_) {
+    const bool other = p_.files().cardNow() != card_;
+    if (gone_[0] && other) {   // it stays: the card has been out since
+        hide(gone_, false);
+        gone_[0] = 0;
+    }
+    if (state_ == State::Shut) {
+        if (gone_[0] && !p_.showing()) goes(false);
+        return;
+    }
+    if (ask_ == Ask::Looks) look();
+    if (other) {
         if (state_ == State::Ready && row_ < count()) strcpy(on_, name(row_));
         read();
     }
@@ -55,6 +67,7 @@ void Dig::tick() {
 
 void Dig::ready() {
     state_ = State::Ready;
+    hidden();
     const int at = on_[0] ? rows_.find(on_) : -1;
     row_ = at >= 0 ? at + up() : on_[0] || !rows_.count() ? 0 : up();
     on_[0] = 0;
@@ -65,6 +78,7 @@ void Dig::ready() {
 void Dig::to(int row) {
     const uint32_t now = p_.clock().nowMs();
     row_ = row;
+    ask_ = Ask::No;
     looked_ = false;
     heard_ = -1;
     rests_ = row < count() && kind(row) != FileKind::Folder;
@@ -151,6 +165,12 @@ __attribute__((noinline)) static bool onLane(Panel& p, int li, int sample) {
     return true;
 }
 
+// Apart, as the key would lie on the stack under all that put() starts.
+__attribute__((noinline)) static bool hasKey(const char* at) {
+    char key[kSamplePathMax];
+    return SampleLib::keyOfFile(at, key);
+}
+
 void Dig::put() {
     char at[2 * kSamplePathMax];
     if (kind(row_) != FileKind::Wav) {
@@ -167,8 +187,7 @@ void Dig::put() {
         p_.say(looked_ ? Toast::FileUnreadable : p_.cardFailure());
         return;
     }
-    char key[kSamplePathMax];
-    if (!SampleLib::keyOfFile(at, key)) {
+    if (!hasKey(at)) {
         p_.say(Toast::PathTooLong);
         return;
     }
@@ -181,6 +200,181 @@ void Dig::put() {
     p_.engine().wavesChanged();
     p_.ensurePage();
     p_.say(Toast::ToLane, p_.samples().items[sample].name, li + 1);
+}
+
+static bool playsIt(const Sound& s, int sample) {
+    return (s.engine == core::unit::Sampler || core::playsSample(s.engine)) && s.params[0] == sample;
+}
+
+// The names a song may have for a file: its key, and its path from the root, which a key is while FOLLY/SAMPLES has one
+// of the same name.
+bool Dig::names(int row, Names& out) const {
+    out.whole[0] = '/';
+    return path(row, out.whole + 1, sizeof out.whole - 1) && p_.samples().keyAt(out.path(), out.key);
+}
+
+bool Dig::songPlays(const Names& n) const {
+    const SampleLib& lib = p_.samples();
+    const int a = lib.find(n.key), b = lib.find(n.whole);
+    if (a < 0 && b < 0) return false;
+    SampleSet used;
+    const auto has = [&](const Project& pj) {
+        samplesUsed(pj, used, lib.count);
+        return (a >= 0 && used[(size_t)a]) || (b >= 0 && used[(size_t)b]);
+    };
+    return has(p_.project()) || has(p_.clean());   // a slot's kit or TEMP lies over the song's own
+}
+
+void Dig::hide(const char* at, bool on) { p_.files().hideFile(at, on); }
+
+void Dig::clear() {
+    if (state_ != State::Ready || row_ >= count()) {
+        p_.say(Toast::NothingToClear);
+        return;
+    }
+    Names n;
+    if (kind(row_) != FileKind::Wav || !names(row_, n)) {
+        p_.say(Toast::NotAWav);
+        return;
+    }
+    if (!strncasecmp(n.path(), "FOLLY/", 6)) {   // an update brings them back
+        p_.say(Toast::ShippedStays);
+        return;
+    }
+    if (songPlays(n)) {
+        p_.say(Toast::SongPlaysIt);
+        return;
+    }
+    const uint32_t now = p_.clock().nowMs();
+    if (ask_ == Ask::Looks) p_.say(Toast::LooksInSongs);
+    else if (ask_ == Ask::Known && now - knownAt_ < kReadMs) return;
+    else if (ask_ == Ask::Known && (int32_t)(now - askUntil_) < 0) {
+        ask_ = Ask::No;
+        p_.card().busy(Toast::Deleting);
+        if (gone_[0] && !goes(true)) return;
+        strcpy(gone_, n.path());
+        goneAt_ = p_.undoing().newest();
+        hide(gone_, true);
+        p_.say(Toast::KitDeleted, name(row_));
+        hidden();
+        to(row_ < count() ? row_ : count() ? count() - 1 : 0);
+    } else if (ask_ == Ask::Known) {
+        askUntil_ = now + BrowseMode::kAskMs;
+        p_.say(Toast::FileAgain);
+    } else {
+        ask_ = Ask::Looks;
+        asksAt_ = uses_ = unread_ = 0;
+        lastUse_ = lastUnread_ = -1;
+        asksSounds_ = false;
+        p_.say(Toast::LooksInSongs);
+    }
+    p_.dirty();
+}
+
+void Dig::look() {
+    Names n;
+    if (!names(row_, n)) return;
+    if (p_.card().leftEnds(false) == Left::OnItsWay) return;   // a song left just now is in no file yet
+    const auto use = [&](const char* name) {
+        if (!uses_++) {
+            Str<sizeof user_> s;
+            s.add(name);
+            strcpy(user_, s.c_str());
+        }
+    };
+    if (!asksSounds_) {
+        SongUse u;
+        if (p_.files().songUse(asksAt_, n.key, n.whole, u)) {
+            ++asksAt_;
+            if (u.uses && lastUse_ != u.song) use(u.name);
+            if (u.unread && lastUnread_ != u.song) ++unread_;
+            if (u.uses) lastUse_ = u.song;
+            if (u.unread) lastUnread_ = u.song;
+            return;
+        }
+        asksSounds_ = true;
+        asksAt_ = 0;
+    }
+    // a sound's file is asked anew, so the list has to know this one
+    const int sample = listedSample(n.key), whole = p_.samples().find(n.whole);
+    if (sample < 0) ++unread_;
+    else {
+        for (; asksAt_ < presetCount(); ++asksAt_) {
+            const PresetRow r = presetRowAt(asksAt_);
+            if (presetOwner(r.id) != PresetOwner::Player || !core::playsSample(r.engine)) continue;
+            bool unread = false;
+            const int plays = presetPlays(r.id, unread);
+            if (plays >= 0 && (plays == sample || plays == whole)) use(presetName(r.id));
+            unread_ += unread;
+            ++asksAt_;
+            return;
+        }
+        const KitBank* const kits = p_.card().kits();
+        for (int k = 0; kits && k < kits->count(); ++k) {
+            bool plays = false;
+            for (const Sound& s : kits->at(k).sounds) plays |= playsIt(s, sample) || (whole >= 0 && playsIt(s, whole));
+            if (plays) use(kits->at(k).name);
+        }
+    }
+    ask_ = Ask::Known;
+    knownAt_ = p_.clock().nowMs();
+    askUntil_ = knownAt_ + BrowseMode::kAskMs;
+    p_.say(Toast::FileAgain);
+    p_.dirty();
+}
+
+void Dig::users(Str<32>& out) const {
+    if (ask_ == Ask::Looks) out.add("LOOKING IN YOUR SONGS");
+    if (ask_ != Ask::Known) return;
+    if (uses_ == 1) out.add("USED BY ").upper(user_);
+    else if (uses_) out.add("USED IN ").num(uses_).add(" PLACES");
+    else if (unread_) out.num(unread_).add(unread_ == 1 ? " SONG CAN'T BE READ" : " SONGS CAN'T BE READ");
+    else out.add("NOTHING ELSE USES IT");
+}
+
+void Dig::hidden() {
+    const char* const slash = strrchr(gone_, '/');
+    const size_t folder = slash ? (size_t)(slash - gone_) : 0;
+    if (!gone_[0] || strlen(at_) != folder || strncasecmp(gone_, at_, folder)) return;
+    if (const int i = rows_.find(slash ? slash + 1 : gone_); i >= 0) rows_.drop(i);
+}
+
+bool Dig::gonePlays() const {
+    Names n;
+    n.whole[0] = '/';
+    strcpy(n.whole + 1, gone_);
+    return p_.samples().keyAt(gone_, n.key) && songPlays(n);
+}
+
+// False: the file stays, for now or for good.
+bool Dig::goes(bool now) {
+    if (!now && p_.files().dropFile(nullptr, false) == FilesRead::More) return false;
+    if (gonePlays()) {   // a REDO, or a song since
+        hide(gone_, false);
+        gone_[0] = 0;
+        p_.say(Toast::SongPlaysIt);
+        return true;
+    }
+    const FilesRead r = p_.files().dropFile(gone_, now);
+    if (r == FilesRead::More) return false;
+    if (r == FilesRead::Failed) {
+        hide(gone_, false);
+        p_.say(p_.cardFailure());
+    }
+    gone_[0] = 0;
+    return r == FilesRead::Whole;
+}
+
+bool Dig::back() {
+    // something was done since, and UNDO is for that
+    if (!gone_[0] || goneAt_ != p_.undoing().newest()) return false;
+    const char* const slash = strrchr(gone_, '/');
+    strcpy(on_, slash ? slash + 1 : gone_);
+    hide(gone_, false);
+    gone_[0] = 0;
+    p_.say(Toast::KitBack, on_);
+    if (state_ == State::Ready) read();
+    return true;
 }
 
 // Of a name, for LETTER: digits and signs are one.

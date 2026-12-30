@@ -235,6 +235,7 @@ enum class PresetSave : uint8_t { Ok, NoCard, Full, BadPreset, Missing, Exists, 
 PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut);
 
 bool presetLibraryOpen();
+int presetPlays(int id, bool& unread);   // the sample one of the player's sounds plays, from its file; -1: none
 int presetNextId();   // -1: no card or no room
 void defaultSynthPages(int16_t pages[kSynthPages][kParamsPerPage]);
 void defaultLanePages(int16_t pages[kLanePages][kParamsPerPage]);

@@ -7429,6 +7429,176 @@ static void testFiles() {
     ok(r.ui->browseKits(), "KITS is the next stop");
 }
 
+// FILES deletes: it asks with who else plays the file, and UNDO has it back while the page is open
+static void testFilesDelete() {
+    Rig r;
+    static std::vector<std::string> room;
+    room.reserve(8);
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 ? room.emplace_back((size_t)bytes, 0).data() : nullptr; };
+    r.sv.lib = r.lib;
+    setSampleLib(r.lib);
+    r.sv.withKits();
+    r.sv.moreFiles = {"A/one.wav", "A/two.wav", "A/zz.txt", "FOLLY/SAMPLES/x.wav", "top.wav"};
+    const Dig& d = r.ui->browse().dig();
+    const auto pass = [&](int n) {
+        for (; n > 0; --n) {
+            r.sv.now += 20;
+            r.ui->tick();
+        }
+    };
+    const auto at = [&] { return d.count() ? std::string(d.name(d.row())) : std::string("-"); };
+    const auto users = [&] {
+        Str<32> s;
+        d.users(s);
+        return std::string(s.c_str());
+    };
+    const auto ring = [&] { r.marked(Key::Clear); };
+    r.ui->layerDown(2);
+    r.ui->layerUp(2);
+    r.key(Key::PartK);
+    for (int i = 0; i < 40; ++i) r.turn(0, -1);
+    pass(3);
+    ring();
+    ok(has(r.toast(), "NOT A WAV") && users().empty(), "no folder is deleted");
+    r.key(Key::Ok);
+    pass(3);
+    r.key(Key::Right);
+    pass(20);
+    ok(at() == "two.wav", "on a file: " + at());
+
+    r.key(Key::Clear);
+    pass(1);
+    ok(has(r.toast(), "DELETES A FILE") && d.count() == 4, "the small ring alone says how: " + r.toast());
+    // two saves and what was left of one song, and another song that does not read
+    r.sv.songUses.assign(6, app::SongUse());
+    for (int i = 0; i < 6; ++i) r.sv.songUses[(size_t)i].song = (uint8_t)(i / 2);
+    for (const int i : {2, 3}) {
+        strcpy(r.sv.songUses[(size_t)i].name, "PAPER TRAM");
+        r.sv.songUses[(size_t)i].uses = true;
+    }
+    r.sv.songUses[4].unread = true;
+    ring();
+    ok(has(r.toast(), "LOOKING IN YOUR SONGS") && r.sv.dropped.empty(), "it looks first");
+    ring();
+    ok(d.count() == 4 && users() == "LOOKING IN YOUR SONGS", "a second press waits for the answer");
+    pass(10);
+    ok(users() == "USED BY PAPER TRAM" && has(r.toast(), "AGAIN DELETES IT"), "one song counts once: " + users());
+    Kit kit;
+    kitOf(*r.pj, "DUSK", kit);
+    kit.sounds[4].engine = core::unit::Sampler;
+    kit.sounds[4].params[0] = (int16_t)r.sv.sampleAt("A/two.wav", true);
+    int put = -1;
+    r.sv.keepKit(kit, put);
+    pass(300);
+    r.key(Key::Left);
+    r.key(Key::Right);
+    ok(users().empty(), "another row, another question");
+    ring();
+    pass(10);
+    ok(users() == "USED IN 2 PLACES", "a kit counts too: " + users());
+    r.sv.songUses[2].uses = r.sv.songUses[3].uses = false;
+    r.sv.kitBank.clear();
+    r.key(Key::Left);
+    r.key(Key::Right);
+    ring();
+    pass(10);
+    ok(users() == "1 SONG CAN'T BE READ", "and what can't be known is said: " + users());
+    pass(300);
+    ring();
+    ok(d.count() == 4 && has(r.toast(), "AGAIN DELETES IT"), "a late second press asks again");
+    const int item = r.sv.sampleAt("A/two.wav", false);
+    ring();
+    ok(d.count() == 3 && at() == "zz.txt" && has(r.toast(), "two.wav DELETED") && r.lib->items[item].gone &&
+           r.sv.dropped.empty(),
+       "gone from the page, not from the card yet: " + r.toast());
+    r.turn(1, -1);
+    pass(20);
+    r.turn(1, 1);
+    pass(20);
+    ok(d.count() == 3, "it stays out of its folder");
+    r.key(Key::Ok);
+    pass(3);
+    const bool put1 = r.pj->sounds[2].engine == core::unit::Sampler;
+    r.key(Key::SongK);
+    pass(3);
+    ok(put1 && r.pj->sounds[2].engine != core::unit::Sampler && d.count() == 3, "UNDO takes back what came after it");
+    r.key(Key::SongK);
+    pass(3);
+    ok(d.count() == 4 && at() == "two.wav" && !r.lib->items[item].gone, "UNDO has it back: " + at());
+
+    r.key(Key::Ok);
+    pass(3);
+    ring();
+    ok(has(r.toast(), "THIS SONG PLAYS IT"), "not what the song plays");
+    r.key(Key::SongK);
+    pass(3);
+    const auto gone = [&] {
+        ring();
+        pass(40);
+        ring();
+    };
+    r.sv.songUses.clear();
+    gone();
+    ok(d.count() == 3, "deleted again");
+    r.key(Key::SongK);   // back again, and a REDO once it is deleted
+    pass(3);
+    r.key(Key::Ok);
+    pass(3);
+    r.key(Key::SongK);
+    pass(3);
+    gone();
+    const bool off = d.count() == 3;
+    r.ui->keyDown(Key::Shift);
+    r.key(Key::SongK);
+    r.ui->keyUp(Key::Shift);
+    pass(3);
+    r.home();
+    pass(3);
+    ok(off && r.pj->sounds[2].engine == core::unit::Sampler && r.sv.dropped.empty() &&
+           has(r.toast(), "THIS SONG PLAYS IT") && !r.lib->items[item].gone,
+       "a REDO that plays it keeps it: " + r.toast());
+    r.key(Key::SongK);
+    pass(3);
+    r.key(Key::PartK);
+    for (int i = 0; i < 40; ++i) r.turn(0, -1);
+    pass(3);
+    r.key(Key::Left);
+    pass(3);
+    ok(at() == "two.wav", "on it again: " + at());
+    ring();
+    pass(10);
+    ring();
+    ok(d.count() == 4, "a press before the answer can have been read deletes nothing");
+    pass(40);
+    ring();
+    r.sv.dropWaits = true;
+    r.home();
+    pass(3);
+    ok(r.sv.dropped.empty(), "the card's check goes first");
+    r.sv.dropWaits = false;
+    pass(3);
+    ok(r.sv.dropped.size() == 1 && r.sv.dropped[0] == "A/two.wav", "the page left, the card's file goes");
+    r.key(Key::PartK);
+    for (int i = 0; i < 40; ++i) r.turn(0, -1);
+    pass(3);
+    r.key(Key::Left);
+    r.key(Key::Left);
+    r.key(Key::Left);
+    pass(3);
+    ok(d.count() == 3 && at() != "one.wav", "on the way up: " + at());
+    r.turn(4, -9);
+    r.key(Key::Right);
+    pass(3);
+    ok(at() == "one.wav", "the other file: " + at());
+    gone();
+    r.sv.dropFails = true;
+    r.home();
+    pass(3);
+    ok(r.sv.dropped.size() == 1 && !r.lib->items[r.sv.sampleAt("A/one.wav", false)].gone,
+       "a card that refuses keeps the file, and it plays");
+    setSampleLib(nullptr);
+}
+
 static void testSampleBrowser() {
     struct Card : Rig {
         std::deque<std::string> paths;
@@ -13666,6 +13836,7 @@ int main() {
     testKeptBesideATake();
     testSampleBrowser();
     testFiles();
+    testFilesDelete();
     testRecordFixes();
     testNames();
     testTypes();
