@@ -22,7 +22,7 @@ using lean::kDbToOct, lean::kOctToDb;
 static constexpr float kThere = 1e-4f;
 static constexpr float kRestDb = 1e-3f;
 
-DBOY_COLD void LaneStrip::Law::prepare(float rate) {
+DBOY_ONCE void LaneStrip::Law::prepare(float rate) {
     sr = rate;
     const auto by = [&](float ms) { return 1.0f - expf(-(float)kStretch / (ms * 0.001f * sr)); };
     glide = by(kGlideMs);

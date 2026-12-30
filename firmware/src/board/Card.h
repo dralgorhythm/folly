@@ -76,6 +76,7 @@ class Card {
     bool readLefts();
     bool songUse(int at, const char* key, const char* orKey, app::SongUse& out);
     app::FilesRead dropFile(const char* path, bool now);
+    app::FilesRead copySome(const char* from, const char* to, int& done);   // CardFiles::copySome
     int64_t bytesLeft();
     bool reading() const;   // ask again on the next pass
     // Every sample a project uses, in a cache with nothing else but takes no card has. Call with the sound stopped.
@@ -154,7 +155,7 @@ class Card {
 
     // ---- project slots (app::Services)
     bool slotInfo(int slot, app::SlotInfo& out, app::Which which = app::Which::Saved);   // not Left
-    int samplesMissing(int slot, bool left, const app::SampleLib& lib);   // app::samplesMissing, of its newest save
+    app::SongTold songTells(int slot, bool left, const app::SampleLib& lib);   // app::songTells, of its newest save
     bool saveSlot(int slot, const app::Project& pj, const app::SampleLib& lib);
     // of the file a save would write
     uint32_t songCrc(const app::Project& pj, const app::SampleLib& lib, uint32_t* bytes);

@@ -338,6 +338,14 @@
     X(LooksInSongs, "LOOKING IN YOUR SONGS") \
     X(FileAgain, GLYPH_RING GLYPH_OK " AGAIN DELETES IT") \
     X(HowToDelete, GLYPH_RING GLYPH_OK " DELETES A FILE") \
+    X(NoFileInHand, "NO FILE IN HAND") \
+    X(FileInHand, "@ IN HAND") \
+    X(FileMoving, "MOVING IT") \
+    X(FileMoved, "@ MOVED") \
+    X(OldStays, "MOVED. OLD ONE KEPT") \
+    X(FileNameTaken, "NAME IS TAKEN HERE") \
+    X(FollysFolder, "FOLLY'S OWN FOLDER") \
+    X(TagsNameIt, "TAGS.TXT NAMES IT") \
     X(PathTooLong, "PATH TOO LONG") \
     X(FilesFit, "ONLY # FILES FIT") \
     /* effects, filters, the CPU governor */ \

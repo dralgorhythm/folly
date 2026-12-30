@@ -55,6 +55,11 @@ the next start.
   sounds and kits, one a pass (`Dig::look`, `CardFiles::songUse`), and says who plays it. The same again takes it off the page; the card's file goes when
   FILES is left or another one is deleted, and until then UNDO has it back. A power cut before that keeps the file. A sample the open song plays, under
   a kit or TEMP too, and what lies in `FOLLY`, stay; the song is asked once more just before the card's file goes, as a REDO may have brought it back.
+- C + three bars takes a WAV in hand, P + three bars names it in the folder on show, and three bars moves it (`Dig::carry`). It is copied a few ms a pass and read back
+  (`Card::copySome`); only then does the old one go, and only when no song, sound or kit on the card names it. The song in hand keeps the old one too: its saves and the kept work
+  still name it. Whoever plays it in memory, UNDO included, has the new path from then on (`SampleLib::moved`). Never `f_rename`: a power cut inside it leaves two names on one file.
+  Refused: a taken name, anything in or into `FOLLY`, and a file that its folder's `TAGS.TXT` names, which would lose its root and level. An export or a take that needs the
+  card meanwhile goes first, and the copy begins anew.
 - A file in `Sample` beside one of the same name in `FOLLY/SAMPLES` has its `/` path for a key, or a song would play the other (`SampleLib::keyAt`).
 - CARD ROOM is known once the card's check has counted it.
 

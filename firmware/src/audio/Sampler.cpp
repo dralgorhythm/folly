@@ -220,7 +220,7 @@ void joinLoop(SampleHit& h, double sr) {
     settleLoop(h);
 }
 
-DBOY_COLD void SamplerPool::init(int voices) {
+DBOY_ONCE void SamplerPool::init(int voices) {
     n_ = voices < 1 ? 1 : (voices > cap::kSamplerVoices ? cap::kSamplerVoices : voices);
     for (int i = 0; i < cap::kSamplerVoices; ++i) {
         v_[i] = Voice();
@@ -293,7 +293,7 @@ SamplerPool::Voice* SamplerPool::victim(const Sampler* asking, int& ownSlot) {
     return &v_[pick];
 }
 
-DBOY_COLD void Sampler::init(double sampleRate, SamplerPool* pool) {
+DBOY_ONCE void Sampler::init(double sampleRate, SamplerPool* pool) {
     sr_ = sampleRate;
     k_ = Consts();
     k_.oneShotK = 1.0f - expf(-(1.0f / (float)sr_) / 0.005f);
@@ -862,8 +862,8 @@ void SamplerPool::fadeOut(Sampler* from, Voice& v) {
     float* r = nullptr;
     float* l = fades_.take(from, r);
     if (!l) return;   // every fade busy: this one stops dead
-    Voice tmp = v;   // a copy: the voice itself starts the new hit
-    from->renderVoice(tmp, l, r, StealFades<Sampler>::kFrames);
+    // the voice itself runs on: start() sets every part of it for the new hit, and a copy is 400 B of the stack
+    from->renderVoice(v, l, r, StealFades<Sampler>::kFrames);
     fades_.ramp(l);
 }
 

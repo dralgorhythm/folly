@@ -1269,6 +1269,129 @@ static void testSongKit() {
         r.stop();
     }
     ok(walked > 500 && under > 10, "(so many looks)");
+    // The kit lands inside each audio hold between a gesture on the player's own sounds and UNDO's last look at it,
+    // with a card on the value: UNDO and REDO bring the player's own back.
+    {
+        static KitRig* rig = nullptr;
+        static int left = 0;
+        static const auto onHold = [](bool on) {
+            if (!on || !rig || --left) return;
+            KitRig& r = *rig;
+            rig = nullptr;
+            --r.sv.held;
+            for (int b = 0; b < 40000 && !r.tp.songKit.on; ++b) r.seq->process(32, r.sv.now);
+            ++r.sv.held;
+        };
+        constexpr int kLane = 1, kAt = col::LEVEL + 1;
+        const core::ParamDef& p = col::kParamDefs[kAt];
+        const char* const kinds[] = {"a turn to the end", "a turn off the end", "a card lands", "a card lifts"};
+        int landed = 0;
+        for (int kind = 0; kind < 4; ++kind)
+            for (int at = 1; at < 400; ++at) {
+                const std::string who =
+                    std::string(kinds[kind]) + ", the kit lands in hold " + std::to_string(at) + ": ";
+                KitRig r;
+                MintedCard& m = r.pj->minted[0];
+                m = MintedCard();
+                m.id = kMintBase + 1;
+                m.nFx = 1;
+                snprintf(m.name, sizeof m.name, "MINE");
+                m.fx[0].what = (uint8_t)CardDo::Offset;
+                m.fx[0].target = (uint8_t)CardTarget::Lane;
+                m.fx[0].arg = kLane;
+                m.fx[0].index = kAt;
+                m.fx[0].by = (int16_t)((p.hi - p.lo) / 2);
+                r.pj->sounds[kLane].colour[kAt] = (int16_t)(kind == 1 ? p.hi : p.lo);
+                r.go(200);
+                r.ui->undoing().start();
+                const auto land = [&](LandKind what) {
+                    r.ui->undoing().lands("a card");
+                    r.tp.landings.push({what, core::LandGrid::Step, 0, 0, m.id});
+                };
+                if (kind != 2) {
+                    land(LandKind::CardLand);
+                    r.go(200);
+                }
+                const auto own = [&](Project& to) {
+                    to = *r.pj;
+                    const std::unique_ptr<CardTable> t(new CardTable(r.tp.cards));
+                    t->unbase(to);
+                    if (r.tp.songKit.on) putKitPart(to, *r.home);
+                };
+                own(*was);
+                const uint16_t card = r.tp.cards.idAt((CardSlot)0);
+                r.play(0);
+                r.to(14);
+                r.sv.now += 5000;
+                r.sv.onHold = onHold;
+                left = at;
+                rig = &r;
+                if (kind < 2) {
+                    r.ui->undoing().begin(r.sv.now);
+                    r.tp.cards.unbase(*r.pj);
+                    r.pj->sounds[kLane].colour[kAt] = (int16_t)(kind == 1 ? p.lo : p.hi);
+                    r.tp.cards.rebase(*r.pj);
+                    r.ui->undoing().name("LEVEL");
+                } else land(kind == 2 ? LandKind::CardLand : LandKind::CardLift);
+                r.go(200);
+                const bool in = !rig;
+                rig = nullptr;
+                r.sv.onHold = nullptr;
+                if (!in) break;
+                ++landed;
+                r.to(20);
+                own(*copy);
+                const uint16_t then = r.tp.cards.idAt((CardSlot)0);
+                r.undo();
+                const std::unique_ptr<Project> now(new Project);
+                own(*now);
+                ok(same(*now, *was) && r.tp.cards.idAt((CardSlot)0) == card, who + "UNDO");
+                r.sv.now += 5000;
+                r.ui->keyDown(Key::Shift);
+                r.key(Key::SongK);
+                r.ui->keyUp(Key::Shift);
+                r.go(200);
+                own(*now);
+                ok(same(*now, *copy) && r.tp.cards.idAt((CardSlot)0) == then, who + "REDO");
+                r.sv.now += 5000;
+                r.stop();
+            }
+        ok(landed > 20, "(so many holds: " + std::to_string(landed) + ")");
+    }
+    // A run of turns goes on before the panel has seen the kit go, or after the cards moved: the turn is a step.
+    for (const bool goes : {true, false}) {
+        KitRig r;
+        const std::string who = goes ? "a run goes on as the kit goes: " : "a run goes on after the cards moved: ";
+        r.go(200);
+        *was = *r.pj;
+        const uint32_t run = Undo::kRunKnob | 1;
+        if (goes) {
+            r.play(1);
+            r.to(4);
+            ok(r.tp.songKit.on == 2, who + "(the kit is on)");
+            r.ui->undoing().begin(r.sv.now, run, Undo::kNoEnd);
+            r.go(200);
+            r.tp.playing = 0;   // no key: that would end the run
+            for (int b = 0; b < 400 && r.tp.songKit.on; ++b) {
+                r.seq->process(32, r.sv.now);
+                r.seq->rings(false);
+            }
+            ok(!r.tp.songKit.on, who + "(and gone)");
+        } else {
+            r.ui->undoing().begin(r.sv.now, run, Undo::kNoEnd);
+            r.go(200);
+            r.tp.cards.changed();
+            r.go(200);
+        }
+        const int undos = r.ui->undoing().undos();
+        r.ui->undoing().begin(r.sv.now, run, Undo::kNoEnd);
+        r.pj->sounds[0].colour[col::LEVEL] = -50;
+        r.ui->undoing().name("LEVEL");
+        r.go(200);
+        ok(r.ui->undoing().undos() == undos + 1, who + "one step");
+        r.undo();
+        ok(same(*r.pj, *was), who + "UNDO takes it back");
+    }
     // A card that moves COLOUR lifts by itself while the song's kit is on, after a gesture on the player's own sounds.
     int lives = 0;
     for (const CardDef& d : kDeck) {

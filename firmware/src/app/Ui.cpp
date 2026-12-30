@@ -4018,7 +4018,7 @@ void Ui::tick() {
         dirty();
     }
     if (ps.mode == Mode::ProjectM && slot_ >= 0 && slot_ < kCardSlots && now - turnAt_ >= kRowRestMs &&
-        cardSlots_.countMissing(slot_))
+        cardSlots_.listen(slot_))
         dirty();
     if (onlyKey_ >= 0 && now - onlyAt_ >= kOnlyMs) {
         const int l = onlyKey_;

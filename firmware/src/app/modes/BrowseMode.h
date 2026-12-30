@@ -53,7 +53,8 @@ class BrowseMode final : public ModeController {
         FileScroll,
         FileScroll3,
         FileOk,
-        FileRoom
+        FileRoom,
+        FileChar
     };
 
     static constexpr uint32_t kAskMs = 4000;   // a second press answers within this
@@ -164,7 +165,7 @@ class BrowseMode final : public ModeController {
     void setBank(int to);   // -4 FILES, -3 KITS, -2 ALTERNATES, -1 YOURS, 0 ALL, then each engine (or role)
     int bankNow() const;
     bool list() const { return !files_ && !kits_ && !alts_ && !yours_; }   // the lane's own shelf
-    static bool isFile(const Bind& b) { return b.id >= FileFolder && b.id <= FileRoom; }
+    static bool isFile(const Bind& b) { return b.id >= FileFolder && b.id <= FileChar; }
     static Dig::Knob fileKnob(const Bind& b) { return (Dig::Knob)(b.id - FileFolder); }
     int factoryKits() const;
     int allKits() const;

@@ -387,12 +387,13 @@ class HostServices : public app::Services {
         if (leftFresh) left[leftTo].clear();
         ++leftWrites;
     }
-    int samplesMissing(int slot, bool ofLeft) override {
+    app::SongTold songTells(int slot, bool ofLeft) override {
         const std::vector<uint8_t>& from = ofLeft ? left[slot] : card[slot];
-        if (!lib || pulled || from.empty()) return 0;
+        static const app::SampleLib none{};
+        if (pulled || from.empty()) return {};
         MemSource src(from);
         src.pos = ofLeft ? 4 : 0;
-        return app::samplesMissing(src, *lib);
+        return app::songTells(src, lib ? *lib : none);
     }
     bool hasLeft(int slot, uint32_t save) override {
         const std::vector<uint8_t>& l = left[slot];
@@ -492,6 +493,27 @@ class HostServices : public app::Services {
         for (size_t i = moreFiles.size(); i-- > 0;)
             if (!strcasecmp(moreFiles[i].c_str(), path)) moreFiles.erase(moreFiles.begin() + (long)i);
         return app::FilesRead::Whole;
+    }
+    int copyPieces = 3, copied = -1;   // of the one on its way
+    app::Toast copyFails = app::Toast::None;
+    app::FilesRead copySome(const char* from, const char* to, int& done) override {
+        const HeapOpen own;
+        cardFault = copyFails;
+        bool taken = false;
+        eachFile([&](const std::string& s) { taken |= !strcasecmp(s.c_str(), to); });
+        if (taken) cardFault = app::Toast::FileNameTaken;
+        if (!from || pulled || cardFault != app::Toast::None) {
+            copied = -1;
+            return app::FilesRead::Failed;
+        }
+        done = ++copied * 100 / copyPieces;
+        if (copied < copyPieces) return app::FilesRead::More;
+        copied = -1;
+        moreFiles.push_back(to);
+        return app::FilesRead::Whole;
+    }
+    void movedFile(const char* from, const char* to) override {
+        if (lib) lib->moved(from, to);
     }
     void hideFile(const char* path, bool on) override {
         if (lib) lib->hide(path, on);

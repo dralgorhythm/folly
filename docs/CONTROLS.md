@@ -29,7 +29,7 @@ Leave any of these for a better page. A place may stay empty (DBOY_CONTROLS_ADD=
 | EXCITE | OSC 2 | PRISM | RING · OSC2 SHAPE · OSC2 TUNE · OSC2 FINE | OSC2 BANK · OSC1 LEVEL · SUB OCT · SUB TUNE |
 | EXCITE | VOICE | PRISM | TUNE · FINE · STACK · DETUNE | STACK MIX · SUB INV · VEL>TIMBRE · GAIN |
 | BODY | FILTER | PRISM | CUTOFF · RESO · ENV · DECAY | TYPE · DRIVE · KEY TRACK · VEL>CUT |
-| BODY | AMP | PRISM | ATTACK · DECAY · SUSTAIN · RELEASE | ATK CURVE · GATE · LOW CUT · HI CUT |
+| BODY | AMP | PRISM | ATK CURVE · GATE · LOW CUT · HI CUT | ATTACK · DECAY · SUSTAIN · RELEASE |
 | BODY | FILTER 2 | PRISM | CUTOFF · RESO · ENV · ENV>TIMBRE | TYPE · ROUTE · KEY TRACK · BALANCE |
 | COLOUR | COLOUR | PRISM | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | COLOUR | GRIT | PRISM | COMPAND · WOW · LOOP ERR · GRIT MIX | CLIP · GRIT BITS · GRIT RATE · GRIT DRIFT |
@@ -80,7 +80,7 @@ Leave any of these for a better page. A place may stay empty (DBOY_CONTROLS_ADD=
 | EXCITE | SLICE | SAMPLER | MODE · SLICE · RANDOM · BEATS | FIT · RND REV · SENS · GRID |
 | EXCITE | LOOP | SAMPLER | AUTO · XFADE · UNIT · CURVE | S FINE · E FINE · SEARCH · LOOP IN |
 | BODY | FILTER | SAMPLER | CUTOFF · RESO · ENV AMT · ENV AMT+ | MODEL · DRIVE · LOW CUT · WHEEL |
-| BODY | AMP | SAMPLER | ATTACK · DECAY · SUSTAIN · RELEASE | VEL SENS · CHOKE · PAN · AMP LEVEL |
+| BODY | AMP | SAMPLER | VEL SENS · CHOKE · PAN · AMP LEVEL | ATTACK · DECAY · SUSTAIN · RELEASE |
 | COLOUR | COLOUR | SAMPLER | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | COLOUR | GRIT | SAMPLER | COMPAND · WOW · LOOP ERR · GRIT MIX | CLIP · GRIT BITS · GRIT RATE · GRIT DRIFT |
 | SOUNDS | SOUNDS | SAMPLER | ROLE · CATEGORY · LANE · TYPE | SCROLL · SCROLL x3 ·  · LANE ROLE |
@@ -122,9 +122,4 @@ Pages not built yet: (0).
 
 For information: a knob that most of the page's relatives have somewhere else. Meant? Keep it, there is nothing to add. Not meant? Move it.
 
-- BODY AMP (PRISM): ATTACK is first; 5 of 6 other sound pages have it fifth
-- BODY AMP (PRISM): SUSTAIN is third; 5 of 6 other sound pages have it seventh
-- BODY AMP (PRISM): RELEASE is fourth; 5 of 6 other sound pages have it eighth
-- BODY AMP (SAMPLER): ATTACK is first; 5 of 6 other sound pages have it fifth
-- BODY AMP (SAMPLER): SUSTAIN is third; 5 of 6 other sound pages have it seventh
-- BODY AMP (SAMPLER): RELEASE is fourth; 5 of 6 other sound pages have it eighth
+None.

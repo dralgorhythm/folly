@@ -70,6 +70,7 @@ The device's messages say what happened; this page says how. Every page key open
 | C, COPY | hold | HAND | + OK: copy the picked card, if you made it, for here or another song |
 | C, COPY | hold | PROJECTS | + OK: copy the saved song on the row |
 | C, COPY | hold | FX | + OK: copy this effect, for any place of any lane |
+| C, COPY | hold | SOUNDS | + OK on FILES: take the WAV |
 | C, COPY | hold | STEPS | + OK: copy the picked step with its knobs and locks. With a step held, COPY alone |
 | C, COPY | hold | HARMONY | + OK: copy this chord |
 | C, COPY | hold | SONG | + OK: copy the picked slot |
@@ -96,6 +97,7 @@ The device's messages say what happened; this page says how. Every page key open
 | P, PASTE | hold | HARMONY | + OK: paste the chord after this one, up to sixteen |
 | P, PASTE | hold | SONG | + OK: paste the slot after the picked one |
 | P, PASTE | hold | HAND | + OK: paste the card into the hand, as this song's own |
+| P, PASTE | hold | SOUNDS | + OK on FILES: name it here |
 | P, PASTE | hold | PROJECTS | + OK: paste the song into this slot, or the first empty one, with the next number in its name |
 | M (left), MUTE | press | anywhere | mute or unmute the lane; while playing, on the bar or where LANDS says |
 | M (left), MUTE | hold | anywhere | + lane keys: mute or unmute those lanes. Hold the lane key too to hear that lane alone, and again for the others |

@@ -240,10 +240,9 @@ inline void presetMoversIn(const uint8_t* d, PresetRecord& r) {
     }
 }
 
-inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) {
+inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& r) {
     if (!presetSizeOk((uint32_t)n)) return PresetParse::Size;
     if (core::crc32(d, n - 4) != core::rd32(d + n - 4)) return PresetParse::Crc;
-    PresetRecord r;
     memset(&r, 0, sizeof(r));
     r.id = core::rd16(d + 6);
     r.engine = core::rd16(d + 8);
@@ -297,10 +296,10 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     r.mask &= (uint8_t)~PM_MATCHED;
     presetFxIn(d + kPresetOffFx, r);
     if (n == (size_t)kPresetMoving) presetMoversIn(d + kPresetOffMovers, r);
-    out = r;
     return PresetParse::Ok;
 }
 
+// Only with Ok is `out` a preset: it is filled in place, for the stack's sake.
 inline PresetParse parsePresetFile(const uint8_t* d, size_t n, PresetRecord& out) {
     if (!presetSizeOk((uint32_t)n)) return PresetParse::Size;
     if (memcmp(d, "DBPR", 4) != 0) return PresetParse::Magic;

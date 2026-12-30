@@ -12,6 +12,16 @@ namespace app {
 class PhraseBank;
 class HotSet;
 
+// What a song's file says of it beyond its header, read without loading it.
+struct SongTold {
+    uint8_t missing = 0;   // samples a load would lack
+    uint8_t key = 0, scale = 0;
+    uint8_t worlds = 0;   // how many different ones its lanes play from; `world` is the first
+    uint16_t lanes = 0;   // a bit a lane that plays in some Ground
+    core::UnitId world = core::kNoUnit;
+    bool known = false;
+};
+
 struct SlotInfo {
     char name[16];
     uint8_t usedPatterns;
@@ -20,7 +30,7 @@ struct SlotInfo {
     uint32_t save = 0;   // differs for every save
     bool left = false;
     bool other = false;   // empty but not free: another firmware's files
-    uint8_t missing = 0;   // samples its next load lacks; known once CardSlots::countMissing looked
+    SongTold told = {};   // of its next load; known once CardSlots::listen looked
     bool unread = false;   // the card did not answer: what the slot holds is not known
 };
 
@@ -79,8 +89,8 @@ class CardStore {
     virtual Left leftEnds(bool now) { return Left::Failed; }
     virtual bool hasLeft(int slot, uint32_t save) { return false; }
     virtual const Project* peekLeft(int slot, int& missing) { return nullptr; }
-    // How many samples that song names and this card lacks; no sample is read, nor the song checked. 0: can't say too.
-    virtual int samplesMissing(int slot, bool left) { return 0; }
+    // No sample is read, nor the song checked.
+    virtual SongTold songTells(int slot, bool left) { return {}; }
     // The save before the newest. The two take turns, so the next save writes over it.
     virtual bool slotBefore(int slot, SlotInfo& out) { return false; }
     virtual const Project* peekBefore(int slot, int& missing) { return nullptr; }

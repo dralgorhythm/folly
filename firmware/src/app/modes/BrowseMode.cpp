@@ -923,6 +923,7 @@ void BrowseMode::bindings(Bind b[8]) const {
     if (files_) {
         setBind(b, 1, FileFolder);
         for (int i = 0; i < 5; ++i) setBind(b, 3 + i, FileLetter + i);
+        if (dig_.naming()) setBind(b, 2, FileChar);
         return;
     }
     setBind(b, 3, Instrument);
@@ -1121,7 +1122,7 @@ bool BrowseMode::typeTurn(int way) {
 bool BrowseMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     if (isFile(bd)) {
-        dig_.turn(fileKnob(bd), sg);
+        dig_.turn(fileKnob(bd), bd.id == FileChar ? d : sg);
         return true;
     }
     switch (bd.id) {
@@ -1265,6 +1266,12 @@ bool BrowseMode::key(Key k) {
             else if (yours_) clearOwn();
             else return false;
             return true;
+        case Key::Copy:
+            if (files_) dig_.lift();
+            return files_;
+        case Key::Paste:
+            if (files_) dig_.paste();
+            return files_;
         case Key::SongK: {
             // UNDO with a sample on trial takes back that alone
             const bool tried = !p_.ps.shift && p_.browser().tries() >= 0;

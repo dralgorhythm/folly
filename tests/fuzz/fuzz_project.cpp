@@ -2,13 +2,13 @@
 // file leaves the project untouched; an accepted one is valid, and saves and loads to the same bytes. main() is a
 // deterministic run for CI (half the files re-stamped so the CRC passes and the body reaches sanitize);
 // LLVMFuzzerTestOneInput is for long local runs (clang: -DDBOY_LIBFUZZER -fsanitize=fuzzer,address,undefined).
-//   DBOY_FUZZ_ITERS=N    iterations of main() (default 5000, ~12 s under the sanitizers)
+//   DBOY_FUZZ_ITERS=N    iterations of main() (default 5000, ~12 s under the sanitizers); every bit of a small song and
+//                        a kit comes first, ~10 s
 //   DBOY_FUZZ_SEEDS=dir  also write the seed files there (a libFuzzer corpus)
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include <algorithm>
+#include <time.h>
 
 #include "../storage/V10File.h"
 
@@ -25,7 +25,11 @@ static int fuzzOne(const uint8_t* data, size_t n) {
     makeProject(got, nullptr);
     memset(got.name, 0x5A, sizeof(got.name) - 1);   // a canary no file can produce
     memcpy(&canary, &got, sizeof(got));
-    MemSource src(data, n);
+    MemSource src(data, n), row(data, n);
+    static const app::SampleLib none{};
+    const app::SongTold told = app::songTells(row, none);
+    if (told.known && (told.lanes >> cap::kLanes || told.worlds > cap::kWorldSlots))
+        fail("a file tells of lanes or Worlds there are not");
     if (!readProject(src, scratch, got, registryParams)) {
         if (memcmp(&got, &canary, sizeof(got))) fail("a refused file changed the project");
         return 0;
@@ -110,12 +114,12 @@ static void mutate(std::vector<uint8_t>& f, const std::vector<std::vector<uint8_
     if (next() & 1) restamp(f);
 }
 
-// Every bit of the bytes about the samples' names, turned: what the CRC would refuse is read before it is known.
-static void namesOf(const std::vector<uint8_t>& good, bool kit) {
+// One turned bit or a cut, anywhere: the reader has used all of a file before its CRC refuses it.
+static void everyBit(const std::vector<uint8_t>& good, bool kit) {
     static app::SampleLib lib;
     static char paths[512];
     static int used;
-    static app::Kit into;
+    static app::Kit into, was;
     lib.pathRoom = [](int bytes) -> char* {
         if (used + bytes > (int)sizeof paths) return nullptr;
         char* const p = paths + used;
@@ -129,15 +133,47 @@ static void namesOf(const std::vector<uint8_t>& good, bool kit) {
                    : readProject(src, scratch, got, registryParams, &lib);
     };
     if (!reads(good) || lib.count != 2) fail("the samples a file misses are not listed");
-    const char name[] = "abc.wav";
-    const auto at = std::search(good.begin(), good.end(), name, name + 7);
-    if (at == good.end()) fail("the file has no name");
-    const long from = std::max(0l, (long)(at - good.begin()) - 24), to = std::min((long)good.size(), from + 64);
-    for (long i = from * 8; i < to * 8; ++i) {
-        std::vector<uint8_t> f = good;
-        f[(size_t)i / 8] ^= (uint8_t)(1u << (i % 8));
-        if (reads(f) || lib.count) fail("a damaged name was taken");
+    memcpy(&canary, &got, sizeof(got));
+    memcpy(&was, &into, sizeof(into));
+    const auto refused = [&](const std::vector<uint8_t>& f) {
+        if (reads(f)) fail("a damaged file was taken");
+        if (lib.count || used) fail("a refused file left names in the list");
+        if (memcmp(&got, &canary, sizeof(got)) || memcmp(&into, &was, sizeof(into)))
+            fail("a refused file changed what was there");
+    };
+    std::vector<uint8_t> f = good;
+    for (size_t bit = (size_t)kFileHeaderBytes * 8; bit < f.size() * 8; ++bit) {   // no CRC over the header
+        f[bit / 8] ^= (uint8_t)(1u << (bit % 8));
+        refused(f);
+        f[bit / 8] = good[bit / 8];
     }
+    for (size_t n = 0; n < good.size(); ++n) refused({good.begin(), good.begin() + (long)n});
+}
+
+// The most a small file can ask of a row on PROJECTS: Grounds that claim 65,535 steps of no bytes.
+static void emptySteps(const std::vector<uint8_t>& good) {
+    const std::vector<size_t> at = sections(good);
+    size_t ground = 0;
+    while (ground < at.size() && memcmp(&good[at[ground]], "GRND", 4)) ++ground;
+    if (ground == at.size()) fail("a song has no Ground");
+    std::vector<uint8_t> f(good.begin(), good.begin() + (long)at[ground]);
+    std::vector<uint8_t> body = {0, 0, 0, (uint8_t)cap::kLanes};
+    body.resize(body.size() + 2 * cap::kLanes + 1);   // a head of no bytes a lane, and no World
+    body.insert(body.end(), {0xFF, 0xFF, 0});
+    constexpr int kGrounds = 200;
+    for (int i = 0; i < kGrounds; ++i) {
+        f.insert(f.end(), good.begin() + (long)at[ground], good.begin() + (long)at[ground] + 8);
+        const uint32_t len = (uint32_t)body.size();
+        f.insert(f.end(), (const uint8_t*)&len, (const uint8_t*)&len + 4);
+        f.insert(f.end(), body.begin(), body.end());
+    }
+    f[6] = (uint8_t)(ground + kGrounds);
+    f[7] = (uint8_t)((ground + kGrounds) >> 8);
+    restamp(f);
+    MemSource src(f);
+    const clock_t from = clock();
+    app::songTells(src, app::SampleLib());
+    if (clock() - from > CLOCKS_PER_SEC / 10) fail("empty steps are counted one by one");
 }
 
 int main() {
@@ -184,18 +220,27 @@ int main() {
         two.items[0].path = "abc.wav";
         two.items[1].path = "Drums/a kick with a longer name.wav";
         makeTypical(p);
+        for (int g = 1; g < cap::kGrounds; ++g) makeGround(p.grounds[g]);   // each bit costs a whole read
         for (int l = 0; l < 2; ++l) {
             setEngine(p, l, core::unit::Sampler, registryParams);
             p.sounds[l].params[0] = (int16_t)l;
         }
+        for (int i = 1; i < kSliceMaps; ++i) p.slices[i].sample = -1;
+        p.loops[0].sample = 1;
+        p.loops[1].sample = -1;
+        p.phrases[0].id = 9000;
+        p.phrases[0].len = 4;
+        memcpy(p.phrases[0].name, "MINE", 5);
+        p.rowLen = 2;
         sanitize(p, registryParams);
-        namesOf(save(p, &two), false);
+        everyBit(save(p, &two), false);
         static app::Kit kit;
         kitOf(p, "FUZZ", kit);
         std::vector<uint8_t> f(64 * 1024);
         f.resize(encodeKit(kit, f.data(), (uint32_t)f.size(), registryParams, &two));
-        namesOf(f, true);
+        everyBit(f, true);
     }
+    emptySteps(seeds[1]);
     long accepted = 0;
     for (const std::vector<uint8_t>& s : seeds) accepted += fuzzOne(s.data(), s.size());
     if (accepted != (long)seeds.size()) fail("a seed does not load");
