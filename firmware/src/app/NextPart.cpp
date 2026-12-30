@@ -464,9 +464,10 @@ class Maker {
             }
         }
     }
-    bool sustains(int l) const {
+    bool sustains(int l) const {   // not where RELEASE has RINGS: a struck sound dies away under its SUSTAIN
         int n = 0;
         const core::ParamDef* d = engines::paramsOf(pj_.sounds[l].engine, &n);
+        if (n && d[n - 1].show == core::Display::MsRings) return false;
         for (int i = 0; i < n; ++i)
             if (!strcmp(d[i].name, "SUSTAIN")) return pj_.sounds[l].params[i] > 0;
         return false;

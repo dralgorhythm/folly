@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "core/Cold.h"
+#include "engines/Amp.h"
 #include "engines/EngineDsp.h"
 #include "engines/Exciter.h"
 #include "lean/LeanDsp.h"
@@ -86,6 +87,7 @@ struct Patch {
     float key[kKeyPoints];   // log2 of a note's gain at each point
     float sr, invSr;
     exciter::Patch ex;
+    amp::Patch hand;
 };
 
 // State (u, v), bent coefficients (c, s), and the hit's input gain g, cycles a sample before the bend f, radius a
@@ -101,6 +103,7 @@ struct Voice {
     float vel, hard, pitchMul, place, bend, bent;
     int32_t ctl, blocks;
     dsp::Level lv;
+    amp::State hand;
     // modes rendered; modes the hit set, which the bend moves. The rest are at rest
     uint8_t n, nb, lane, active, fresh, exciting, loose;
 };
@@ -229,6 +232,7 @@ DBOY_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     memset(&P, 0, sizeof P);
     P.sr = ctx.sampleRate;
     P.invSr = 1.0f / P.sr;
+    amp::compile(v + ATTACK, P.sr, P.hand);
     P.material = (uint8_t)(v[MATERIAL] >= 0 && v[MATERIAL] < kMaterialCount ? v[MATERIAL] : 0);
     const MaterialDef& md = kMaterials[P.material];
     P.n = md.n;
@@ -279,7 +283,7 @@ void setCoefs(Voice& v, float bendOct) {
 
 void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     Voice& v = *static_cast<Voice*>(voice);
-    (void)patch;
+    const bool sounding = v.active;
     if (!v.active) memset(&v, 0, sizeof v);   // a re-strike keeps the modes ringing
     v.vel = dsp::velGain(ev.vel);
     v.hard = dsp::hardOf(ev.vel);
@@ -289,15 +293,16 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.lane = ev.lane;
     v.place = exciter::landing(ev.lane, ev.tick);
     v.lv = dsp::Level{};   // reads at least its velocity until measured
+    amp::start(v.hand, static_cast<const Patch*>(patch)->hand, sounding, ev.gate);
     v.active = 1;
     v.fresh = 1;   // render() sets the coefficients: only it has the listens
 }
 
-void release(void*) {}
+void release(void* voice) { amp::release(static_cast<Voice*>(voice)->hand); }   // under RINGS nothing ends it
 
 float level(const void* voice) {
     const Voice& v = *static_cast<const Voice*>(voice);
-    return v.active ? v.lv.value(v.vel) : 0.0f;
+    return v.active ? v.lv.rising(v.hand.stage == amp::kRising, v.vel) : 0.0f;
 }
 
 // `oct`: from note 60. Lines between Patch::key's points, level past the ends.
@@ -341,6 +346,12 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     const float tuneOct = mod.listen[3];
     exciter::strike(v.ex, P.ex, v.hard, mod.listen[2], mod.listen[4], v.lane);
     tighten(v);
+    if (v.hand.was < 1.0f)   // a note its envelope had brought down stays there under the new one
+        for (Mode& md : v.m) {
+            md.u *= v.hand.was;
+            md.v *= v.hand.was;
+        }
+    v.hand.was = 1.0f;
     v.exciting = 1;
     const float f0 = topped(P.baseHz * v.pitchMul * lean::fastExp2(tuneOct) * P.invSr);
     float f[kModes], g[kModes];
@@ -490,7 +501,12 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float x[kCtl], y[kCtl];
             for (int j = 0; j < m; ++j) y[j] = 0.0f;
             body(v, v.exciting && exciter::fill(v.ex, P.ex, v.vel, x, m) ? x : nullptr, y, m);
+            const bool over = amp::runs(v.hand, P.hand) && !amp::run(v.hand, P.hand, y, m);
             v.lv.add(lean::add(l + i, y, m), m);
+            if (over) {
+                v.active = 0;
+                break;
+            }
             v.ctl -= m;
             i += m;
         }
@@ -507,8 +523,8 @@ DBOY_COLD float cost(const void* patch) {
     const int n = P.sounding < P.maxModes ? P.sounding : P.maxModes;
     const float ofMs = 1000.0f * P.invSr, burst = lean::fclamp(0.83f * ofMs / (1.0f - P.ex.burstK), 0.0f, 1.0f);
     const float stick = P.ex.rise > 0.0f ? 0.08f : P.ex.noise > 0.0f ? 0.19f * burst : 0.0f;
-    return 0.17f + 0.041f * (float)n + (P.bendOct != 0.0f ? 0.02f + 0.008f * (float)n : 0.0f) + stick +
-        0.06f * ofMs * exciter::widthOf(P.ex.hardness, P.sr);
+    return amp::cost(P.hand) + 0.17f + 0.041f * (float)n + (P.bendOct != 0.0f ? 0.02f + 0.008f * (float)n : 0.0f) +
+        stick + 0.06f * ofMs * exciter::widthOf(P.ex.hardness, P.sr);
 }
 
 void shed(void* patch, uint16_t mask) {
@@ -531,7 +547,7 @@ DBOY_COLD float tail(const void* patch) {
         const float t = B.decay[k] * (1.0f + logf(a[k] / sum) * (1.0f / 6.907755f));
         if (t > longest) longest = t;
     }
-    return exciter::lasts(P.ex, longest);
+    return amp::tail(P.hand, exciter::lasts(P.ex, longest));
 }
 
 void init(void*, const HitCtx&) {}
@@ -556,28 +572,36 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"RISE", 0, 1000, 0, Display::Ms, kLv, nullptr},
     {"SCATTER", 0, 1000, 0, Display::Permille, kLv, nullptr},
     {"NOISE TONE", -1000, 1000, 0, Display::Bipolar, kLv, nullptr},
+    amp::attackDef(),
+    amp::decayDef("AMP DECAY"),
+    amp::sustainDef(),
+    amp::releaseDef(),
 };
 int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {HARDNESS, NOISE, BURST, NOISE_TONE, BOUNCE, RISE, SCATTER, VEL_HARD}},
     {"BODY", Group::Body, {TUNE, DECAY, DAMP, POSITION, MATERIAL, STRETCH, BEND, BEND_TIME}},
+    {"ENVELOPE", Group::Body, {kNoParam, kNoParam, kNoParam, kNoParam, ATTACK, AMP_DECAY, SUSTAIN, RELEASE}},
 };
 
 const char* needs(const int16_t* v, int p) {
+    if (p >= ATTACK) return amp::needs(v + ATTACK, p - ATTACK);
     if (p == BEND_TIME) return v[BEND] == 0 ? "BEND" : nullptr;
     return (p == BURST || p == NOISE_TONE) && v[NOISE] <= 0 ? "NOISE" : nullptr;
 }
+// Under its page's name it needs no prefix.
+DBOY_COLD const char* nameNow(const int16_t*, int p) { return p == AMP_DECAY ? "DECAY" : nullptr; }
 
 }   // namespace
 
 // The kernel tests use these presets (tests/engines/test_modal.cpp).
 //               HARD NOISE BURST VELH | MATERIAL  TUNE STRETCH DECAY DAMP  POS  BEND  TIME
 const Preset kPresets[] = {
-    {"TOM", {450, 150, 10, 300, kMembrane, 450, 500, 450, 600, 250, 20, 150}},
-    {"CONGA", {650, 100, 6, 300, kTabla, 570, 500, 300, 500, 600, 10, 30}},
-    {"WOOD", {850, 120, 4, 200, kBar, 830, 500, 110, 700, 200, 0, 60}},
-    {"MARIMBA", {420, 0, 10, 400, kMarimba, 600, 500, 900, 600, 150, 0, 60}},
-    {"BELL", {800, 60, 8, 200, kBell, 560, 500, 1800, 250, 400, 0, 60}},
+    {"TOM", {450, 150, 10, 300, kMembrane, 450, 500, 450, 600, 250, 20, 150, 0, 0, 0, 0, 0, 400, 1000, amp::kRings}},
+    {"CONGA", {650, 100, 6, 300, kTabla, 570, 500, 300, 500, 600, 10, 30, 0, 0, 0, 0, 0, 400, 1000, amp::kRings}},
+    {"WOOD", {850, 120, 4, 200, kBar, 830, 500, 110, 700, 200, 0, 60, 0, 0, 0, 0, 0, 400, 1000, amp::kRings}},
+    {"MARIMBA", {420, 0, 10, 400, kMarimba, 600, 500, 900, 600, 150, 0, 60, 0, 0, 0, 0, 0, 400, 1000, amp::kRings}},
+    {"BELL", {800, 60, 8, 200, kBell, 560, 500, 1800, 250, 400, 0, 60, 0, 0, 0, 0, 0, 400, 1000, amp::kRings}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
@@ -608,6 +632,7 @@ const EngineDesc kDesc = {
     level,
     presetRows(kPresets),
     needs,
+    nameNow,
 };
 
 }   // namespace modal

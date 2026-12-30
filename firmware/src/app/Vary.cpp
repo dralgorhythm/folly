@@ -36,7 +36,7 @@ float most(const core::ParamDef& d) {
     const auto is = [&](const auto& names) { return among(d.name, names, (int)(sizeof names / sizeof *names)); };
     if (is(kStay)) return 0.0f;
     if (is(kCloseBy)) return kClose;
-    if (d.show == Display::Ms || is(kCare)) return kCareful;
+    if (core::inMs(d.show) || is(kCare)) return kCareful;
     switch (d.show) {
         case Display::Permille:
         case Display::Bipolar:

@@ -27,6 +27,10 @@ enum Param : uint8_t {
     RISE,
     SCATTER,
     NOISE_TONE,
+    ATTACK,   // the envelope over all of it (engines/Amp.h)
+    AMP_DECAY,
+    SUSTAIN,
+    RELEASE,
     kParams
 };
 

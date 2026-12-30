@@ -23,3 +23,7 @@ drum.20 PHASE_A
 drum.21 PHASE_B
 drum.22 SPACE_A
 drum.23 SPACE_B
+drum.24 ATTACK
+drum.25 DECAY
+drum.26 SUSTAIN
+drum.27 RELEASE

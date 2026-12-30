@@ -36,6 +36,10 @@ enum Param : uint8_t {
     B_PHASE,
     A_SPACE,
     B_SPACE,
+    ATTACK,   // the envelope over all of it (engines/Amp.h)
+    AMP_DECAY,
+    SUSTAIN,
+    RELEASE,
     kParams
 };
 constexpr int kLayerStride = B_SRC - A_SRC;

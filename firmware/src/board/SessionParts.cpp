@@ -9,6 +9,7 @@
 #include "app/Theory.h"
 #include "app/SongKnobs.h"
 #include "core/capacity/Hand.h"
+#include "engines/Amp.h"
 #include "engines/Bow.h"
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
@@ -761,7 +762,10 @@ void struck(Panel& p, core::UnitId id, int from) {
     for (app::Sound& s : p.pj.sounds) {
         if (!d || s.engine == core::unit::Sampler) continue;
         app::makeSound(s, id, engines::paramsOf);
-        for (int k = from; k < d->nParams; ++k) s.params[k] = (int16_t)(d->params[k].hi * 3 / 4);
+        // (not ENVELOPE: the part stays comparable with earlier cards)
+        const bool shaped = d->params[d->nParams - 1].show == core::Display::MsRings;
+        for (int k = from; k < d->nParams - (shaped ? engines::amp::kKnobs : 0); ++k)
+            s.params[k] = (int16_t)(d->params[k].hi * 3 / 4);
     }
     app::refreshIdle(p.pj);
     play(p);

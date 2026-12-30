@@ -15,3 +15,7 @@ string.12 NOISE_TONE
 string.13 LET_GO
 string.14 WOOD
 string.15 BOX
+string.16 ATTACK
+string.17 AMP_DECAY
+string.18 SUSTAIN
+string.19 RELEASE

@@ -30,6 +30,7 @@
 #include "midi/MidiOutRing.h"
 
 #include "LaneEd.h"
+#include "engines/Amp.h"
 #include "engines/Fm.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
@@ -1054,7 +1055,8 @@ static void testSlotDownbeat(SampleLib* lib) {
             for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
             if (what[1] == 'n') makeSound(staged->sounds[0], core::unit::Fm, engines::paramsOf);
             else
-                for (int p = 0; p < d->nParams; ++p) staged->sounds[0].params[p] = turned(p);
+                // (not ENVELOPE: a slow ATTACK leaves the last beat's sound in this one's first 100 ms)
+                for (int p = 0; p < d->nParams - engines::amp::kKnobs; ++p) staged->sounds[0].params[p] = turned(p);
             pj.rowLen = 0;
             pj.nRowEvents = 0;
             pj.moves.n = 0;

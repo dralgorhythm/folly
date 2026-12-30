@@ -498,6 +498,10 @@ To put your lane on another engine, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TY
 
 {{engines}}
 
+### One envelope for what is struck
+{{engine:DRUM/ENVELOPE}}
+On {{key:BODY}} of DRUM, METAL, MODAL and STRING, at rest until you turn it. {{knob:STRING/RISE}} rubs the string, ATTACK only fades it in; {{knob:STRING/LET GO}} stops the string, RELEASE only fades it out. The Starter Held Breath shows it.
+
 ### DRUM
 A kick is a sine that falls, plus a click. A snare is a tone plus noise. The sources are {{list:DRUM/SRC A}}.
 {{engine:DRUM}}

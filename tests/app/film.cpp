@@ -46,7 +46,7 @@ int noteMs(const Rig& r, int lane) {
     const app::Sound& so = r.pj->sounds[lane];
     const core::ParamDef* d = engines::paramsOf(so.engine, &defs);
     for (int i = 0; i < defs; ++i) {
-        if (!strcmp(d[i].name, "RELEASE")) release = so.params[i];
+        if (!strcmp(d[i].name, "RELEASE") && d[i].show != core::Display::MsRings) release = so.params[i];
         else if (strstr(d[i].name, "DECAY") && d[i].show == core::Display::Ms)
             decay = std::max(decay, (int)so.params[i]);
     }
