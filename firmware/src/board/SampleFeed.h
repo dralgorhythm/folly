@@ -18,6 +18,7 @@ bool need(int i);   // False: stop trying for now
 // interrupt must be rendering.
 bool packSamples();
 void loadNeededSamples();
+void holdFeed(bool on);   // a board session's: nothing is loaded for the lanes meanwhile
 void keepLanesSounding();
 // The song that waits for its bar line (or nullptr): its first Ground's samples are read too.
 void songWaits(const app::Project* pj);

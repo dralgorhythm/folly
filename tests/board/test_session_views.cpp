@@ -1,4 +1,5 @@
 // A board session that runs by itself (board/Session.h), walked on the host panel.
+#include "board/CardTimes.h"
 #include "board/Session.h"
 #include "board/SessionParts.h"
 #include "board/SessionViews.h"
@@ -285,6 +286,25 @@ int main() {
             if (has("VARY")) check(p.varied, "VARY turned the sound");
             if (has("SHORTWAVE")) check(p.fx == core::unit::LaneShortwave, "SHORTWAVE in the first lane");
         }
+    }
+    {   // each part ends when its work does
+        Rig r;
+        makeDemo(*r.pj);
+        r.ui->startedOn({kDemoRow, 0});
+        r.play(400);
+        board::PartTour t(board::PartTour::Files);
+        int n = 0;
+        for (; !t.done() && n < 100; ++n) {
+            t.step(*r.ui, *r.pj, r.tp, r.sv.now);
+            if (!t.started()) break;
+            const std::string name = t.name();
+            const bool over = name.find("CHECK") == 0 || name.find("PLAYING") != name.npos || name.find("SAMPLES") == 0;
+            check(!r.tp.playing == !over, name + (over ? ": over a song" : ": stopped"));
+            check(!t.step(*r.ui, *r.pj, r.tp, r.sv.now), name + ": goes on");
+            t.cut();
+            check(t.step(*r.ui, *r.pj, r.tp, r.sv.now), name + ": ends with its work");
+        }
+        check(t.done() && n == board::CardTimes::kParts, std::to_string(n) + " parts for the card's files");
     }
     for (const auto kind : {board::PartTour::Vending, board::PartTour::Mirror}) {
         Rig r;

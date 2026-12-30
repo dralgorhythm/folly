@@ -14,6 +14,7 @@
 #include "engines/Fm.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
+#include "board/CardTimes.h"
 #include "board/LoadScenes.h"
 #include "board/SessionViews.h"
 #include "engines/Registry.h"
@@ -967,6 +968,24 @@ constexpr Part kNewest[] = {
     {"SHORTWAVE", 12, [](Panel& p) { waveOn(p, 1); }},
     {"SHORTWAVE, 3 LANES", 12, [](Panel& p) { waveOn(p, 3); }},
 };
+// CardTimes.h does the work, and ends all but the two that listen
+constexpr int kFilesSecs = 600, kListenSecs = 60;
+void overSong(Panel& p) { song(p, "LEMON SODA"); }
+constexpr Part kFiles[] = {
+    {"CHECK", kFilesSecs, overSong},
+    {"300 FOLDERS MADE", kFilesSecs, stop},
+    {"CHECK, 300 FOLDERS MORE", kFilesSecs, overSong},
+    {"FOLDERS TAKEN AWAY", kFilesSecs, stop},
+    {"LONG NAMES MADE", kFilesSecs, stop},
+    {"LIST, PLAYING", kFilesSecs, overSong},
+    {"LIST, STOPPED", kFilesSecs, stop},
+    {"COPY, STOPPED", kFilesSecs, stop},
+    {"COPY, PLAYING", kFilesSecs, overSong},
+    {"NAMES TAKEN AWAY", kFilesSecs, stop},
+    {"SAMPLES IN THEIR PLACE", kListenSecs, overSong},
+    {"SAMPLES FROM THE PREVIEW", kListenSecs, overSong},
+};
+static_assert(sizeof(kFiles) / sizeof(kFiles[0]) == CardTimes::kParts, "a part a job");
 struct List {
     const Part* part;
     int n;
@@ -979,7 +998,8 @@ constexpr List kLists[] = {DBOY_PARTS(kSongs),     DBOY_PARTS(kMoves),       DBO
                            DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys),        DBOY_PARTS(kFills),
                            DBOY_PARTS(kWorlds),    DBOY_PARTS(kSampleLists), DBOY_PARTS(kCables),
                            DBOY_PARTS(kUnplugged), DBOY_PARTS(kNewKnobs),    DBOY_PARTS(kSaves),
-                           DBOY_PARTS(kOpens),     DBOY_PARTS(kLive),        DBOY_PARTS(kNewest)};
+                           DBOY_PARTS(kOpens),     DBOY_PARTS(kLive),        DBOY_PARTS(kNewest),
+                           DBOY_PARTS(kFiles)};
 
 }   // namespace
 
@@ -1050,11 +1070,12 @@ bool PartTour::step(app::Ui& ui, app::Project& pj, app::Transport& tp, uint32_t 
         started_ = true;
         from_ = now;
         steps_ = 0;
+        cut_ = false;
         return false;
     }
     const Part& part = kLists[kind_].part[at_];
     if (part.step && now - from_ >= (uint32_t)steps_ * part.everyMs) part.step(p, steps_++);
-    ended_ = now - from_ >= part.secs * 1000u || (part.toEnd && !tp.playing);
+    ended_ = cut_ || now - from_ >= part.secs * 1000u || (part.toEnd && !tp.playing);
     return ended_;
 }
 

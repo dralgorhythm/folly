@@ -43,6 +43,8 @@ class Card {
     bool canRetry() const;
     uint32_t restarts() const { return restarts_; }   // since power-on
     const char* checkAgain();   // a test: reads the whole file system; what is wrong, or nullptr
+    static uint8_t* piece();   // a test's: the 4 KB all files go through, free between two calls to the card
+    void checkFromNew() { checked_ = looked_ = checking_ = false; }   // a test: as just after a start
 
     enum class Load : uint8_t { Ok, Bad, Full, NoCard, More };   // More: partly read, ask again
 
@@ -201,6 +203,7 @@ class Card {
     // Board-session builds (DBOY_SEQ_CYCLES), in ms.
     struct IoStats {
         uint32_t checks = 0, checkMsLast = 0, checkMsMax = 0, wavs = 0, wavFrames = 0, wavMs = 0;
+        uint32_t checkReads = 0, checkSectors = 0, checkFolders = 0, checkFiles = 0;   // the last check's
     };
     static const IoStats& io();
 
