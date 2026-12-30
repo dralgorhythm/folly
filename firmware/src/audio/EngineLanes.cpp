@@ -25,7 +25,7 @@ static memory::FirstFast first{room, sizeof(EngineLanes), alignof(EngineLanes)};
 DBOY_COLD void* EngineLanes::operator new(size_t bytes) { return first.take(bytes); }
 DBOY_COLD void EngineLanes::operator delete(void* p) { first.give(p); }
 
-DBOY_COLD void EngineLanes::init(float sampleRate, VoicePool* pool, const app::SampleLib* samples) {
+DBOY_ONCE void EngineLanes::init(float sampleRate, VoicePool* pool, const app::SampleLib* samples) {
     sr_ = sampleRate;
     pool_ = pool;
     (void)lean::pdTables();   // built here: the first PRISM PD note would compute 2,049 sines in the audio interrupt

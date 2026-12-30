@@ -46,7 +46,7 @@ static int pow2Above(int n) {
     return p;
 }
 
-DBOY_COLD void FxPlate::prepare(float sr) {
+DBOY_ONCE void FxPlate::prepare(float sr) {
     sr_ = sr;
     const float k = sr / 44100.0f;
     int at[kRings] = {};

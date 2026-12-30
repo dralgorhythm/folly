@@ -4,7 +4,7 @@
 
 namespace fx {
 
-DBOY_COLD void FxTone::prepare(float sr) {
+DBOY_ONCE void FxTone::prepare(float sr) {
     sr_ = sr;
     lowHz_ = highHz_ = 0.0f;
     glide_ = 1.0f / (kGlideMs * 0.001f * sr);

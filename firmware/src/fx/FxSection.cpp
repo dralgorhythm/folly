@@ -20,7 +20,7 @@ static const float kSilent = 1e-6f;   // -120 dBFS
 
 using namespace app;
 
-void FxSection::init(float sr) {
+DBOY_ONCE void FxSection::init(float sr) {
     sr_ = sr;
     delay_.prepare(sr);
     reverb_.prepare(sr);

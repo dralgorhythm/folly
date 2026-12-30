@@ -33,7 +33,7 @@ static int pow2Above(int n) {
     return p;
 }
 
-DBOY_COLD void FxDelay::prepare(float sr) {
+DBOY_ONCE void FxDelay::prepare(float sr) {
     sr_ = sr;
     const int size = pow2Above((int)(kMaxMs * 0.001f * sr) + 64);
     ringL_.assign(size, 0);

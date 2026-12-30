@@ -219,7 +219,7 @@ void joinLoop(SampleHit& h, double sr) {
     settleLoop(h);
 }
 
-DBOY_COLD void SamplerPool::init(int voices) {
+DBOY_ONCE void SamplerPool::init(int voices) {
     n_ = voices < 1 ? 1 : (voices > cap::kSamplerVoices ? cap::kSamplerVoices : voices);
     for (int i = 0; i < cap::kSamplerVoices; ++i) {
         v_[i] = Voice();
@@ -292,7 +292,7 @@ SamplerPool::Voice* SamplerPool::victim(const Sampler* asking, int& ownSlot) {
     return &v_[pick];
 }
 
-DBOY_COLD void Sampler::init(double sampleRate, SamplerPool* pool) {
+DBOY_ONCE void Sampler::init(double sampleRate, SamplerPool* pool) {
     sr_ = sampleRate;
     k_ = Consts();
     k_.oneShotK = 1.0f - expf(-(1.0f / (float)sr_) / 0.005f);
