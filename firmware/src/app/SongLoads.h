@@ -31,7 +31,7 @@ class SongHost {
     virtual void saveGoes() = 0;   // a save that waits for the card is written at once
     virtual void undoNow(bool again) = 0;
     // with a number added if a slot has that name
-    virtual void copyName(const char* of, Str<16>& out) const = 0;
+    virtual void copyName(const char* of, Str<24>& out) const = 0;
     virtual void keepAgain() = 0;   // the work on its way to the card may not have got there
 
    protected:

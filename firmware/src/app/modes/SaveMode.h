@@ -4,6 +4,7 @@
 #include "app/Roles.h"
 #include "app/modes/ModeController.h"
 #include "app/PresetFile.h"
+#include "app/SongNames.h"
 
 namespace app {
 
@@ -15,7 +16,7 @@ char nameChar(char c, int d);
 class SaveMode final : public ModeController {
    public:
     // past the shared tags (Binding.h)
-    enum Tag : int16_t { SvCursor = B::Mode, SvChar, SvCat, SvMode, SvTarget, SvVoices, SvPart };
+    enum Tag : int16_t { SvCursor = B::Mode, SvChar, SvCat, SvMode, SvTarget, SvName, SvPart };
 
     explicit SaveMode(Panel& p) : p_(p) {}
 
@@ -37,6 +38,8 @@ class SaveMode final : public ModeController {
    private:
     bool canReplace() const { return presetExists(src_); }
     void initName();
+    void setName(const char* to);
+    bool soundName(uint32_t at, Str<24>& out) const;   // false: a sound has it
     void stepChar(int d);
     void record(PresetRecord& rec) const;
     PresetSave write(int len, int over, int& id) const;
@@ -44,6 +47,8 @@ class SaveMode final : public ModeController {
 
     Panel& p_;
     char name_[kPresetNameMax + 1] = {};
+    Str<24> song_;   // what the song is called, or will be
+    NameTurn made_;
     int cur_ = 0, cat_ = 0, src_ = -1;   // cat_: an index for soundRoleAt
     bool over_ = false, edited_ = false, touched_ = false;
     uint32_t armUntil_ = 0, openedAt_ = 0;   // a replace asks for OK twice

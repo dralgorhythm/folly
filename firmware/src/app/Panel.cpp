@@ -1,4 +1,6 @@
 #include "core/capacity/Phrases.h"
+#include "app/ProjectMark.h"
+#include "app/SongNames.h"
 #include "app/Panel.h"
 
 #include "app/Spelling.h"
@@ -429,5 +431,19 @@ Toast Panel::lockRefusal(const Ground& g, int pos) {
     return findLocks(g, pos, nullptr) >= kLocksPerStep ? Toast::StepLocksFull : Toast::PatternLocksFull;
 }
 Toast Panel::cardFailure() { return cardOr(Toast::CardWriteFailed); }
+
+void Panel::songsName(Str<24>& out) {
+    if (nameOfFirmware(pj_.name) && !(undo_.beside.slot >= 0 && onItsTape()))
+        nextName(cardSlots_, projectMark(clean()), 1, out);
+    else out.add(pj_.name);
+}
+void Panel::nameSong() {
+    Str<24> name;
+    songsName(name);
+    if (!strcmp(name.c_str(), pj_.name)) return;
+    memset(pj_.name, 0, sizeof(pj_.name));
+    memcpy(pj_.name, name.c_str(), (size_t)name.size());
+    undo_.named();
+}
 
 }   // namespace app

@@ -88,7 +88,7 @@
   {"key": 4, "how": "press", "where": "anywhere", "does": "with the lane keys as notes on any page but NOTES, light notes that play by themselves; again on any page puts them out", "built": true},
   {"key": 4, "how": "hold", "where": "anywhere", "does": "+ lane keys: print those lanes", "built": true},
   {"key": 4, "how": "hold", "where": "EXCITE, BODY, COLOUR", "does": "+ OK: save the lane's sound", "built": true},
-  {"key": 4, "how": "hold", "where": "SOUNDS", "does": "+ OK: save the lane's sound", "built": true},
+  {"key": 4, "how": "hold", "where": "SOUNDS", "does": "+ OK: save the lane's sound; on KITS, all ten as a kit", "built": true},
   {"key": 4, "how": "hold", "where": "STEPS", "does": "+ OK: keep the lane's steps as a phrase of this song, MINE 1 to 8", "built": true},
   {"key": 4, "how": "SHIFT +", "where": "anywhere", "does": "make what all ten lanes just played the next empty Ground, and go there", "built": true},
   {"key": 9, "how": "press", "where": "anywhere", "does": "copy the lane's rhythm, not its sound", "built": true},

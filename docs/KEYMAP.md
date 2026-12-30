@@ -23,7 +23,7 @@ The device's messages say what happened; this page says how. Every page key open
 | dot, PRINT | press | anywhere | with the lane keys as notes on any page but NOTES, light notes that play by themselves; again on any page puts them out |
 | dot, PRINT | hold | anywhere | + lane keys: print those lanes |
 | dot, PRINT | hold | EXCITE, BODY, COLOUR | + OK: save the lane's sound |
-| dot, PRINT | hold | SOUNDS | + OK: save the lane's sound |
+| dot, PRINT | hold | SOUNDS | + OK: save the lane's sound; on KITS, all ten as a kit |
 | dot, PRINT | hold | STEPS | + OK: keep the lane's steps as a phrase of this song, MINE 1 to 8 |
 | dot, PRINT | SHIFT + | anywhere | make what all ten lanes just played the next empty Ground, and go there |
 | −, LANE DOWN | press | anywhere | the lane after. With a step held, an octave down |

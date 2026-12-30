@@ -1,5 +1,7 @@
 #include "app/modes/SaveMode.h"
 
+#include <strings.h>
+
 #include "app/Fmt.h"
 #include "app/OldAmp.h"
 #include "app/Panel.h"
@@ -22,9 +24,9 @@ void SaveMode::bindings(Bind b[8]) const {
     setBind(b, 0, SvCursor);
     setBind(b, 1, SvChar);
     setBind(b, 2, SvCat);
-    setBind(b, 3, SvMode);
+    setBind(b, 3, SvName);
     setBind(b, 4, SvTarget);
-    setBind(b, 5, SvVoices);
+    setBind(b, 5, SvMode);
     setBind(b, 6, SvPart);
 }
 
@@ -58,10 +60,9 @@ bool SaveMode::describe(const Bind& bd, int, Cell& c) const {
             c.ro = true;
             return true;
         }
-        case SvVoices:
-            c.label.add("VOICES");
-            c.value.num(p_.project().sounds[part].voices);
-            c.ro = true;
+        case SvName:
+            c.label.add("NAME");
+            c.value.add(made_.made(name_) ? "MADE UP" : replaces() ? "ITS OWN" : "THE SONG'S");
             return true;
         case SvPart:
             c.label.add("LANE");
@@ -84,6 +85,7 @@ bool SaveMode::apply(const Bind& bd, int d) {
         case SvCat:
             cat_ = clampi(cat_ + sg, 0, soundRoleCount() - 1);
             armUntil_ = 0;
+            if (!edited_ && !replaces()) initName();
             return true;
         case SvMode:
             if (canReplace()) {
@@ -92,8 +94,18 @@ bool SaveMode::apply(const Bind& bd, int d) {
                 if (!edited_) initName();
             }
             return true;
+        case SvName: {
+            made_.turn(name_, sizeof(name_), 0, sg, [&](uint32_t at, int step, Str<24>& out) {
+                for (int tries = 0; tries < 64; ++tries, at += (uint32_t)step)
+                    if (soundName(at, out)) break;
+                return at;
+            });
+            for (int n = (int)strlen(name_); n < kPresetNameMax; ++n) name_[n] = ' ';
+            edited_ = made_.made(name_);
+            armUntil_ = 0;
+            return true;
+        }
         case SvTarget:
-        case SvVoices:
         case SvPart: return true;
         default: return false;
     }
@@ -141,20 +153,35 @@ bool SaveMode::key(Key k) {
     }
 }
 
-void SaveMode::initName() {
+static bool named(const char* name) {
+    for (int k = 0; k < presetCount(); ++k)
+        if (!strcasecmp(presetName(presetIdAt(k)), name)) return true;
+    return false;
+}
+bool SaveMode::soundName(uint32_t at, Str<24>& out) const {
+    nameSound(song_.c_str(), roleDesc((uint8_t)category()).name, at, out);
+    return !named(out.c_str());
+}
+void SaveMode::setName(const char* to) {
     memset(name_, ' ', kPresetNameMax);
     name_[kPresetNameMax] = 0;
-    const int src = p_.sound().preset;
-    const char* base = presetExists(src) ? presetName(src) : "New Sound";
-    int n = 0;
-    for (; base[n] && n < kPresetNameMax; ++n) name_[n] = base[n];
-    while (n > 0 && name_[n - 1] == ' ') --n;
-    if (!replaces() && presetExists(src) && n <= kPresetNameMax - 2) {
-        name_[n] = ' ';
-        name_[n + 1] = '2';
-    }
+    memcpy(name_, to, strnlen(to, kPresetNameMax));
 }
-
+// an own sound keeps its name; any other is the song's first word and its job
+void SaveMode::initName() {
+    if (replaces()) {
+        setName(presetName(src_));
+        return;
+    }
+    Str<24> made;
+    soundName(0, made);
+    const int bare = made.size();
+    for (int n = 2; named(made.c_str()) && n < 100; ++n) {
+        made.n = bare;
+        made.ch(' ').num(n);
+    }
+    setName(made.c_str());
+}
 void SaveMode::open() {
     int n = 0;
     if (p_.isSamplerPart(p_.curSound()) || !presetDefs(p_.sound().engine, n)) {
@@ -169,7 +196,7 @@ void SaveMode::open() {
     const int src = p_.sound().preset;
     // only the player's own can be replaced
     src_ = presetOwner(src) == PresetOwner::Player && presetExists(src) ? src : -1;
-    over_ = false;
+    over_ = src_ >= 0;
     edited_ = false;
     cur_ = 0;
     armUntil_ = 0;
@@ -180,6 +207,8 @@ void SaveMode::open() {
         : presetExists(src)   ? soundRoleIndex(presetRole(src))
                               : -1;
     cat_ = own >= 0 ? own : browseCat > 0 ? browseCat - 1 : soundRoleIndex((int)Role::Bass);
+    song_.clear();
+    p_.songsName(song_);
     initName();
     openedAt_ = p_.clock().nowMs();
     touched_ = false;
@@ -276,6 +305,7 @@ void SaveMode::commit() {
     switch (r) {
         case PresetSave::Ok: {
             const int part = p_.curSound();
+            if (!replace) p_.nameSong();
             p_.project().sounds[part].preset = (int16_t)id;
             p_.giveRole(part, (uint8_t)category());
             p_.undoing().beside.loaded[part] = (int16_t)id;

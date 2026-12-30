@@ -243,6 +243,9 @@ class Panel {
     }   // a press that queued something: the footer's NEXT says what
     int activeVoices(int part) const { return status_.activeVoices(part); }
     bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }
+    // the song's name, or the one it is about to get while it has the firmware's
+    void songsName(Str<24>& out);
+    void nameSong();   // it gets that one: something of it is kept, under a name that goes with it
     bool takesBefore() const { return before_ >= 0 && before_ == slot_; }
     void refreshCard() {
         cardSlots_.readAgain();

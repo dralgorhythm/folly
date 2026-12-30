@@ -2,6 +2,7 @@
 #define __APP_MODES_PROJECTMODE_H
 
 #include "app/modes/ModeController.h"
+#include "app/SongNames.h"
 #include "app/roles/CardStore.h"
 
 namespace app {
@@ -67,9 +68,7 @@ class ProjectMode final : public ModeController {
     int firstFree() const;   // after the last song on the card
     Panel& p_;
     int cur_ = 0;
-    char nameOwn_[16] = {}, nameLast_[16] = {};   // before NAME's first turn; as its last turn left it
-    uint32_t nameFrom_ = 0;
-    int nameAt_ = 0;   // from nameFrom_; 0: the song's own
+    NameTurn made_;
     SlotInfo before_;   // of Panel::before_
 };
 

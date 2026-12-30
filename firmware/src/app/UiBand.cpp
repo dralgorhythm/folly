@@ -221,6 +221,7 @@ void Ui::keepMarked() {
     const bool sound = !stepMode_.house() && verbMarks();
     holds_.marked = true;
     if (stepMode_.house()) stepMode_.keepSteps();
+    else if (ps.mode == Mode::Browse && browseMode_.toKeep()) return;
     else if (sound) openSaveMode();
     else say(Toast::NothingToKeep);
 }

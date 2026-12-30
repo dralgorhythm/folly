@@ -145,7 +145,7 @@ bool SongLoads::takesSlot(Project& song) {
     Beside& b = undo_.beside;
     fresh_.row = b.slot;
     fresh_.tape = b.tape;
-    Str<16> name;
+    Str<24> name;
     if (nameOfFirmware(song.name)) nextName(p.cardSlots(), projectMark(song), 1, name);
     else host_.copyName(song.name, name);
     memset(song.name, 0, sizeof(song.name));
@@ -197,7 +197,7 @@ void SongLoads::foundAgain() {
     // the names it would have got, up to the first that is free: that one it did not get
     uint32_t at = projectMark(p.clean());
     for (int tries = 0; tries < kNamesMade; ++tries, ++at) {
-        Str<16> made;
+        Str<24> made;
         if (!nameAt(at, made)) continue;
         if (nameIsFree(p.cardSlots(), made.c_str()) || isIn([&](const char* n) { return !strcmp(n, made.c_str()); }))
             return;

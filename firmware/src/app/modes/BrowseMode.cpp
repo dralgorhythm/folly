@@ -2,6 +2,7 @@
 #include "core/Cold.h"
 #include "core/Crc32.h"
 #include "core/Random.h"
+#include "app/ProjectMark.h"
 #include "app/modes/BrowseMode.h"
 
 #include <cstring>
@@ -164,8 +165,27 @@ bool BrowseMode::keepRow(int row) const { return kits_ && bank() && row == allKi
 bool BrowseMode::kitOwn(int row) const { return kits_ && bank() && bank()->own(kitAt(row) - factoryKits()); }
 void BrowseMode::keepNamed() {
     memset(keepName_, 0, sizeof(keepName_));
-    strncpy(keepName_, p_.project().name, sizeof(keepName_) - 1);
+    Str<24> name, song;
+    p_.songsName(song);
+    name.add(song.c_str());
+    // the song's second kit is a version of its own; the same name typed asks before it replaces
+    for (int n = 2; bank() && bank()->find(name.c_str()) >= 0 && n <= cap::kKitBank + 1; ++n) {
+        name.clear();
+        Str<8> tail;
+        tail.ch(' ').num(n);
+        for (int i = 0; i < song.size() && i < (int)sizeof(keepName_) - 1 - tail.size(); ++i) name.ch(song.s[i]);
+        name.add(tail.c_str());
+    }
+    strncpy(keepName_, name.c_str(), sizeof(keepName_) - 1);
     keepCur_ = 0;
+}
+bool BrowseMode::toKeep() {
+    if (!kits_ || !bank()) return false;
+    keepNamed();
+    idx_ = allKits();
+    ask_ = -1;
+    p_.dirty();
+    return true;
 }
 
 // Refused under a song's kit: the lanes hold its sounds.
@@ -193,6 +213,7 @@ void BrowseMode::keepKit() {
         return;
     }
     ask_ = -1;
+    p_.nameSong();
     kitOf(p_.clean(), keepName_, kit_);   // without what the cards add: a kit that lands goes under them
     p_.card().busy(Toast::Saving);
     int at = -1;
@@ -838,9 +859,8 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
                 }
                 return true;
             case Instrument:
-                c.label.add("KEEPS");
-                c.value.add("THIS SONG'S");
-                c.ro = true;
+                c.label.add("NAME");
+                c.value.add(made_.made(keepName_) ? "MADE UP" : "THE SONG'S");
                 return true;
             case BrowseOk:
                 c.label.add(GLYPH_OK);
@@ -993,7 +1013,15 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             p_.selectLane(clampi(p_.ps.sel + sg, 0, kLanes - 1));
             fix();
             return true;
-        case Instrument: return kits_ || alts_ || typeTurn(sg);
+        case Instrument:
+            if (kits_ && keepRow(idx_)) {
+                made_.turn(
+                    keepName_, sizeof(keepName_), projectMark(p_.clean()), sg,
+                    [&](uint32_t at, int step, Str<24>& out) { return nextName(p_.cardSlots(), at, step, out); });
+                ask_ = -1;
+                return true;
+            }
+            return kits_ || alts_ || typeTurn(sg);
         case Scroll:
             idx_ = clampi(idx_ + sg, 0, count() > 0 ? count() - 1 : 0);
             preview();

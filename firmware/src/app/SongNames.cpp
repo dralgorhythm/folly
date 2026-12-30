@@ -49,7 +49,7 @@ bool shareWord(const char* a, const char* b) {
 }
 }   // namespace
 
-bool nameAt(uint32_t at, Str<16>& out) {
+bool nameAt(uint32_t at, Str<24>& out) {
     // odd, so every pair comes once; each next one moves both words
     const uint32_t i = at * 1597 % kNamesMade;
     const char *a = wordOf(kFirst, i % 64), *b = wordOf(kSecond, i / 64);
@@ -74,10 +74,22 @@ bool nameIsFree(CardSlots& card, const char* name) {
     return true;
 }
 
-uint32_t nextName(CardSlots& card, uint32_t at, int step, Str<16>& out) {
+uint32_t nextName(CardSlots& card, uint32_t at, int step, Str<24>& out) {
     for (int tries = 0; tries < kNamesMade; ++tries, at += (uint32_t)step)
         if (nameAt(at, out) && nameIsFree(card, out.c_str())) break;
     return at;
+}
+
+void nameSound(const char* song, const char* job, uint32_t skip, Str<24>& out) {
+    size_t n = strcspn(song, " ");
+    if (skip) n = strlen(song = wordOf(kFirst, skip * 29 % 64));
+    const auto word = [&](const char* w, size_t len) {
+        for (size_t i = 0; i < len; ++i) out.ch(i && w[i] >= 'A' && w[i] <= 'Z' ? (char)(w[i] + 32) : w[i]);
+    };
+    out.clear();
+    word(song, n < 10 ? n : 10);
+    out.ch(' ');
+    word(job, strlen(job));
 }
 
 }   // namespace app

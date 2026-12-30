@@ -480,18 +480,19 @@ The big one is the sound you hear. An amber ring means it is only on trial.
 - `ALTERNATES` offers other sounds for the same job, picked to suit the kit.
 
 ### Save your own
-- **A sound**: on {{key:SOUNDS}} or any sound page, hold {{key:PRINT}} and press {{key:OK}}. Name it, and press {{key:OK}}.
-- **All ten as a kit**: go to `KEEP AS KIT`, the last row of `KITS`. The second and third knobs type a name, and {{key:OK}} writes it to the card, with the effects.
+- **A sound**: on {{key:SOUNDS}} or any sound page, hold {{key:PRINT}} and press {{key:OK}}. It has a name from the song, `Paper Bass`; {{key:OK}} saves it. A sound of yours is replaced, after a second press; `SAVE AS` makes a new one.
+- **All ten as a kit**: the same on `KITS`. The effects go with them.
+- `NAME` makes up another name. `CURSOR` and `CHARACTER` type yours.
 - **Delete a kit of yours**: go to it, hold {{key:CLEAR}} and press {{key:OK}}, twice. {{key:UNDO}} straight after brings it back.
 
 ### Three keys for one sound
 {{key:EXCITE}} is the sound source: a PRISM's oscillators, FM's ratio and depth, the sample, or the stick that strikes a bell. {{key:BODY}} is the envelope, with the filter on a PRISM or a sampler lane, and on MODAL and STRING the bar or string that rings. {{key:COLOUR}} is a filter, drive and a bitcrusher, the same on every lane.
 
 ### Play it on the lane keys
-{{key:SHIFT}} + {{key:NOTES}} keeps the lane keys a keyboard on every page, so one hand plays while the other turns a knob.
+{{key:SHIFT}} + {{key:NOTES}} keeps the lane keys a keyboard on every page.
 
 - {{ref:notes}} says which key is which note. {{key:LANE UP}} and {{key:LANE DOWN}} choose the lane.
-- While the song plays, the lane's own steps wait until you have let go for a bar. With {{key:REC}} on they go on, and what you play is written with them, just as you heard it. A step you play over loses its `PROB`, `ENERGY` and `CHORD`.
+- While the song plays, the lane's own steps wait until you have let go for a bar. With {{key:REC}} on they go on, and what you play is written with them. A step you play over loses its `PROB`, `ENERGY` and `CHORD`.
 - {{knob:NOTES/PITCH}} still counts: on `IN KEY` and `TO CHORD` a key outside the scale or chord plays the nearest note in it. A MIDI keyboard always sounds as you press it.
 
 **Let the notes play by themselves**: with the lane keys as a keyboard, go to one of those six pages and press {{key:PRINT}}. Each key you tap lights a note, struck every half bar; two or more take turns. They follow the key or the chords as the lane does. Tap a lit key to put it out. {{key:PRINT}} again on any page, {{key:STOP}} or another lane puts them all out.
