@@ -1462,6 +1462,7 @@ bool ByteSource::skip(size_t len) {
     return true;
 }
 
+constexpr int kMissingMost = 255;   // each looks through the whole list; SlotInfo::missing holds no more
 int samplesMissing(ByteSource& src, const SampleLib& lib) {
     FileHeader h;
     if (!readHeader(src, h)) return 0;
@@ -1484,7 +1485,7 @@ int samplesMissing(ByteSource& src, const SampleLib& lib) {
         const int n = c.u16(0);
         int missing = 0;
         char key[256];
-        for (int e = 0; e < n && c.left && in.ok; ++e) {
+        for (int e = 0; e < n && c.left && in.ok && missing < kMissingMost; ++e) {
             const int old = getSample(c, key), at = old < 0 || old >= kMaxSamples ? 0 : lib.find(key);
             missing += at < 0 || lib.items[at].gone;
         }
