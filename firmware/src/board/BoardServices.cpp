@@ -391,6 +391,7 @@ class BoardServices : public app::Services {
     }
     void leftCopied() override { board::card.packRest(); }
     bool slotHas(int slot, const app::Project& pj) override { return board::card.slotHas(slot, pj, *samples); }
+    bool forgetLeft(int slot) override { return board::card.forgetLeft(slot); }
     app::Left leftEnds(bool now) override { return board::card.leftEnds(now); }
     int samplesMissing(int slot, bool left) override { return board::card.samplesMissing(slot, left, *samples); }
     bool hasLeft(int slot, uint32_t save) override { return board::card.hasLeft(slot, save); }

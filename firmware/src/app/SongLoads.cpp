@@ -25,6 +25,8 @@ void SongLoads::load(bool wire) {
         p.say(Toast::TakeIsOpen);
         return;
     }
+    if (p.takesBefore())
+        host_.saveStops(i);   // it would write over the one asked for; what it had stays beside the slot
     host_.saveGoes();
     otherGoes();
     leftEnds(true);
@@ -110,7 +112,9 @@ void SongLoads::cameFrom(int slot, Face face) {
 bool SongLoads::keepsTwo() const {
     SlotInfo si;
     const Beside& b = undo_.beside;
-    return b.apart && b.slot >= 0 && p.onItsTape() && p.cardSlots().info(b.slot, si) && si.left;
+    if (!b.apart || b.slot < 0 || !p.onItsTape()) return false;
+    const bool onItsWay = leftTo_ == b.slot && fresh_.row == kNoSlot;
+    return onItsWay || (p.cardSlots().info(b.slot, si) && si.left);
 }
 int SongLoads::goesTo() const {
     const int slot = undo_.beside.slot;
@@ -407,6 +411,7 @@ void SongLoads::tick() {
         }
         const bool wire = n.wire;
         p.slot_ = n.slot;
+        p.before_ = n.face == Face::AsBefore ? n.slot : -1;
         n = Next();
         load(wire);
         return;
