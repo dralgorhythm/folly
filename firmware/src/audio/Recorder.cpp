@@ -18,6 +18,7 @@ void Recorder::start(int16_t* buffer, uint32_t capacity, const Config& c) {
     used_ = 0;
     c_ = c;
     source_ = c.source;
+    whole_ = c.source == Lane && !(c.gain > 0.0f) ? Strip::kLaneWhole : 1.0f;
     preAt_ = 0;
     preFull_ = false;
     env_ = 0.0f;
@@ -83,14 +84,32 @@ void Recorder::clear() {
     used_ = 0;
 }
 
+// What a take that holds a lane can be raised by, up to what a lane was lowered by
+float Recorder::room() const {
+    if (whole_ <= 1.0f && !(c_.gain > 0.0f)) return 1.0f;
+    int top = 1;
+    for (uint32_t i = 0; i < used_; ++i) {
+        const int v = buffer_[i] < 0 ? -buffer_[i] : buffer_[i];
+        if (v > top) top = v;
+    }
+    const float by = 32767.0f / (float)top;
+    return by > Strip::kLaneWhole ? Strip::kLaneWhole : by > 1.0f ? by : 1.0f;
+}
+
 void Recorder::fromTheTop(int16_t* base) {
     if (state_ != Done) return;
+    const float by = room();
     const bool turns = c_.bars && top_ && top_ < used_;
-    if (!turns && buffer_ == base) return;
+    if (!turns && buffer_ == base && by == 1.0f) return;
     turning_ = c_.bars != 0;
     std::atomic_signal_fence(std::memory_order_seq_cst);
     if (buffer_ != base) memmove(base, buffer_, used_ * sizeof *base);
     buffer_ = base;
+    if (by > 1.0f) {
+        for (uint32_t i = 0; i < used_; ++i) base[i] = (int16_t)((float)base[i] * by);
+        if (c_.gain > 0.0f) c_.gain /= by;
+        whole_ /= by;
+    }
     if (kept_.bars) {   // its window is all there is now, from the bar where the loop comes round
         const Kept was = kept_;
         const uint32_t* const line = &was.line[from_];
@@ -128,7 +147,8 @@ void Recorder::fromTheTop(int16_t* base) {
 inline void Recorder::take(float x) {
     const float mag = fabsf(x);
     env_ = mag > env_ ? mag : env_ * decay_;
-    const int16_t v = (int16_t)(x >= 1.0f ? 32767 : x <= -1.0f ? -32768 : (int32_t)(x * 32767.0f));
+    const float fits = c_.source == Lane ? x * (1.0f / Strip::kLaneWhole) : x;
+    const int16_t v = (int16_t)(fits >= 1.0f ? 32767 : fits <= -1.0f ? -32768 : (int32_t)(fits * 32767.0f));
     if (state_ == Armed) {
         above_ = mag >= c_.threshold ? above_ + 1 : (above_ > 0 ? above_ - 1 : 0);
         if (above_ < kAboveFor) {
@@ -251,6 +271,7 @@ void Recorder::inMix(float* left, float* right, int frames, const BarNow& now, f
     if (c_.source != Lane || state_ != Done || !c_.bars) return;
     if (now.at >= 0) songBar_ = now.bar;
     if (c_.gain > 0.0f) gain = main > 1e-3f ? c_.gain / main : 0.0f;
+    else gain *= whole_;
     const int round = waits_ ? comeIn(now) : 0;
     if (round >= 0) goRound(left, right, round, frames, now, gain);
 }
@@ -270,6 +291,7 @@ void Recorder::block(const LineIn& in, float* left, float* right, int frames, co
                                          : right;
     const bool taking = state_ == Armed || state_ == Capturing;
     const uint8_t channel = c_.channel;
+    const float whole = Strip::wholeOf(source_ == Lane ? 0 : -1), full = 0.999f * whole, sane = 4.0f * whole;
     float pk = peak_;
     for (int i = 0; i < frames; ++i) {
         const float l = silent ? 0.0f : inL[i], r = silent ? 0.0f : inR[i];
@@ -278,11 +300,11 @@ void Recorder::block(const LineIn& in, float* left, float* right, int frames, co
             right[i] += r * mon;
         }
         float x = channel == Left ? l : channel == Right ? r : (l + r) * 0.5f;
-        if (!(x > -4.0f && x < 4.0f)) x = 0.0f;   // no sane number
-        const float m = fabsf(x);
+        if (!(x > -sane && x < sane)) x = 0.0f;   // no sane number
+        const float m = fabsf(x) * (1.0f / whole);
         if (m > pk) pk = m;
         // each side: L+R of one loud side would read half
-        if ((fabsf(l) >= 0.999f || fabsf(r) >= 0.999f) && state_ != Idle) clipped_ = true;
+        if ((fabsf(l) >= full || fabsf(r) >= full) && state_ != Idle) clipped_ = true;
         if (taking && due_ >= 0 && due_-- == 0) {
             if (state_ == Armed) state_ = Capturing;
             else if (state_ == Capturing) {

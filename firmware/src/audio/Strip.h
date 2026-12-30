@@ -30,7 +30,7 @@ class Strip {
         float gain;   // what came before it went to the outputs with this
         int8_t lane;   // and was of this lane. -1: the line input
     };
-    static constexpr int kTurns = 4;   // of more, the oldest parts are taken for one
+    static constexpr int kTurns = 4;   // of more, the two oldest lanes beside each other are taken for one
     struct Last {   // what was played last, by places: `bars` bars, their lines and the end; or the one sound (0)
         static constexpr int kMost = 8;
         uint32_t line[kMost + 1];
@@ -42,6 +42,10 @@ class Strip {
     static constexpr int kMarks = 64;
     static constexpr int kLines = 10;   // eight whole bars, and the one that comes in
     static constexpr uint32_t kOwn = 4096;   // frames: enough for the sound of now
+    // A lane is heard before its LEVEL and MAIN, so it may be far over full scale: the strip and a take hold it 12 dB
+    // lower. Whoever plays or judges their samples gives that back by whole(), Recorder::whole() or levelParts()
+    static constexpr float kLaneWhole = 4.0f;
+    static constexpr float wholeOf(int lane) { return lane < 0 ? 1.0f : kLaneWhole; }   // -1: the line input
 
     // Main loop, with the audio held, both: they empty the strip. `own`: kOwn frames, its for good.
     void init(int16_t* own, uint32_t rate);
@@ -56,6 +60,7 @@ class Strip {
     void cancel(bool on) { cancels_ = on; }
     // Main loop, with the audio held: another source feeds it from now on. `gain`, `lane`: the old one's
     void turn(float gain, int lane);
+    void ofLane(bool on) { lane_ = on; }   // with turn(): what comes in now is a lane's. Hearing says it
     bool cancels() const { return cancels_; }
     // Main loop, with the audio held. In bars: the whole bars up to the last one with sound in it, in one row. Else, or
     // when the last sound came after STOP: from 50 ms before it began until it died away. False: there is nothing.
@@ -66,7 +71,13 @@ class Strip {
     void block(const float* x, int frames, const BarNow& now, int late);
 
     // In the audio interrupt, or frozen.
-    const int16_t* ring() const { return ring_; }
+    const int16_t* ring() const { return ring_; }   // of samples to be taken times whole()
+    float whole(uint32_t at) const {   // how loud 32767 is at that place
+        for (int i = 0; i < nTurns_; ++i)
+            if ((int32_t)(turn_[i].at - at) > 0) return wholeOf(turn_[i].lane);
+        return lane_ ? kLaneWhole : 1.0f;
+    }
+    float sane() const { return lane_ ? 4.0f * kLaneWhole : 4.0f; }   // no sample that comes in is that much
     uint32_t size() const { return size_; }
     uint32_t rate() const { return rate_; }
     uint32_t end() const { return end_; }   // the place of the next sample
@@ -94,7 +105,7 @@ class Strip {
     float gateTo(float peak, int frames) const;
     void put(float x);
     void noteLine();
-    void dropTurn();
+    void dropTurn(int i = 0);
     float leastSound() const;
     void judge(float peak, int frames);
     void back(uint32_t frames);
@@ -114,7 +125,7 @@ class Strip {
     int nTurns_ = 0;
     int nLines_ = 0, bar_ = 0, due_ = -1;
     bool playing_ = false, barLoud_ = false;
-    volatile bool heard_ = false, stays_ = false, gated_ = false, cancels_ = false;
+    volatile bool lane_ = false, heard_ = false, stays_ = false, gated_ = false, cancels_ = false;
     // the last sound with a second of silence before it
     uint32_t soundFrom_ = 0, soundTo_ = 0, hush_ = 0;
     bool fromStop_ = false;

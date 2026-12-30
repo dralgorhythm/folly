@@ -9,7 +9,7 @@ struct Icing {
     static constexpr int kStep = 18, kCols = 16 * kStep;   // columns a step
     static constexpr uint8_t kFull = 254, kTooLoud = 255;
     static constexpr float kTooLoudPeak = 0.8414f;   // -1.5 dB
-    uint8_t h[kCols];   // 0 to kFull, as level() has it; kTooLoud: over -1.5 dB
+    uint8_t h[kCols];   // 0 to kFull, as level() has it; kTooLoud: within 1.5 dB of clipping
 
     // of a peak: the most room where sounds are, and a soft one is still seen
     static float level(float peak) { return peak < 0.004f ? 0.0f : peak < 1.0f ? exp2f(0.75f * log2f(peak)) : 1.0f; }

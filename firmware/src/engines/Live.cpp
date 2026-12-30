@@ -336,10 +336,12 @@ void read(const audio::Strip& strip, uint32_t now, Head& h, float g, float dg, f
     const int32_t behind = (int32_t)(strip.end() - pos);
     if (behind - lo + 1 > (int32_t)strip.held()) return;
     if (behind - hi < kNear && !(step == kOne && frac == 0 && behind > hi)) {
-        const float x = behind > 0 ? (float)ring[strip.index(pos)] : 0.0f;
+        const float x = behind > 0 ? (float)ring[strip.index(pos)] * strip.whole(pos) : 0.0f;
         for (int k = 0; k < m; ++k, g += dg) out[k] += g * x;
         return;
     }
+    const float back = strip.whole(pos);
+    g *= back, dg *= back;
     uint32_t i = strip.index(pos);
     if (step == kOne && frac == 0) {
         for (int k = 0; k < m;) {

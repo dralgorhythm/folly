@@ -30,13 +30,14 @@ enum RecState : uint8_t { REC_IDLE, REC_ARMED, REC_TAKING, REC_DONE };
 struct RecStatus {
     uint8_t state = REC_IDLE;
     bool clipped = false;
-    float peak = 0.0f;   // 0..1, since the last look
+    float peak = 0.0f;   // 0..1, since the last look. 1: as loud as a take holds
     uint32_t frames = 0, capacity = 0, rate = 44100;
     const int16_t* data = nullptr;
     uint8_t bars = 0;   // from a line to a line; 0: not in bars
     uint8_t took = 0, from = 0;   // a take of recLast in bars: how many it has, and the first of the `bars` that count
     int8_t lane = -1;   // the one the take is of; -1: LINE IN or FOLLY
     float gain = 0.0f;   // over 0: it has parts of more than one, heard with this and no lane's faders
+    float whole = 1.0f;   // how loud 32767 is in `data`, `gain` apart. After recKeep: in the sample it became
     int playing = -1;   // the frame of a finished take that sounds now; -1 none
 };
 
