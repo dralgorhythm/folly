@@ -440,7 +440,7 @@ void Panel::songsName(Str<24>& out) {
 void Panel::nameSong(const char* name, uint32_t landed) {
     {
         const AudioHold hold(engine_);
-        if (tp_.soundsLanded() != landed || !strcmp(name, pj_.name)) return;
+        if (tp_.soundsLanded() != landed || !nameOfFirmware(pj_.name) || !strcmp(name, pj_.name)) return;
         memset(pj_.name, 0, sizeof(pj_.name));
         strncpy(pj_.name, name, sizeof(pj_.name) - 1);
     }
