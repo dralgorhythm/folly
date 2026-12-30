@@ -321,7 +321,7 @@ bool RecordMode::lanesFor(int8_t lane[3], bool& taken) const {
 SpreadRoom* RecordMode::toldApart(int n, int bars) {
     SpreadRoom* const r = p_.recSession().settings().three ? p_.recSession().spreadRoom() : nullptr;
     const SampleItem& it = p_.samples().items[n];
-    if (!r || !it.data) return nullptr;
+    if (!r || !it.data || bars > Spread::kBarsMost) return nullptr;   // before it listens: that holds the main loop
     Spread& s = r->spread;
     s.listen(it.data, it.length, it.rate, *r);
     if (s.lanes < 2) return nullptr;
