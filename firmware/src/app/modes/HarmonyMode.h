@@ -57,6 +57,7 @@ class HarmonyMode final : public ModeController {
     // a boat, or the progression's length for the NEXT berth
     int cursor() const;
     int slot() const;   // the chord the knobs turn
+    bool atNext() const;   // you stand at the NEXT berth, past the last chord: no chord there for a knob to turn
     bool upper() const { return upper_; }
     void level(bool on) { upper_ = on; }   // Ui::openLevel redraws
     void jump(int boat);

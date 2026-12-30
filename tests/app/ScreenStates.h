@@ -1039,6 +1039,17 @@ inline const ScreenStateList& screenStates() {
             r.key(Key::Info);
             r.ui->tick();
         }},
+        // the NEXT berth, past three chords: no chord there yet, CHORD ties one up, the other knobs say so
+        {"harmony_next", [](Rig& r) {
+            r.pj->key = 9; r.pj->scale = 2;
+            app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
+            pg.length = 3; pg.stack = 0;
+            const uint8_t deg[] = {0, 5, 2};
+            for (int i = 0; i < 3; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; }
+            r.key(Key::Info);
+            r.ui->harmonyJump(3);
+            r.ui->tick();
+        }},
         // a beat, half a bar, two bars; one pushed an eighth, a sus4, a seventh over its third, a held bass, one pinned
         // wide and high
         {"harmony_own", [](Rig& r) {

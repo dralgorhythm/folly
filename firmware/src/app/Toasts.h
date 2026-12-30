@@ -55,6 +55,7 @@
     X(Borrowed, "BORROWED") \
     X(NoChordInKey, "NO CHORD IN KEY") \
     X(ChordTied, "CHORD # TIED UP") \
+    X(TurnChordFirst, "TURN CHORD FIRST") \
     X(ChordUntied, "CHORD # UNTIED") \
     /* the ends of what the arrows walk */ \
     X(LineStart, "THIS IS THE FIRST") \
