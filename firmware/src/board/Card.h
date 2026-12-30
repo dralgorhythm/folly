@@ -172,7 +172,7 @@ class Card {
     // A slot's song left with unsaved changes, by keepSome too: LEFTn.DBP and .BAK, taken in turn; void once the slot
     // holds another save (app::CardStore::keepLeft). It waits for the card check.
     void beginLeft(int slot, const app::Project& song, const app::SampleLib& lib, bool fresh = false,
-                   bool stays = false);
+                   bool stays = false, bool opened = false);
     bool slotHas(int slot, const app::Project& pj, const app::SampleLib& lib);
     app::Left leftEnds(bool now);
     bool leftGoes() const { return leftGoes_; }   // keepSome is at it

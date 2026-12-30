@@ -2324,6 +2324,7 @@ struct KeepJob {
     char path[32] = "";
     bool open = false;
 } gKeep;
+bool gLeftOpened = false;   // beginLeft's `opened`; one left song at a time
 
 constexpr uint32_t kSongMost = kKeepBytes - (uint32_t)(sizeof(WorkMark) + sizeof(SlotMark));
 void keepPath(int which) { slotPath(gKeep.path, gKeep.slot, kSlotExt[which]); }
@@ -2400,7 +2401,8 @@ void Card::starts(int slot, uint32_t bytes, const void* mark) {
 }
 
 // `fresh`: the song is of no slot yet, and goes to slot n itself, which is empty.
-void Card::beginLeft(int slot, const Project& song, const SampleLib& lib, bool fresh, bool stays) {
+void Card::beginLeft(int slot, const Project& song, const SampleLib& lib, bool fresh, bool stays, bool opened) {
+    gLeftOpened = opened;
     const int to = fresh ? slot : kLeftSlots + slot;
     if (mounted() && readOnly_ && !locked_) startAfterFault();
     if (!(stays ? packs(song, lib, to) : begin(song, lib, to, nullptr))) left_ = app::Left::Failed;
@@ -2482,7 +2484,7 @@ Card::Keep Card::keepSome() {
             gKeep.of = {{'L', 'E', 'F', 'T'}, f[newest(f)].generation, f[newest(f)].save};
             memcpy(gKeepBytes + gKeep.projectBytes - sizeof(gKeep.of), &gKeep.of, sizeof(gKeep.of));
             // the save before, only listened to: the card has it
-            if (const SlotFile& old = f[1 - newest(f)]; old.whole && old.marked &&
+            if (const SlotFile& old = f[1 - newest(f)]; gLeftOpened && old.whole && old.marked &&
                 old.projectBytes + sizeof(gKeep.of) == gKeep.projectBytes &&
                 old.crc == crc32(gKeepBytes, old.projectBytes))
                 return leftIs(app::Left::Same);
@@ -2887,6 +2889,7 @@ bool Card::keepEarlierWork(int which) {
         }
     }
     const app::Left was = left_;
+    gLeftOpened = false;
     starts(to, bytes, nullptr);
     dropLeft();
     ok = left_ != app::Left::Failed;

@@ -383,11 +383,11 @@ class BoardServices : public app::Services {
         gKeep.atStop = false;
         return board::card.beginKeep(pj, at, *samples, &pj == scratchProject);
     }
-    void keepLeft(int slot, const app::Project& pj, bool fresh) override {
+    void keepLeft(int slot, const app::Project& pj, bool fresh, bool opened) override {
         if (!ownSong()) return;
         if (!transport.playing) lateTakes();   // the file names them
         gKeep.atStop = !transport.playing;
-        board::card.beginLeft(slot, pj, *samples, fresh, &pj == transport.song.other);
+        board::card.beginLeft(slot, pj, *samples, fresh, &pj == transport.song.other, opened);
     }
     void leftCopied() override { board::card.packRest(); }
     bool slotHas(int slot, const app::Project& pj) override { return board::card.slotHas(slot, pj, *samples); }
