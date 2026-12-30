@@ -33,6 +33,8 @@ struct HitFaceIn {
     const LiveIn* live = nullptr;
     float loopIn = 0.0f;   // the sampler's: how much of START to END plays once, 0..1
     const Backdrop* room = nullptr;   // the page's own, for a scene that moves a piece of it
+    int turning = -1;   // the knob a hand is on, by its place on the page
+    uint32_t nowMs = 0;
 };
 // False: this engine's page has no picture here.
 bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in);

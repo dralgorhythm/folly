@@ -1731,6 +1731,15 @@ inline const ScreenStateList& screenStates() {
                            r.ui->keyDown(Key::Spare);
                            r.rests();
                        }});
+        all.push_back({"modal_amp_body_play", [](Rig& r) {   // the note runs through its envelope
+                           r.engine(core::unit::Modal, Key::Flt2, 1);
+                           auto& p = r.sound(3).params;
+                           p[engines::modal::DECAY] = 1600;
+                           p[engines::modal::ATTACK] = 90;
+                           p[engines::modal::SUSTAIN] = 600;
+                           p[engines::modal::RELEASE] = 900;
+                           r.struckLane(3, 160);
+                       }});
         return all;
     }();
     return states;

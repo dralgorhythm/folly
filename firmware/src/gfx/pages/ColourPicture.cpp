@@ -2,6 +2,8 @@
 // through.
 #include "gfx/pages/ColourPicture.h"
 #include "gfx/pages/Surface.h"
+#include "gfx/scenes/Reeds.h"
+#include "views/WorldView.h"
 
 namespace gfx::page {
 namespace {
@@ -115,59 +117,78 @@ void drawGrit(Canvas& cv, const UiFrameState& f, const int16_t* pg, bool loops, 
         says(cv, "TURN ANOTHER KNOB TO HEAR GRIT MIX");
 }
 
-// The sampler's AMP: how loud a hit is, left to right, each part as wide as its time. VEL SENS is how far under it a
-// soft hit stays.
-void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* pg, uint32_t acc) {
+// The sampler's ENVELOPE: a bed of beach grass (gfx/scenes/Reeds.h), as tall as AMP LEVEL. The ears stand where a soft
+// hit is, which VEL SENS sinks, and rise with a hard one. PAN: the boat on the water; CHOKE: a float for each lane of
+// its group.
+void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* pg, uint32_t lane) {
+    using scenes::kPx;
     enum { ATTACK, DECAY, SUSTAIN, RELEASE, VEL_SENS, LEVEL, PAN, CHOKE };
-    constexpr float kFoot = 368.0f, kTall = 250.0f, kAll = 1.0f / 127.0f, kHeld = 230.0f;
-    harbour(cv);
+    constexpr float kAll = 1.0f / 127.0f, kLeft = 40.0f, kTime = 40.0f, kHeld = 130.0f,
+                    kTall = 16.0f * scenes::kReedTall;
+    static constexpr scenes::Crop kDune = {0x98704c, 0x6c4c54, 0xb08450, 0xecc07c, 0xffe0a0, 0x84603c,
+                                           0xc09050, 0xa08464, 0xe4c498, 60,       170,      scenes::Head::Oat};
+    if (!views::backdropOf(core::unit::Sampler)) cv.fill(0, scenes::kReedFoot * kPx, kWidth, kPx, kDune.edge);
     for (const int own : {DECAY, RELEASE})
         if (const char* const waits = ui.ampWaits(own); waits && f.active == ui.placeOfKnob(own))
-            drawNeeds(cv, waits, acc);
+            drawNeeds(cv, waits, kDune.sun);
     const Moves& m = f.moves;
     const float ms[3] = {(float)envMs(pg[ATTACK]), (float)envMs(pg[DECAY]), (float)envMs(pg[RELEASE])};
-    const float x1 = 40.0f + 44.0f * scenes::turns(ms[0]), x2 = x1 + 8.0f + 44.0f * scenes::turns(ms[1]),
-                x3 = x2 + kHeld, x4 = x3 + 8.0f + 44.0f * scenes::turns(ms[2]);
-    const float top = kTall * (float)pg[LEVEL] * kAll * (1.0f + 0.05f * scenes::shaken(m, 500.0f, 0.02f)),
-                hold = (float)pg[SUSTAIN] * kAll;
+    const float at[] = {kLeft, kLeft + 6.0f + kTime * scenes::turns(ms[0]), at[1] + 8.0f + kTime * scenes::turns(ms[1]),
+                        at[2] + kHeld, at[3] + (pg[RELEASE] ? 11.0f : 8.0f) + kTime * scenes::turns(ms[2])};
+    const float hold = (float)pg[SUSTAIN] * kAll, level = (float)pg[LEVEL] * kAll;
     const auto high = [&](float x) {
-        if (x < x1) return (x - 40.0f) / (x1 - 40.0f);
-        if (x < x2) {
-            const float left = 1.0f - (x - x1) / (x2 - x1);
-            return hold + (1.0f - hold) * left * left;
+        const auto fall = [](float u) { return (1.0f - u) * (1.0f - u); };
+        if (x < at[1]) return x < kLeft ? 0.0f : (x - kLeft) / (at[1] - kLeft);
+        if (x < at[2]) return hold + (1.0f - hold) * fall((x - at[1]) / (at[2] - at[1]));
+        return x < at[3] ? hold : x < at[4] ? hold * fall((x - at[3]) / (at[4] - at[3])) : 0.0f;
+    };
+    const float struck = scenes::ringing(m, 70.0f, 200.0f), give = 0.8f * (float)pg[VEL_SENS] * kAll,
+                hit = 1.0f - give * (1.0f - m.force * struck);
+    int16_t *const grass = scenes::reedGrass(), *const heard = scenes::reedHeard();
+    for (int i = 0; i < scenes::kReedCols; ++i) {
+        const float h = kTall * (level > 0.0f ? 0.06f + 0.94f * level : 0.0f) * high((float)(i * kPx + 1));
+        grass[i] = (int16_t)h;
+        heard[i] = (int16_t)(0.86f * h * hit);
+    }
+    scenes::Stand s;
+    s.first = (int)kLeft / kPx + 1;
+    s.letGo = nearest(at[hold > 0.0f ? 3 : 2]) / kPx;
+    s.rests = scenes::arrived(m) <= 0.0f;
+    if (!s.rests) {
+        const float age = (float)m.past[0],
+                    x = age < ms[0] ? kLeft + (at[1] - kLeft) * age / ms[0]
+            : age < ms[0] + ms[1]   ? at[1] + (at[2] - at[1]) * scenes::turns(age - ms[0]) / scenes::turns(ms[1])
+                                    : at[2] + kHeld * (1.0f - expf((ms[0] + ms[1] - age) * 0.002f));
+        s.at = x / (float)kPx;
+        s.loud = scenes::arrived(m) * scenes::root4(level * high(x)) * (0.5f + 0.5f * m.force);
+    }
+    for (int k = 0; k < 4 && f.turnMs < 700; ++k)
+        if (f.active == ui.placeOfKnob(k)) {
+            s.from = nearest(at[k]) / kPx;
+            s.to = nearest(at[k + 1]) / kPx;
         }
-        if (x < x3)
-            return hold +
-                0.025f * m.heard * sinf((x - x2) * 0.074f) *
-                sinf(2.0f * scenes::kPi * (float)(m.runMs % 900u) / 900.0f);
-        const float left = 1.0f - (x - x3) / (x4 - x3);
-        return hold * left * left;
-    };
-    int16_t* const ys = gColumns.a;
-    const auto hill = [&](float part_, int thick, uint32_t ink, int alpha) {
-        const int n = nearest(x4) - 40;
-        for (int x = 0; x < n; ++x)
-            ys[x] = (int16_t)nearest((float)kFine * (kFoot - top * part_ * high((float)(x + 40))));
-        cv.line(40, ys, n, thick, ink, nearest(kFoot) + 3, mix(acc, 0x8a3c50, 90), alpha);
-    };
-    hill(1.0f, 5, mix(kWhite, acc, nearest(10.0f + 150.0f * m.heard)), 0x38);
-    const float age = (float)m.past[0],
-                at = age < ms[0] ? 40.0f + (x1 - 40.0f) * age / ms[0]
-        : age < ms[0] + ms[1]    ? x1 + (x2 - x1) * (age - ms[0]) / ms[1]
-                                 : x2 + kHeld * (1.0f - expf((ms[0] + ms[1] - age) * 0.002f));
-    if (const int r = nearest(13.0f * m.heard); r > 0) {
-        const int x = nearest(at);
-        cv.fill(x - r, rowOf(ys[x - 40]) - r, 2 * r, 2 * r, kWhite, 255, r);
+    {   // the boat
+        const int x = 480 + nearest(6.2f * (float)(pg[PAN] - 64)) / kPx * kPx, y = 249 - nearest(1.4f * struck) * kPx;
+        const uint32_t sail = mix(kWhite, lane, nearest(20.0f + 90.0f * struck)), shade = mix(lane, 0x3c2c50, 150);
+        for (int k = 0; k < 9; ++k) {
+            cv.fill(x - (k / 2 + 1) * kPx, y - (11 - k) * kPx, (k / 2 + 1) * kPx, kPx, sail);
+            if (k > 2) cv.fill(x + kPx, y - (11 - k) * kPx, (k / 3 + 1) * kPx, kPx, shade);
+        }
+        cv.fill(x, y - 12 * kPx, kPx, 11 * kPx, 0x3c2830);
+        cv.fill(x - 6 * kPx, y - kPx, 12 * kPx, kPx, 0xc05a44);
+        cv.fill(x - 5 * kPx, y, 10 * kPx, kPx, 0x7c3438);
+        cv.fill(x - 4 * kPx, y + 2 * kPx, 7 * kPx, kPx, sail, 90);
     }
-    if (pg[VEL_SENS] > 0) hill(1.0f - 0.8f * (float)pg[VEL_SENS] * kAll, kStep, mix(kWhite, acc, 40), 0);
-    const float struck = scenes::ringing(m, 70.0f, 200.0f);
-    shines(cv, 480.0f + 6.2f * (float)(pg[PAN] - 64), 112.0f * (1.0f + 0.35f * struck), 33.0f * (1.0f + 0.35f * struck),
-           mix(mix(kWhite, acc, 85), kStepOff, nearest(130.0f + 125.0f * struck)));
-    for (int l = 0, x = kWidth - 40; pg[CHOKE] && l < kLanes; ++l) {
+    for (int l = 0, x = kWidth - 60; pg[CHOKE] && l < kLanes; ++l) {
         if (app::chokeOf(ui.project().sounds[l]) != pg[CHOKE]) continue;
-        cv.fill(x - 15, 204 + 30 * pg[CHOKE], 30, 30, kPartHex[l], 255, 15);
-        x -= 40;
+        const int y = 306 + 3 * pg[CHOKE];
+        cv.fill(x + kPx, y, 3 * kPx, 5 * kPx, kPartHex[l]);
+        cv.fill(x, y + kPx, 5 * kPx, 3 * kPx, kPartHex[l]);
+        cv.fill(x + kPx, y + kPx, kPx, kPx, kWhite);
+        cv.fill(x - kPx, y + 5 * kPx, 7 * kPx, kPx, 0x3c2c50, 120);
+        x -= 27;
     }
+    scenes::reeds(cv, kDune, s, m, lane);
 }
 
 }   // namespace gfx::page

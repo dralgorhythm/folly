@@ -205,7 +205,9 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
                                swapOf(f, pages[enginePageOf(page)], so.engine),
                                f.heard.bench ? &f.heard : nullptr,
                                0.0f,
-                               views::backdropOf(so.engine)};
+                               views::backdropOf(so.engine),
+                               f.active,
+                               f.nowMs};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
                 if (pos < 0) ui.heardNow(v, nd);
                 inRange(so.engine, v, nd);
@@ -348,7 +350,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         else footer(cv, "CUTTING THE SAMPLE");
     } else if (page == PG_SAMP) {
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
-        drawSampAmp(cv, ui, f, pg, acc);
+        drawSampAmp(cv, ui, f, pg, kPartHex[ui.part()]);
     } else if (page == PG_GRIT) {
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
         drawGrit(cv, f, pg, ui.shownValue(PG_SMP, 3) == 2, kPartHex[ui.part()]);

@@ -26,7 +26,7 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // FM
 void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // BOW
 void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // GRAIN
 void sliceOfCake(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // LIVE
-// the second page of BODY on DRUM, METAL, MODAL and STRING, over their place by night
+// the second page of BODY on DRUM, METAL, MODAL and STRING
 void ampPlace(Canvas& cv, const HitFaceIn& in, uint32_t lane);
 bool isAmpPlace(core::UnitId engine, const engines::PageDef& page);
 void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // the sampler's SAMPLE

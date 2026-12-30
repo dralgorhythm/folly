@@ -909,7 +909,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() != Mode::Sound) return shoreByNight();
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
     const Backdrop* const bd = views::backdropOf(engine);
-    if (engine == core::unit::Sampler && samplerScene(ui.page())) return bd;
+    if (engine == core::unit::Sampler && (samplerScene(ui.page()) || ui.page() == app::PG_SAMP)) return bd;
     int n = 0;
     const engines::PageDef* pages = enginePages(engine, &n);
     const int at = enginePageOf(ui.page());
