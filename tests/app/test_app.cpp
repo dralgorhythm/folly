@@ -10517,6 +10517,14 @@ static void testSavePreset() {
     r.sv.now += 500;
     r.key(Key::Ok);
     ok(presetExists(1001), "the next new preset takes the next id: " + r.toast());
+    strcpy(r.pj->name, "NEW SONG");
+    r.marked(Key::Add);
+    r.turn(5, -1);
+    strcpy(r.pj->name, "OWL LAMP");   // a SAVE that waited gave it one meanwhile
+    r.sv.now += 500;
+    r.key(Key::Ok);
+    ok(presetExists(1002) && !strcmp(r.pj->name, "OWL LAMP"),
+       std::string("a song named while SAVE is open keeps that name: ") + r.pj->name);
     // a card that cannot be written; no card
     r.marked(Key::Add);
     r.turn(5, -1);
