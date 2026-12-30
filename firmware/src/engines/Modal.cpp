@@ -319,7 +319,8 @@ void loosen(Voice& v) {
     v.loose = 1;
     for (int k = 0; k < v.n; ++k) {
         Mode& md = v.m[k];
-        const float c = md.c, s = md.s, R = c * c + s * s;
+        const float c = md.c, s = md.s;
+        const float R = fmaxf(c * c + s * s, 1e-30f);   // a mode gone within a sample or two squares to 0
         md.v = (md.u * (R - c) - s * md.v) / R;
         md.c = R;
         md.s = (1.0f - c) * (1.0f - c) + s * s;
