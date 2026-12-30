@@ -25,6 +25,8 @@ void SongLoads::load(bool wire) {
         p.say(Toast::TakeIsOpen);
         return;
     }
+    if (!wire && p.takesBefore())
+        host_.saveStops(i);   // it would write over the one asked for; what it had stays beside the slot
     host_.saveGoes();
     otherGoes();
     leftEnds(true);
@@ -44,6 +46,7 @@ void SongLoads::load(bool wire) {
     if (tp_.playing) host_.songStops();
     int missing = 0;
     Face face = faceOf(i, wire);
+    p.before_ = -1;
     goes();   // before the read: both use the card's room
     if (i < 0) {
         host_.songLeaves();
@@ -64,7 +67,7 @@ void SongLoads::load(bool wire) {
     card_.takePeek(pj_);
     names(i, nullptr);
     cameFrom(i, face);
-    host_.songLoaded(face == Face::AsLeft);
+    host_.songLoaded(changed(face));
     says(face, card_.loadFellBack(), missing);
 }
 // An unkept take lies in the free end of the samples' memory, which a load while stopped empties. Leaving the REC
@@ -86,6 +89,7 @@ void SongLoads::stays() {
 // The one with changes, if any; asked again from that one, the saved one.
 SongLoads::Face SongLoads::faceOf(int slot, bool wire) {
     if (slot < 0) return Face::Only;
+    if (!wire && p.takesBefore()) return Face::AsBefore;
     const bool here = slot == undo_.beside.slot && p.onItsTape();
     SlotInfo si;
     const bool left = p.cardSlots().info(slot, si) && si.left;
@@ -97,17 +101,20 @@ const Project* SongLoads::reads(int slot, Face& face, int& missing) {
         if (const Project* song = card_.peekLeft(slot, missing)) return song;
         face = Face::AsSaved;
     }
+    if (face == Face::AsBefore) return card_.peekBefore(slot, missing);
     return card_.peekSlot(slot, missing);
 }
 void SongLoads::cameFrom(int slot, Face face) {
     undo_.beside.slot = (int8_t)slot;
     undo_.beside.tape = p.cardSlots().tape(slot);
-    undo_.beside.apart = face == Face::AsSaved;
+    undo_.beside.apart = face == Face::AsSaved || face == Face::AsBefore;
 }
 bool SongLoads::keepsTwo() const {
     SlotInfo si;
     const Beside& b = undo_.beside;
-    return b.apart && b.slot >= 0 && p.onItsTape() && p.cardSlots().info(b.slot, si) && si.left;
+    if (!b.apart || b.slot < 0 || !p.onItsTape()) return false;
+    const bool onItsWay = leftTo_ == b.slot && fresh_.row == kNoSlot;
+    return onItsWay || (p.cardSlots().info(b.slot, si) && si.left);
 }
 int SongLoads::goesTo() const {
     const int slot = undo_.beside.slot;
@@ -118,11 +125,12 @@ void SongLoads::goes() {
     knowsTape();   // REDO brings back only what the load changed of it
     foundAgain();
     if (!host_.songEdited()) return;
+    const bool opened = undo_.beside.apart;
     if (wrote(p.clean()) && takesSlot(pj_)) {
         promised(p.clean());
         undo_.saved(undo_.beside.slot);   // as a save: the name and slot stay, whatever is undone
     }
-    leaves(p.clean(), goesTo());
+    leaves(p.clean(), goesTo(), opened);
 }
 // Once, for a song the device started with. Must run before p.clean(), which may use the same room.
 void SongLoads::knowsTape() {
@@ -202,7 +210,7 @@ void SongLoads::onTape() {
     if (!p.onItsTape()) b.slot = kNoSlot;
     b.mark = ~projectMark(p.clean());   // no slot has it
 }
-void SongLoads::leaves(const Project& song, int slot) {
+void SongLoads::leaves(const Project& song, int slot, bool opened) {
     leftEnds(true);
     left_.clear();
     left_.add(song.name);
@@ -211,11 +219,12 @@ void SongLoads::leaves(const Project& song, int slot) {
     leftAt_ = (int8_t)slot;
     if (slot < 0 || !p.cardSlots().has(slot)) return;
     leftTo_ = (int8_t)slot;
-    card_.keepLeft(slot, song, fresh_.row != kNoSlot);
+    card_.keepLeft(slot, song, fresh_.row != kNoSlot, opened);
     host_.keepAgain();   // the card does one at a time
 }
 void SongLoads::otherLeft() {
     otherFrom_ = (int8_t)goesTo();
+    otherOpened_ = undo_.beside.apart;
     other_ = host_.leftEdited(*tp_.song.other);
     if (!other_ || !wrote(*tp_.song.other) || !takesSlot(*tp_.song.other)) return;
     promised(*tp_.song.other);
@@ -225,7 +234,7 @@ void SongLoads::otherLeft() {
 void SongLoads::otherGoes() {
     if (!other_) return;
     other_ = false;
-    leaves(*tp_.song.other, otherFrom_);
+    leaves(*tp_.song.other, otherFrom_, otherOpened_);
 }
 void SongLoads::leftEnds(bool now) {
     if (leftTo_ >= 0) {
@@ -271,7 +280,8 @@ void SongLoads::says(Face face, bool fellBack, int missing) {
     if (fellBack) p.say(Toast::OlderSaveLoaded);
     else if (missing) p.say(Toast::SamplesMissing, missing);
     else
-        p.say(face == Face::AsLeft        ? Toast::LoadedLeft
+        p.say(face == Face::AsBefore      ? Toast::LoadedBefore
+                  : face == Face::AsLeft  ? Toast::LoadedLeft
                   : face == Face::AsSaved ? Toast::LoadedSaved
                                           : Toast::Loaded,
               pj_.name);
@@ -319,6 +329,7 @@ void SongLoads::loadBeside(int i, bool wire) {
     } else {
         n.reading = true;
         n.face = faceOf(i, wire);
+        p.before_ = -1;
         n.tape = p.cardSlots().tape(i);
     }
     next_ = n;
@@ -334,11 +345,11 @@ SongRead SongLoads::readsOn(bool first) {
     Next& n = next_;
     Project& song = *tp_.song.other;
     int missing = 0;
-    SongRead r = card_.readSong(n.slot, n.face == Face::AsLeft, song, missing, first);
+    SongRead r = card_.readSong(n.slot, which(n.face), song, missing, first);
     if (r != SongRead::More && r != SongRead::Whole && n.face == Face::AsLeft) {
         const SongRead was = r;
         n.face = Face::AsSaved;
-        r = card_.readSong(n.slot, false, song, missing, true);
+        r = card_.readSong(n.slot, Which::Saved, song, missing, true);
         if (r == SongRead::Failed && was == SongRead::Spoilt) r = was;
     }
     if (r == SongRead::More) return r;
@@ -402,6 +413,7 @@ void SongLoads::tick() {
         }
         const bool wire = n.wire;
         p.slot_ = n.slot;
+        p.before_ = n.face == Face::AsBefore ? n.slot : -1;
         n = Next();
         load(wire);
         return;
@@ -451,7 +463,7 @@ void SongLoads::landed() {
     if (!p.onItsTape()) undo_.beside.slot = kNoSlot;
     gesture_ = undo_.opened();
     otherIsOld_ = true;
-    host_.songLanded(n.face == Face::AsLeft);
+    host_.songLanded(changed(n.face));
     engine_.wavesChanged();
     card_.songLanded();
     if (p.ps.mode == Mode::ProjectM) p.setMode(Mode::Play);

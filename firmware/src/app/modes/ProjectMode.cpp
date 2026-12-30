@@ -86,6 +86,7 @@ void ProjectMode::bindings(Bind b[8]) const {
     if (!exportRow()) {
         setBind(b, 0, NameAt);
         setBind(b, 1, NameChar);
+        setBind(b, 2, VersionAt);
     }
     setBind(b, 4, CardSlot);
     if (exportRow()) {
@@ -114,6 +115,17 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             static const char* const kKinds[kExportKinds] = {"WAV", "STEMS", "MIDI FILE"};
             c.label.add("EXPORT");
             c.value.add(kKinds[p_.exportSession().kind()]);
+            return true;
+        }
+        case VersionAt: {
+            SlotInfo si;
+            c.label.add("VERSION");
+            const bool has = p_.slot_ >= 0 && p_.cardSlots().info(p_.slot_, si);
+            if (!has) c.value.ch('-');
+            else if (!si.before) c.value.add("ONLY SAVE");
+            else c.value.add(p_.takesBefore() ? "LAST SAVE" : "NEWEST");
+            c.dis = !has || !si.before;
+            if (c.dis) c.why = Toast::NoSaveBefore;
             return true;
         }
         case NameAt:
@@ -224,6 +236,8 @@ int ProjectMode::firstFree() const {
     return n;
 }
 
+const SlotInfo* ProjectMode::before() const { return p_.takesBefore() ? &before_ : nullptr; }
+
 bool ProjectMode::names() const {
     return !info() && !exportRow() && p_.slot_ >= 0 && p_.undoing().beside.slot == p_.slot_;
 }
@@ -264,6 +278,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             return true;
         }
         case CardSlot:
+            p_.before_ = -1;
             if (p_.ps.knobKey) {   // from part to part of the shelf
                 static constexpr int kShelfStops[] = {kDemoRow, kEmptyRow, 0, kCardSlots};
                 int to = p_.slot_;
@@ -276,6 +291,10 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             if (sg > 0 ? p_.slot_ >= firstFree() : p_.slot_ >= kCardSlots)
                 p_.slot_ = sg > 0 ? kCardSlots : clampi(firstFree(), 0, kCardSlots - 1);
             else p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots);
+            return true;
+        case VersionAt:
+            // left: back in time
+            p_.before_ = (int8_t)(sg < 0 && p_.slot_ >= 0 && p_.card().slotBefore(p_.slot_, before_) ? p_.slot_ : -1);
             return true;
         case PackAt: {   // from the rows above, the first pack; from below, the last
             const int at = starter() >= 0 ? packOf(starter()).pack : p_.slot_ < kNewRow ? -1 : kStarterPackCount;
@@ -322,6 +341,11 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             value = exportSong();
             lo = p_.project().rowLen ? kRowSong : 0;
             hi = kGrounds - 1;
+            return true;
+        case VersionAt:
+            value = p_.takesBefore() ? 0 : 1;
+            lo = 0;
+            hi = 1;
             return true;
         case PackAt:
             if (starter() < 0) return false;
@@ -390,6 +414,7 @@ bool ProjectMode::key(Key k) {
                 return true;
             }
             p_.slot_ = to;
+            p_.before_ = -1;
             p_.dirty();
             return true;
         }

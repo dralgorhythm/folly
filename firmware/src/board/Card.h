@@ -139,15 +139,15 @@ class Card {
     app::PresetStorage& presets();
 
     // ---- project slots (app::Services)
-    bool slotInfo(int slot, app::SlotInfo& out);
+    bool slotInfo(int slot, app::SlotInfo& out, app::Which which = app::Which::Saved);   // not Left
     int samplesMissing(int slot, bool left, const app::SampleLib& lib);   // app::samplesMissing, of its newest save
     bool saveSlot(int slot, const app::Project& pj, const app::SampleLib& lib);
     // of the file a save would write
     uint32_t songCrc(const app::Project& pj, const app::SampleLib& lib, uint32_t* bytes);
-    // `left`: with its unsaved changes (beginLeft)
     bool loadSlot(int slot, app::Project& pj, app::Project& scratch, app::SampleLib& lib, int& missing,
-                  bool left = false);
-    app::SongRead readSong(int slot, bool left, app::Project& into, app::SampleLib& lib, int& missing, bool first);
+                  app::Which which = app::Which::Saved);
+    app::SongRead readSong(int slot, app::Which which, app::Project& into, app::SampleLib& lib, int& missing,
+                           bool first);
     bool deleteSlot(int slot);
     // The unsaved work, kept over a power-off: WORK.DBP and WORK.BAK, taken in turn. loadWork: Damaged when no file
     // holds up; it uses both `pj` and `scratch`.
@@ -171,10 +171,11 @@ class Card {
     // A slot's song left with unsaved changes, by keepSome too: LEFTn.DBP and .BAK, taken in turn; void once the slot
     // holds another save (app::CardStore::keepLeft). It waits for the card check.
     void beginLeft(int slot, const app::Project& song, const app::SampleLib& lib, bool fresh = false,
-                   bool stays = false);
+                   bool stays = false, bool opened = false);
     bool slotHas(int slot, const app::Project& pj, const app::SampleLib& lib);
     app::Left leftEnds(bool now);
     bool leftGoes() const { return leftGoes_; }   // keepSome is at it
+    bool forgetLeft(int slot);
     bool hasLeft(int slot, uint32_t save = 0);   // of that save (0: the slot's current one)
     Work loadWork(app::Project& pj, app::Project& scratch, app::SampleLib& lib, app::WorkPlace& at, int& missing);
     // The check the first write needs, about `reads` reads at a time, writing nothing. Call every pass after a start of
@@ -262,8 +263,10 @@ class Card {
     bool keepEarlierWork(int which);
     app::Toast put_ = app::kNoToast;
     bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);
-    app::SongRead readSome(int slot, app::Project& into, app::SampleLib& lib, bool first, uint32_t ms);
-    bool readWhole(int slot, app::Project& pj, app::Project& scratch, app::SampleLib& lib, int& missing);
+    app::SongRead readSome(int slot, app::Project& into, app::SampleLib& lib, bool first, uint32_t ms,
+                           bool before = false);
+    bool readWhole(int slot, app::Project& pj, app::Project& scratch, app::SampleLib& lib, int& missing,
+                   bool before = false);
     bool indexTried_ = false;   // once a start
     bool looked_ = false, checking_ = false;   // the check has run; it has begun
     // One SDRAM block, filled from the start, emptied as a whole.

@@ -98,7 +98,7 @@ You can also do steps 1 to 4 as a lesson, in your browser: [Make a beat](online.
 
 Folly saves the song you're on by itself, so it's there when you switch on again. Stop the music and wait a few seconds before you switch off, and you won't lose anything.
 
-To save it, press {{key:SHIFT}} + {{key:OK}} on any page. `DEMO` or a new song goes into the first empty slot; one you saved before asks first. To name it, open {{key:PROJECTS}}, turn {{knob:PROJECTS/CURSOR}} and {{knob:PROJECTS/CHARACTER}} on its row, then save it again. {{ref:projects}} has the rest.
+To save it, press {{key:SHIFT}} + {{key:OK}} on any page. `DEMO` or a new song goes into the first empty slot; one you saved before keeps its last save too. To name it, open {{key:PROJECTS}}, turn {{knob:PROJECTS/CURSOR}} and {{knob:PROJECTS/CHARACTER}} on its row, then save it again. {{ref:projects}} has the rest.
 
 ## sheet | The cheat sheet
 
@@ -855,9 +855,10 @@ If something still waits for the bar line, {{key:UNDO}} calls that off first. If
 
 {{knobs:PROJECTS}}
 
-- **Jump along it**: hold {{key:KNOBS}} and turn {{knob:PROJECTS/ROW}}. It stops at `DEMO`, at `EMPTY SONG`, at your songs and at `EXPORT`.
+- **Jump along it**: hold {{key:KNOBS}} and turn {{knob:PROJECTS/ROW}}. It goes from part to part.
 - **Load**: {{key:OK}}. {{key:UNDO}} brings back the song you were on, with every change you had made.
-- **Save**: {{key:SHIFT}} + {{key:OK}}, on the tape you stand at. On any other page it saves where the song lives. It asks before it saves over another song, or over an older version of this one, because that can't come back.
+- **Save**: {{key:SHIFT}} + {{key:OK}}, on the tape you stand at. On any other page it saves where the song lives. It asks before it saves over another song.
+- **Go back to the last save**: turn {{knob:PROJECTS/VERSION}} left on its tape, then {{key:OK}}. Each tape keeps two saves.
 - **Keep both versions**: turn {{knob:PROJECTS/ROW}} to an empty tape and save there. The new one gets the next number in its name.
 - **Copy a saved song**: hold {{key:COPY}} and press {{key:OK}} on it, then hold {{key:PASTE}} and press {{key:OK}} on an empty tape. Changes you haven't saved are not in the copy.
 - **Delete one of yours**: hold {{key:CLEAR}} and press {{key:OK}}. It asks, and the same again deletes it.
@@ -868,9 +869,9 @@ The next song comes in on the bar line, without a stop, and as loud as the old o
 ### Changes you haven't saved
 A small red dot before the page's name, in the line at the bottom, means the song has unsaved changes. Load another song over it, and this is what stays:
 
-- **A song from one of your tapes** keeps its changes, and its tape says `NOT SAVED`. Load it and they are there. {{key:PROJECTS}} and {{key:OK}} once more bring the version you saved, and again the changes. Saving there keeps the one you hear and drops the other, sometimes without asking. To keep both, save one on an empty tape.
+- **A song from one of your tapes** keeps its changes, and its tape says `NOT SAVED`. Load it and they are there. {{key:PROJECTS}} and {{key:OK}} once more bring the version you saved, and again the changes. Saving the older of the two asks, because it drops the changes. To keep both, save one on an empty tape.
 - **A new song you wrote notes into** takes the first empty tape, and Folly names the slot. So does the saved version of a song whose tape already holds your changes, if you wrote notes into it.
-- **Anything else is not kept**: a song where you only turned knobs, muted or swapped sounds, or any new song when no tape is empty. {{key:UNDO}} brings it back until you switch off, so save it if you want it.
+- **Anything else is not kept**: a song where you only turned knobs, muted or swapped sounds, or any new song when no tape is empty. {{key:UNDO}} brings it back until you switch off.
 
 ## song | Grounds in a row
 

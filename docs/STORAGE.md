@@ -52,6 +52,8 @@ The slot has no known switch for the slider on a card's side: a card with the sl
 - **A fault stops all writing until the card has been started again** (`sd_diskio.c`, `Card::beginWrite`). A failed or timed-out transfer is aborted so it
   cannot land late; a write the card turned down, which only shows in the status after it, counts as failed. Reading goes on. The next save starts the card as
   at power-on, whole check included. After three such starts in a row with nothing written whole in between, the card is left alone.
+- **A slot holds two saves**, the newest and the one before; the next save goes over the older. PROJECTS' VERSION opens the older one, as a change over the newest, which
+  the next save then leaves as the save before. A save that would write what the newest already holds writes nothing.
 - **No file of the player's is replaced by a rename.** FatFs's rename is two directory writes, and a power cut between them leaves two names on one chain, which the check
   refuses.
 - **A file the firmware did not make is not written over.** A slot, or the kept work, whose files are not songs this build can read counts as somebody else's,

@@ -79,6 +79,7 @@ class Panel {
    public:
     // below 0: the firmware's own (kDemoRow, kNewRow)
     int slot_ = 0;
+    int8_t before_ = -1;   // the slot whose save before is picked (PROJECTS' VERSION)
     bool autoDegrade_ = true;
     int previewPending_ = -1;   // a synth preset, once the knob settles
     uint32_t previewAt_ = 0;
@@ -242,7 +243,11 @@ class Panel {
     }   // a press that queued something: the footer's NEXT says what
     int activeVoices(int part) const { return status_.activeVoices(part); }
     bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }
-    void refreshCard() { cardSlots_.readAgain(); }
+    bool takesBefore() const { return before_ >= 0 && before_ == slot_; }
+    void refreshCard() {
+        cardSlots_.readAgain();
+        before_ = -1;
+    }
     void samplesChanged() { cardSlots_.samplesChanged(); }   // the list has more, or some are back
     bool readSlot() { return cardSlots_.readOne(); }   // call once a main-loop pass. False: all were read
 

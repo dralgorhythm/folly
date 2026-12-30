@@ -38,6 +38,7 @@ constexpr uint32_t kTurnLitMs = 600;
 constexpr uint32_t kMapPartMs = 34;
 constexpr uint32_t kPeekMs = 3000;
 constexpr uint32_t kShiftMapMs = 350;
+constexpr uint32_t kSavedMs = 1000;
 constexpr uint32_t kRowRestMs = 200;   // on PROJECTS: a row passed over is not looked into
 constexpr uint32_t kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kForgetBounceMs = 400, kBusyHoldMs = 10000;
 
@@ -777,6 +778,7 @@ void Ui::turn(int enc, int detents) {
     gLastControl = 100 + enc;
 #endif
     okNow();
+    justSaved_ = false;
     songs_.whole();
     ownSounds();
     touched();
@@ -1900,6 +1902,9 @@ void Ui::pressKey(Key k) {
     }
     // rolled off C, P or a dot: it would load a song meant to be deleted
     if (k == Key::Ok && !ps.shift && holds_.verbUp && holds_.okAt - holds_.verbUp < feel::kHandOpensMs) return;
+    // the second press of who learned to save twice, unless something came between
+    if (justSaved_ && k == Key::Ok && !ps.shift && clock_.nowMs() - savedAt_ < kSavedMs) return;
+    if (k != Key::Shift) justSaved_ = false;
     if (k == Key::Ok && ask_ == Ask::Save) {
         saveSlot();
         return;
@@ -2485,24 +2490,33 @@ void Ui::saveSlot() {
     }
     const int i = slot_;
     if (saveWaits_ == i) return;   // tick says so
+    if (songs_.bringsBefore(i)) {
+        say(Toast::LastSaveComing);
+        return;
+    }
     saveGoes();
     SlotInfo there;
     const bool waits = card_.checking() && !songs_.coming();   // a song on its way would be the one saved
     if (!waits) songs_.leftEnds(true);   // it may be on its way to this slot
     cardSlots_.look(i);   // it may not have answered when the card came back
     const bool other = i != undo_.beside.slot || !onItsTape();
-    if (cardSlots_.info(i, there) && (other || edited()) &&
-        !confirmed(Ask::Save, i, other ? Toast::AgainReplaces : Toast::AgainSavesOver, there.name,
+    // its own tape keeps the save before, but no third song
+    if (cardSlots_.info(i, there) && (other || songs_.keepsTwo()) &&
+        !confirmed(Ask::Save, i, other ? Toast::AgainReplaces : Toast::AgainDropsChanges, there.name,
                    other ? kForgetBounceMs : kBounceMs))
         return;
     saveWaits_ = (int8_t)i;
     savePicks_ = pick;
-    if (waits) say(Toast::ChecksThenSaves);
-    else saveGoes();
+    if (waits) {
+        say(Toast::ChecksThenSaves);
+        return;
+    }
+    justSaved_ = true;
+    savedAt_ = clock_.nowMs();
+    saveGoes();
 }
 
 // Saves what plays by now. Call at once before anything that takes the song away, or the slot.
-
 void Ui::saveGoes() {
     if (saveWaits_ < 0) return;
     int i = saveWaits_;
@@ -2510,7 +2524,22 @@ void Ui::saveGoes() {
     songs_.leftEnds(true);
     writeTake();
     SlotInfo prev;
-    const bool had = cardSlots_.info(i, prev);
+    const bool had = cardSlots_.info(i, prev), own = had && i == undo_.beside.slot && onItsTape();
+    if (before_ == i) before_ = -1;
+    // written again, the save before would be lost for nothing
+    if (own && !edited() && card_.slotHas(i, clean())) {
+        if (prev.left) {   // it would come in place of the song just saved
+            const bool gone = card_.forgetLeft(i);
+            cardSlots_.refresh(i);
+            if (!gone) {
+                justSaved_ = false;
+                say(cardFailure());
+                return;
+            }
+        }
+        say(Toast::SavedName, pj_.name);
+        return;
+    }
     char was[sizeof(pj_.name)];
     memcpy(was, pj_.name, sizeof(was));
     Str<16> name;
@@ -2530,6 +2559,7 @@ void Ui::saveGoes() {
         while (i < kCardSlots && cardSlots_.has(i));
         if (!savePicks_ || why != Toast::SlotNotOurs || i >= kCardSlots) {
             memcpy(pj_.name, was, sizeof(was));
+            justSaved_ = false;
             say(why);
             return;
         }
@@ -2541,7 +2571,10 @@ void Ui::saveGoes() {
     undo_.beside.apart = false;
     markSaved();
     undo_.saved(i);
-    say(had ? Toast::OverwroteSlot : Toast::SavedToSlot, i + 1);
+    say(Toast::SavedName, pj_.name);
+    if (!own || saidBefore_) return;
+    saidBefore_ = true;
+    toasts().then({Toast::LastSaveIs});
 }
 
 void Ui::copySlot() {
@@ -2555,6 +2588,7 @@ void Ui::copySlot() {
         return;
     }
     tape_ = slot_;
+    before_ = -1;   // the newest is copied
     say(Toast::SongCopied, si.name);
 }
 
@@ -2643,6 +2677,7 @@ void Ui::deleteSlot() {
         return;
     }
     deleteAsked_ = -1;
+    before_ = -1;
     dirty();
     deleteAskedAt_ = now;
     if (!card_.deleteSlot(i)) {

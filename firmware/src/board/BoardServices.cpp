@@ -383,18 +383,23 @@ class BoardServices : public app::Services {
         gKeep.atStop = false;
         return board::card.beginKeep(pj, at, *samples, &pj == scratchProject);
     }
-    void keepLeft(int slot, const app::Project& pj, bool fresh) override {
+    void keepLeft(int slot, const app::Project& pj, bool fresh, bool opened) override {
         if (!ownSong()) return;
         if (!transport.playing) lateTakes();   // the file names them
         gKeep.atStop = !transport.playing;
-        board::card.beginLeft(slot, pj, *samples, fresh, &pj == transport.song.other);
+        board::card.beginLeft(slot, pj, *samples, fresh, &pj == transport.song.other, opened);
     }
     void leftCopied() override { board::card.packRest(); }
     bool slotHas(int slot, const app::Project& pj) override { return board::card.slotHas(slot, pj, *samples); }
+    bool forgetLeft(int slot) override { return board::card.forgetLeft(slot); }
     app::Left leftEnds(bool now) override { return board::card.leftEnds(now); }
     int samplesMissing(int slot, bool left) override { return board::card.samplesMissing(slot, left, *samples); }
     bool hasLeft(int slot, uint32_t save) override { return board::card.hasLeft(slot, save); }
-    const app::Project* peekLeft(int slot, int& missing) override { return peek(slot, missing, true); }
+    const app::Project* peekLeft(int slot, int& missing) override { return peek(slot, missing, app::Which::Left); }
+    bool slotBefore(int slot, app::SlotInfo& out) override {
+        return board::card.slotInfo(slot, out, app::Which::Before);
+    }
+    const app::Project* peekBefore(int slot, int& missing) override { return peek(slot, missing, app::Which::Before); }
     app::Project& draft() override {
         scratchLent();
         return *scratchProject;
@@ -412,16 +417,16 @@ class BoardServices : public app::Services {
         app::makeFactoryProject(i, pj, &gKits);
         afterLoad(pj);
     }
-    const app::Project* peekSlot(int slot, int& missing) override { return peek(slot, missing, false); }
-    const app::Project* peek(int slot, int& missing, bool left) {
+    const app::Project* peekSlot(int slot, int& missing) override { return peek(slot, missing, app::Which::Saved); }
+    const app::Project* peek(int slot, int& missing, app::Which which) {
         gKeep.songInPass = transport.playing;
         scratchFree();
-        return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing, left) ? scratchProject
-                                                                                                     : nullptr;
+        return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing, which) ? scratchProject
+                                                                                                      : nullptr;
     }
-    app::SongRead readSong(int slot, bool left, app::Project& into, int& missing, bool first) override {
+    app::SongRead readSong(int slot, app::Which which, app::Project& into, int& missing, bool first) override {
         gKeep.songInPass = true;
-        return board::card.readSong(slot, left, into, *samples, missing, first);
+        return board::card.readSong(slot, which, into, *samples, missing, first);
     }
     void songWaits(const app::Project* pj) override { board::songWaits(pj); }
     bool songReady() override { return board::songReady(); }

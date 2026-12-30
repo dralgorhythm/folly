@@ -2241,13 +2241,13 @@ bool lookBoth(int slot, SlotFile f[2], uint32_t save = 0) {
 // A slot nobody saved to, with files in it: another firmware's songs, or a newer Folly's.
 bool someoneElses(const SlotFile f[2]) { return newest(f) < 0 && (f[0].other || f[1].other); }
 
-bool songIn(int slot, SlotInfo& out) {
+bool songIn(int slot, SlotInfo& out, bool before) {
     SlotFile f[2];
     out.unread = !lookBoth(slot, f);
     if (out.unread) return false;
-    const int which = newest(f);
+    const int now = newest(f), which = before && now >= 0 ? 1 - now : now;
     out.other = someoneElses(f);
-    if (which < 0) return false;
+    if (which < 0 || !f[which].whole) return false;
     char path[32];
     slotPath(path, slot, kSlotExt[which]);
     if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
@@ -2256,14 +2256,15 @@ bool songIn(int slot, SlotInfo& out) {
     const bool ok = readHeader(src, h);
     f_close(&gFile);
     if (ok) headerInfo(h, out);
+    out.before = f[1 - which].whole;
     out.save = f[which].save;
     return ok;
 }
 }   // namespace
 
-bool Card::slotInfo(int slot, SlotInfo& out) {
+bool Card::slotInfo(int slot, SlotInfo& out, app::Which which) {
     const bool in = mounted(), readOnly = readOnly_;
-    const bool has = in && songIn(slot, out);
+    const bool has = in && songIn(slot, out, which == app::Which::Before);
     if (mounted() && readOnly_ == readOnly) return has;
     out.unread = true;   // maybe only an older save was read
     return false;
@@ -2331,6 +2332,7 @@ struct KeepJob {
     char path[32] = "";
     bool open = false;
 } gKeep;
+bool gLeftOpened = false;   // beginLeft's `opened`; one left song at a time
 
 constexpr uint32_t kSongMost = kKeepBytes - (uint32_t)(sizeof(WorkMark) + sizeof(SlotMark));
 void keepPath(int which) { slotPath(gKeep.path, gKeep.slot, kSlotExt[which]); }
@@ -2407,7 +2409,8 @@ void Card::starts(int slot, uint32_t bytes, const void* mark) {
 }
 
 // `fresh`: the song is of no slot yet, and goes to slot n itself, which is empty.
-void Card::beginLeft(int slot, const Project& song, const SampleLib& lib, bool fresh, bool stays) {
+void Card::beginLeft(int slot, const Project& song, const SampleLib& lib, bool fresh, bool stays, bool opened) {
+    gLeftOpened = opened;
     const int to = fresh ? slot : kLeftSlots + slot;
     if (mounted() && readOnly_ && !locked_) startAfterFault();
     if (!(stays ? packs(song, lib, to) : begin(song, lib, to, nullptr))) left_ = app::Left::Failed;
@@ -2488,6 +2491,11 @@ Card::Keep Card::keepSome() {
             if (!ok) break;
             gKeep.of = {{'L', 'E', 'F', 'T'}, f[newest(f)].generation, f[newest(f)].save};
             memcpy(gKeepBytes + gKeep.projectBytes - sizeof(gKeep.of), &gKeep.of, sizeof(gKeep.of));
+            // the save before, only listened to: the card has it
+            if (const SlotFile& old = f[1 - newest(f)]; gLeftOpened && old.whole && old.marked &&
+                old.projectBytes + sizeof(gKeep.of) == gKeep.projectBytes &&
+                old.crc == crc32(gKeepBytes, old.projectBytes))
+                return leftIs(app::Left::Same);
             gKeep.step = KeepJob::Look;
             break;
         }
@@ -2645,7 +2653,7 @@ struct SongInParts {
     SlotFile f[2];   // as they were at the start
     app::ProjectReader reader;
     int slot = 0, which = 0;   // all 0, as it lies in SDRAM
-    bool fell = false, spoilt = false;
+    bool fell = false, spoilt = false, before = false;
     uint8_t misses = 0;   // the file would not open: one failed transfer costs no song
     WorkMark work = {};
 } gSong;
@@ -2656,7 +2664,7 @@ bool workIn(const SlotFile& s, WorkMark& w) {
 }   // namespace
 
 // The CRC is only checked at the end: if the newest fails, the one before is read.
-app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first, uint32_t ms) {
+app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first, uint32_t ms, bool before) {
     const uint32_t from = HAL_GetTick();
     SongInParts& s = gSong;
     if (first) {
@@ -2666,6 +2674,8 @@ app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first
         if ((!lookBoth(slot, s.f) || s.f[0].unread || s.f[1].unread) && (!mounted() || !lookBoth(slot, s.f)))
             return SongRead::Failed;
         s.which = newest(s.f);
+        if (before && s.which >= 0) s.which = s.f[1 - s.which].whole ? 1 - s.which : -1;
+        s.before = before;
     }
     const SongRead failed = s.spoilt ? SongRead::Spoilt : SongRead::Failed;
     if (s.which < 0 || !mounted()) return failed;
@@ -2683,39 +2693,43 @@ app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first
     if (p == Part::Whole && s.slot == kWorkSlot && !workIn(s.f[s.which], s.work)) p = Part::Bad;
     f_close(&gFile);
     if (p == Part::Whole) {
-        fellBack_ = s.fell || s.f[1 - s.which].unread;   // the other may be the newer: the player must be told
+        fellBack_ =
+            !s.before && (s.fell || s.f[1 - s.which].unread);   // the other may be the newer: the player must be told
         return SongRead::Whole;
     }
     if (p == Part::Bad) {
         s.f[s.which].whole = false;
-        s.which = newest(s.f);
+        s.which = s.before ? -1 : newest(s.f);
         s.reader = app::ProjectReader();
         s.fell = true;
     }
     s.reader.pauses();
     return SongRead::More;
 }
-app::SongRead Card::readSong(int slot, bool left, Project& into, SampleLib& lib, int& missing, bool first) {
+app::SongRead Card::readSong(int slot, app::Which which, Project& into, SampleLib& lib, int& missing, bool first) {
+    const bool left = which == app::Which::Left;
     if (first && left) dropLeft();   // it may be this one
     first = first || !inParts_;   // another song was read between: from the start
     inParts_ = true;
-    const SongRead r = readSome(left ? kLeftSlots + slot : slot, into, lib, first, kSongReadMs);
+    const SongRead r =
+        readSome(left ? kLeftSlots + slot : slot, into, lib, first, kSongReadMs, which == app::Which::Before);
     missing = gSong.reader.missing();
     return r;
 }
-bool Card::readWhole(int slot, Project& pj, Project& scratch, SampleLib& lib, int& missing) {
+bool Card::readWhole(int slot, Project& pj, Project& scratch, SampleLib& lib, int& missing, bool before) {
     if (slot == kWorkSlot) dropKeep();
     inParts_ = false;
-    SongRead r = readSome(slot, scratch, lib, true, ~0u);
+    SongRead r = readSome(slot, scratch, lib, true, ~0u, before);
     while (r == SongRead::More) r = readSome(slot, scratch, lib, false, ~0u);
     missing = gSong.reader.missing();
     if (r != SongRead::Whole) return false;
     if (&pj != &scratch) pj = scratch;
     return true;
 }
-bool Card::loadSlot(int slot, Project& pj, Project& scratch, SampleLib& lib, int& missing, bool left) {
+bool Card::loadSlot(int slot, Project& pj, Project& scratch, SampleLib& lib, int& missing, app::Which which) {
+    const bool left = which == app::Which::Left;
     if (left) dropLeft();   // it may be this one
-    return readWhole(left ? kLeftSlots + slot : slot, pj, scratch, lib, missing);
+    return readWhole(left ? kLeftSlots + slot : slot, pj, scratch, lib, missing, which == app::Which::Before);
 }
 
 Card::Work Card::loadWork(Project& pj, Project& scratch, SampleLib& lib, WorkPlace& at, int& missing) {
@@ -2883,6 +2897,7 @@ bool Card::keepEarlierWork(int which) {
         }
     }
     const app::Left was = left_;
+    gLeftOpened = false;
     starts(to, bytes, nullptr);
     dropLeft();
     ok = left_ != app::Left::Failed;
@@ -2891,6 +2906,7 @@ bool Card::keepEarlierWork(int which) {
     return ok;
 }
 
+bool Card::forgetLeft(int slot) { return deleteSlot(kLeftSlots + slot); }
 // The older file goes first: a power cut between the two leaves the project as it was.
 bool Card::deleteSlot(int slot) {
     if (leftGoes_ && gKeep.slot == slot) dropLeft();

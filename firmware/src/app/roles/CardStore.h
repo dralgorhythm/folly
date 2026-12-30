@@ -15,7 +15,7 @@ class HotSet;
 struct SlotInfo {
     char name[16];
     uint8_t usedPatterns;
-    uint8_t songs;   // always 0; keeps the PROJECT list's layout
+    bool before;   // the save before this one is there too
     uint16_t bpm;
     uint32_t save = 0;   // differs for every save
     bool left = false;
@@ -42,6 +42,9 @@ struct WorkPlace {
 
 // Same: the card had just that already.
 enum class Left : uint8_t { OnItsWay, Kept, Same, Failed };
+
+// Which of a slot's songs: the newest save, that one with changes no save holds (keepLeft), or the save before it.
+enum class Which : uint8_t { Saved, Left, Before };
 
 // Whole: `into` is the song. Failed: it can't be read, and since the read last began (it does again after
 // another song's) `into` was not written. Spoilt: the same, and `into` is nothing.
@@ -70,13 +73,18 @@ class CardStore {
     // Stopped or playing; leftEnds says how it went (`now`: finishes it first). `pj` is copied before this returns,
     // except the song that has just left on its bar line (Transport::song.other): that is read a part a pass until
     // leftCopied(), which reads the rest, or another load. `fresh`: to the slot itself, which is empty.
-    virtual void keepLeft(int slot, const Project& pj, bool fresh) {}
+    // `opened`: it came as one of the slot's saves; if it still is the save before, there is nothing to keep (Same).
+    virtual void keepLeft(int slot, const Project& pj, bool fresh, bool opened) {}
     virtual void leftCopied() {}
     virtual Left leftEnds(bool now) { return Left::Failed; }
     virtual bool hasLeft(int slot, uint32_t save) { return false; }
     virtual const Project* peekLeft(int slot, int& missing) { return nullptr; }
     // How many samples that song names and this card lacks; no sample is read, nor the song checked. 0: can't say too.
     virtual int samplesMissing(int slot, bool left) { return 0; }
+    // The save before the newest. The two take turns, so the next save writes over it.
+    virtual bool slotBefore(int slot, SlotInfo& out) { return false; }
+    virtual const Project* peekBefore(int slot, int& missing) { return nullptr; }
+    virtual bool forgetLeft(int slot) { return true; }   // the song keepLeft put beside it goes
     virtual bool slotHas(int slot, const Project& pj) { return false; }
     // The card is looked through before its first write, a piece a pass. True: not done yet, and a write now would hold
     // the panel until it is.
@@ -89,10 +97,12 @@ class CardStore {
     // does not touch what plays; good until the next read. nullptr: cannot be read. missing: samples this card lacks
     virtual const Project* peekSlot(int slot, int& missing) = 0;
     // The same into the caller's own room, a part a call while More, so that the panel goes on. `first`: gives up one
-    // under way. Nobody else may read or write `into` meanwhile. `left`: peekLeft's.
-    virtual SongRead readSong(int slot, bool left, Project& into, int& missing, bool first) {
+    // under way. Nobody else may read or write `into` meanwhile.
+    virtual SongRead readSong(int slot, Which which, Project& into, int& missing, bool first) {
         busy(Toast::Loading);
-        const Project* song = left ? peekLeft(slot, missing) : peekSlot(slot, missing);
+        const Project* song = which == Which::Left ? peekLeft(slot, missing)
+            : which == Which::Before               ? peekBefore(slot, missing)
+                                                   : peekSlot(slot, missing);
         if (!song) return SongRead::Failed;
         into = *song;
         return SongRead::Whole;

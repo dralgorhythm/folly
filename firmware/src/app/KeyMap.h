@@ -154,7 +154,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Right, How::Tap, Where::Harmony, "the chord after, and past the last the NEXT berth", true, "CHORD ON"},
     {Key::Ok, How::Tap, Where::Any, "nothing, where nothing is there to pick: it says so", true},
     {Key::Ok, How::Shift, Where::Any,
-     "save the song where it lives, a new one in the first empty slot, or on PROJECTS in the slot picked. Over a save it asks",
+     "save the song where it lives, a new one in the first empty slot, or on PROJECTS in the slot picked. Over another song it asks",
      true, "SAVE SONG"},
     {Key::Ok, How::Tap, Where::Step,
      "turn the step held or picked on or off. On a phrase from a MIDI file with chords, take its chords for the Ground",

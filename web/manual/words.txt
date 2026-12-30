@@ -412,6 +412,7 @@ CURSOR: Which letter of the song's name to change. Save a new song first.
 CHARACTER: Changes that letter. Save to keep the new name.
 ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, EXPORT. With KNOBS held it jumps from one of these to the next.
 PACK: Jumps to the next Starter Pack.
+VERSION: `NEWEST`, or the save before it.
 EXPORTS: What to export: the song, once its SONG page has a slot, or one Ground.
 EXPORT: A WAV, stems, or a MIDI file.
 
@@ -898,7 +899,7 @@ EffectsAllTaken: Take one out on a lane it names: {{key:FX}}, {{key:KNOBS}}, {{k
 AmpsTaken: Take one out on a lane it names.
 ShowAgain: It plays by itself until you touch something. Your song waits.
 AgainReplaces: Another song is in that slot. The same keys again replace it.
-AgainSavesOver: The same keys again save over the older one. {{key:UNDO}} cannot bring that back.
+AgainDropsChanges: This tape also has changes you left there. The same keys again drop them.
 SongNoSlot: The new song you left had no slot to go to. {{key:UNDO}} brings it back until you switch off. Then save it over one you can lose.
 WorkNoSlot: The card had a song you never saved, and every slot was taken, so it is gone.
 NoEmptySlot: Turn {{knob:PROJECTS/ROW}} to a song you can lose, and save there.

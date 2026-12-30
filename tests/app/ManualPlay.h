@@ -3594,10 +3594,31 @@ void readProjects() {
     r.hold("KNOBS");
     r.turn("ROW", 1);
     r.letGo("KNOBS");
-    const std::vector<uint8_t> before = r.sv.card[0];
+    std::vector<uint8_t> before = r.sv.card[0];
     r.with("SHIFT", "OK");
     r.is(r.ui->slot() == 0 && r.sv.card[0] == before, "over another song it asks first");
     r.wait(6000);
+    r.at("**Go back to the last save**");
+    {
+        const int slot = 0;
+        r.turn("ROW", slot - r.ui->slot());
+        r.press("OK");
+        r.press("PROJECTS");
+        r.wait(2000);
+        const std::vector<uint8_t> first = r.sv.card[slot];
+        const uint16_t bpm = r.pj->bpm;
+        r.pj->bpm = 77;
+        r.with("SHIFT", "OK");
+        r.is(r.sv.before[slot] == first, "saved again, the tape keeps the save before");
+        r.wait(2000);
+        r.turn("VERSION", -1);
+        r.press("OK");
+        r.is(r.pj->bpm == bpm, "and it opens");
+        r.wait(6000);
+        r.press("UNDO");
+        r.wait(2000);
+        before = r.sv.card[slot];
+    }
     r.at("**Keep both versions**");
     r.press("HOME");
     r.press("PROJECTS");
