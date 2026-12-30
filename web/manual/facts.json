@@ -387,7 +387,7 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Wrong Stop", "line": "You slept past yours. So did the driver.", "plain": "Switchyard never comes home. 98 BPM, E harmonic minor."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Market Day", "line": "Everybody came, and nobody brought a watch.", "plain": "Fireflies, Sandpile, Tombola and Aftershock at once. 104 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Layaway", "line": "Yours again, if you keep paying.", "plain": "PAWNSHOP buys lane 6 and lends it back. 92 BPM, G minor."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "House Lights", "line": "Sing, and the windows come on.", "plain": "Sing on lane 8: VOICE TUNE makes it a choir. 84 BPM, D dorian."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "House Lights", "line": "Sing, and the windows come on.", "plain": "Lane 8, BODY: HEARS to LINE IN, then sing. 84 BPM, D dorian."}
 ],
 "errors": {
   "StopShutsLive": "■ AGAIN SHUTS LIVE",
