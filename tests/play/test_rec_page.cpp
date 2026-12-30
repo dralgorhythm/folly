@@ -212,8 +212,9 @@ int main() {
     for (uint32_t i = 0; i < p.ui->recording().frames; ++i)
         top = std::max<int16_t>(top, (int16_t)abs(p.ui->recording().data[i]));
     const float both = loudest(2);
-    ok(both < 1.01f * (float)top / 32767.0f,
-       "the take sounds alone: " + std::to_string(both) + " of " + std::to_string((float)top / 32767.0f));
+    ok(both < 1.01f * (float)top / 32767.0f * p.ui->recording().whole,
+       "the take sounds alone: " + std::to_string(both) + " of " +
+           std::to_string((float)top / 32767.0f * p.ui->recording().whole));
     p.key(Key::Ok);
     ok(p.pj->sounds[kHeard].mute && p.pj->sounds[p.ui->sel()].engine == core::unit::Sampler,
        "the lane it is of is muted, the lane in hand plays it");
