@@ -2352,6 +2352,10 @@ void Ui::songLoaded(bool asLeft) {
 }
 
 void Ui::cardNews(Toast why) {
+    if (saveWaits_ >= 0 && why == Toast::None) {   // maybe another card, whose slot has another song
+        saveWaits_ = -1;
+        toasts().then({Toast::SongNotSaved, 0, 0, pj_.name}, true);
+    }
     cardSaid_ = why;
     keepFailed_ = false;
     if (why != Toast::None) {
@@ -2413,7 +2417,7 @@ void Ui::takeFailed() {
     keepAgain();   // it has another name now
 }
 
-void Ui::keepWork(uint32_t now) {
+void Ui::keepWork(uint32_t now, bool atOnce) {
     // a recorder waiting for a sound does not count: it may wait all evening
     const bool open = temp_.byHand() || tempPending(tp_.temp) || kitPending(tp_.kit) ||
         recSess_.status().state == REC_TAKING || card_.takeGoes();
@@ -2423,7 +2427,7 @@ void Ui::keepWork(uint32_t now) {
         keepAt_ = now;
         return;
     }
-    if (!keepDue_ || now - keepAt_ < kKeepMs) return;
+    if (!keepDue_ || now - keepAt_ < kKeepMs || (!atOnce && card_.checking())) return;
     keepDue_ = false;
     songs_.knowsTape();
     const Project& song = clean();
@@ -2479,15 +2483,31 @@ void Ui::saveSlot() {
         say(Toast::PickASlotFirst);
         return;
     }
-    int i = slot_;
+    const int i = slot_;
+    if (saveWaits_ == i) return;   // tick says so
+    saveGoes();
     SlotInfo there;
-    songs_.leftEnds(true);   // it may be on its way to this slot
+    const bool waits = card_.checking() && !songs_.coming();   // a song on its way would be the one saved
+    if (!waits) songs_.leftEnds(true);   // it may be on its way to this slot
     cardSlots_.look(i);   // it may not have answered when the card came back
     const bool other = i != undo_.beside.slot || !onItsTape();
     if (cardSlots_.info(i, there) && (other || edited()) &&
         !confirmed(Ask::Save, i, other ? Toast::AgainReplaces : Toast::AgainSavesOver, there.name,
                    other ? kForgetBounceMs : kBounceMs))
         return;
+    saveWaits_ = (int8_t)i;
+    savePicks_ = pick;
+    if (waits) say(Toast::ChecksThenSaves);
+    else saveGoes();
+}
+
+// Saves what plays by now. Call at once before anything that takes the song away, or the slot.
+
+void Ui::saveGoes() {
+    if (saveWaits_ < 0) return;
+    int i = saveWaits_;
+    saveWaits_ = -1;
+    songs_.leftEnds(true);
     writeTake();
     SlotInfo prev;
     const bool had = cardSlots_.info(i, prev);
@@ -2505,14 +2525,15 @@ void Ui::saveSlot() {
     if (tp_.song.loud) pj_.loud = tp_.song.loud;   // it has played long enough, with all its lanes, to know
     while (!card_.saveSlot(i, clean())) {
         const Toast why = cardFailure();
+        const bool there = slot_ == i;
         do ++i;
         while (i < kCardSlots && cardSlots_.has(i));
-        if (!pick || why != Toast::SlotNotOurs || i >= kCardSlots) {
+        if (!savePicks_ || why != Toast::SlotNotOurs || i >= kCardSlots) {
             memcpy(pj_.name, was, sizeof(was));
             say(why);
             return;
         }
-        slot_ = i;
+        if (there) slot_ = i;
     }
     cardSlots_.refresh(i);
     undo_.beside.slot = i;
@@ -2547,6 +2568,7 @@ void Ui::pasteSlot() {
         say(Toast::NoSongCopied);
         return;
     }
+    saveGoes();
     int to = slot_ >= 0 ? slot_ : 0;
     if (cardSlots_.has(to))
         for (to = 0; to < kCardSlots && cardSlots_.has(to);) ++to;
@@ -2608,6 +2630,7 @@ void Ui::deleteSlot() {
         return;
     }
     if (now - deleteAskedAt_ < 400) return;
+    saveGoes();
     card_.busy(Toast::Deleting);
     int missing = 0;
     const Project* copy = deleteUnread_ ? nullptr : card_.peekSlot(i, missing);
@@ -2823,6 +2846,12 @@ void Ui::undoNow(bool again) {
     if (!top) {
         say(again ? Toast::NothingToRedo : Toast::NothingToUndo);
         return;
+    }
+    if (saveWaits_ >= 0 && (top->kind == Undo::Kind::Song || top->kind == Undo::Kind::Delete)) {
+        saveGoes();
+        undo_.ready();
+        top = again ? undo_.next() : undo_.top();
+        if (!top) return;
     }
     const Undo::Tag t = *top;
     if (!again && leavesMade(t)) return;
@@ -3935,6 +3964,10 @@ void Ui::tick() {
     momentsTick(now);
     cablesTick();
     if (!exportSess_.running()) keysRest();
+    if (saveWaits_ >= 0) {
+        if (!card_.checking()) saveGoes();
+        else if (!toasts().toast(now)) say(Toast::ChecksThenSaves);
+    }
     if (!exportSess_.running() && !show_.on) {
         lookUnsaved(now);
         keepWork(now);

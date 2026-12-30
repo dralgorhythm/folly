@@ -2740,6 +2740,92 @@ static void testOtherCardLate(bool same) {
     }
 }
 
+// A SAVE before the card was looked through waits for that, and nothing that takes the song away gets ahead of it.
+static void testSaveWaits(bool playing) {
+    enum { Rests, Loads, Undoes, Deletes, Elsewhere, Twice, Out, Swapped, kWays };
+    for (int way = 0; way < kWays; ++way) {
+        const std::string how = " (way " + std::to_string(way) + (playing ? ", playing)" : ", stopped)");
+        Rig r;
+        makeFactoryProject(5, *r.made);
+        r.sv.saveSlot(4, *r.made);
+        r.ui->refreshCard();
+        bring(r, false, 3);
+        if (playing) {
+            r.play();
+            r.to(2);
+        }
+        change(r);
+        saidIn(r, 1500);
+        const int kept = r.sv.keeps;
+        r.sv.cardChecks = true;
+        const std::vector<uint8_t> was = r.sv.card[3];
+        const auto save = [&](int slot) {
+            if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
+            toRow(*r.ui, slot);
+            for (int k = 0; k < 2; ++k) {   // it asks
+                r.ui->keyDown(Key::Shift);
+                tapKey(r, Key::Ok);
+                r.ui->keyUp(Key::Shift);
+                saidIn(r, 500);
+            }
+        };
+        save(3);
+        ++r.pj->bpm;
+        saidIn(r, 3000);
+        ok(r.sv.card[3] == was && r.ui->saveWaits() && has(r.toast(), "CHECKS CARD"),
+           "it says what it waits for: " + r.toast() + how);
+        ok(r.sv.keeps == kept, "and the kept work holds nobody up either" + how);
+        const auto tempo = [&](int slot) {
+            static Project back;
+            int missing = 0;
+            return r.sv.loadSlot(slot, back, missing) ? back.bpm : 0;
+        };
+        const int now = r.pj->bpm;
+        if (way == Rests) toRow(*r.ui, 7);
+        if (way == Loads) r.load(4);
+        if (way == Undoes)
+            for (int k = 0; k < 2; ++k) tapKey(r, Key::SongK);
+        if (way == Deletes) {
+            toRow(*r.ui, 3);
+            for (int k = 0; k < 2; ++k) {
+                r.ui->keyDown(Key::Clear);
+                tapKey(r, Key::Ok);
+                r.ui->keyUp(Key::Clear);
+                saidIn(r, 500);
+            }
+        }
+        if (way == Elsewhere) save(8);
+        if (way == Twice) save(3);
+        if (way == Out || way == Swapped) {
+            r.sv.pulled = true;
+            r.ui->cardNews(Toast::NoCard);
+            if (way == Out) saidIn(r, 100);
+            r.sv.pulled = false;
+            r.ui->refreshCard();
+            r.ui->cardNews(Toast::None);
+        }
+        if (way == Loads || way == Elsewhere) ok(tempo(3) == now, "what takes its place lets it go first" + how);
+        else if (way == Deletes) ok(r.sv.card[3].empty() && !r.ui->saveWaits(), "deleted, it does not come back" + how);
+        else ok(r.sv.card[3] == was, "it waits on" + how);
+        r.sv.cardChecks = false;
+        saidIn(r, 1500);
+        ok(!r.ui->saveWaits(), "nothing waits" + how);
+        if (way == Out || way == Swapped) {
+            ok(r.sv.card[3] == was && r.ui->edited(), "a card that was out gets nothing unasked" + how);
+            continue;
+        }
+        if (way == Deletes) {
+            ok(r.sv.card[3].empty(), "deleted" + how);
+            continue;
+        }
+        ok(tempo(3) == (way == Undoes ? r.pj->bpm : now), "saved as it is by then" + how);
+        if (way == Rests)
+            ok(r.ui->slot() == 7 && r.ui->rowLoaded(3) && !r.ui->edited(), "PROJECTS stays where it was" + how);
+        if (way == Elsewhere) ok(tempo(8) == now && r.ui->rowLoaded(8), "and the second" + how);
+        if (!playing) ok(way == Loads || r.sv.keeps > kept, "the work is kept" + how);
+    }
+}
+
 static void testSaveOverComing() {
     Rig r;
     onTheTape(r, kNewRow, false);
@@ -2882,6 +2968,30 @@ static void testPlayedWith() {
     saidIn(r, 60000);
     ok(r.sv.playKeeps > 0 && r.sv.workAt.edited && r.sv.workAt.nudged,
        "kept while playing, it is a tape that was played with: " + std::to_string(r.sv.playKeeps));
+}
+
+// It has the memory for minutes: what plays now goes to the card before it, whatever the card does.
+static void testShowUnderCheck() {
+    for (const bool save : {false, true}) {
+        Rig r;
+        bring(r, false, 3);
+        change(r);
+        r.sv.cardChecks = true;
+        if (save) {
+            tapKey(r, Key::File);
+            for (int k = 0; k < 2; ++k) {   // it asks
+                r.ui->keyDown(Key::Shift);
+                tapKey(r, Key::Ok);
+                r.ui->keyUp(Key::Shift);
+                saidIn(r, 500);
+            }
+            ok(r.ui->saveWaits(), "(a save waits)");
+        }
+        const int kept = r.sv.keeps;
+        const auto was = r.sv.card[3];
+        ok(r.ui->startShow() && r.sv.keeps == kept + 1, "the work is kept as a show starts, check or not");
+        ok((r.sv.card[3] != was) == save && r.sv.workAt.edited == !save, "after the save that waited");
+    }
 }
 
 // The show has the player's song in the card's room: the first touch brings it back, whatever the card did.
@@ -3062,9 +3172,11 @@ static void everything() {
     for (const bool past : {false, true})
         for (const bool card : {false, true}) testKitOfTheNewSong(past, card);
     testCardUnderShow();
+    testShowUnderCheck();
     for (const bool playing : {false, true}) testLeftovers(playing);
     testPlayedWith();
     testSaveOverComing();
+    for (const bool playing : {false, true}) testSaveWaits(playing);
     for (const bool same : {false, true}) testOtherCardLate(same);
     for (const bool playing : {false, true})
         for (const bool same : {false, true})

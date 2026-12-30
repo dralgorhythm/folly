@@ -27,9 +27,10 @@ bool Ui::startShow() {
         return false;
     }
 
+    saveGoes();
     const uint32_t now = clock_.nowMs();
     keepAt_ = now - kKeepMs;   // first the player's work goes to the card
-    keepWork(now);
+    keepWork(now, true);
     undo_.finish();
     engine_.quiet();
     show_ = Show{};

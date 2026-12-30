@@ -25,6 +25,7 @@ void SongLoads::load(bool wire) {
         p.say(Toast::TakeIsOpen);
         return;
     }
+    host_.saveGoes();
     otherGoes();
     leftEnds(true);
     SlotInfo si;

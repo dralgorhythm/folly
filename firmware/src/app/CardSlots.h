@@ -20,6 +20,7 @@ class CardSlots {
     }
     // refresh() without asking whether the song was left with changes.
     void look(int i) {
+        if (coming_ == i) return;
         SlotInfo now = info_[i];
         const bool has = ask(i, now);
         if (now.unread) dumb(i);

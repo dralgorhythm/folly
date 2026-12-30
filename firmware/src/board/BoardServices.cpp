@@ -354,6 +354,7 @@ class BoardServices : public app::Services {
     }
     const audio::WaveBanks* waveBanks() override { return cardBanks; }
     void wavesChanged() override { wavesChangedAt(HAL_GetTick()); }
+    bool checking() override { return !gRun && board::card.toCheck(); }   // main.cpp's checkCardPiece goes on with it
     bool slotInfo(int slot, app::SlotInfo& out) override { return board::card.slotInfo(slot, out); }
     bool saveSlot(int slot, const app::Project& pj) override {
         showBusy(app::Toast::Saving);

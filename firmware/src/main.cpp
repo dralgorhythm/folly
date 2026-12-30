@@ -150,12 +150,15 @@ static void takeMemory() {
 #endif
 }
 
+constexpr uint32_t kCheckMs = 12;   // a pass, for a save that waits and nothing playing
 // A piece of the check the first write needs, from the first picture on.
 static void checkCardPiece() {
     if (gRun || board::card.reading()) return;
     static bool going = false;
     const uint32_t t0 = perf::cycles();
-    const bool more = board::card.checkSome();
+    bool more = board::card.checkSome();
+    while (more && ui->saveWaits() && !transport.playing && perf::cycles() - t0 < SystemCoreClock / 1000u * kCheckMs)
+        more = board::card.checkSome();
     if (more || going) gKeep.checkUs += (perf::cycles() - t0) / (SystemCoreClock / 1000000u);
     if (going && !more) gKeep.checkedAtMs = HAL_GetTick();
     going = more;
