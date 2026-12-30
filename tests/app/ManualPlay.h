@@ -1808,10 +1808,14 @@ void readNotes() {
     r.turn("CHORD", 1);
     r.is(!has(r.says("CHORD"), "OFF"), "a chord: " + r.says("CHORD"));
     r.turn("CHORD", -1);
-    r.at("spreads that chord's notes in time");
+    r.at("turns it over");
     r.press("FACE ON");
     r.turn("CHORD", 1);
     r.is(!r.knob("SLIDE"), "a chord takes the knob");
+    r.turn("VOICING", 1);
+    r.is(has(r.says("VOICING"), "1ST INV"), "turned over: " + r.says("VOICING"));
+    r.turn("SPREAD", 1);
+    r.is(has(r.says("SPREAD"), "OPEN"), "opened: " + r.says("SPREAD"));
     r.turn("STRUM", 1);
     r.turn("CHORD", -1);
     r.is(r.knob("SLIDE"), "and gives it back");
