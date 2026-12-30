@@ -243,11 +243,14 @@
     X(Loaded, "@ LOADED") \
     X(LoadedLeft, "@ WITH YOUR CHANGES") \
     X(LoadedSaved, "@ AS SAVED") \
+    X(LoadedBefore, "@: THE LAST SAVE") \
+    X(NoSaveBefore, "NO SAVE BEFORE") \
+    X(SavedName, "SAVED: @") \
+    X(LastSaveIs, "LAST SAVE: ON PROJECTS") \
     X(Resumed, "@ IS BACK") \
     X(OlderSaveLoaded, "OLDER SAVE LOADED") \
     X(SamplesMissing, "SAMPLES MISSING: #") \
     X(SavedToSlot, "SAVED TO SLOT #") \
-    X(OverwroteSlot, "OVERWROTE SLOT #") \
     X(SongNotSaved, "@ NOT SAVED") \
     X(SongLeft, "@ CHANGES KEPT") \
     X(SongKept, "@ KEPT: SLOT #") \
@@ -411,7 +414,7 @@
     X(AmpsTaken, "BOTH AMPS IN USE: @") \
     X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
     X(AgainReplaces, GLYPH_OK " REPLACES @") \
-    X(AgainSavesOver, GLYPH_OK " SAVES OVER @") \
+    X(AgainDropsChanges, GLYPH_OK " DROPS OTHER CHANGES") \
     X(SongNoSlot, "NO EMPTY SLOT: RIGHT S BRINGS BACK @") \
     X(WorkNoSlot, "NO EMPTY SLOT: SONG FROM BEFORE NOT KEPT") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \

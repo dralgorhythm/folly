@@ -27,7 +27,8 @@ class ProjectMode final : public ModeController {
         PhonesLevel,
         PackAt,
         TaughtAt,
-        TaughtKnob
+        TaughtKnob,
+        VersionAt
     };
     static constexpr int kNameLen = (int)sizeof(Project::name) - 1;
     int exportSong() const;   // kRowSong, or a Ground
@@ -47,6 +48,7 @@ class ProjectMode final : public ModeController {
     int sub() const;   // 0 PROJECTS' slots, 1 MIDI, 2 EXPORT
     // the row is the song in memory, so its name can be typed
     bool names() const;
+    const SlotInfo* before() const { return p_.takesBefore() ? &before_ : nullptr; }   // VERSION's, for the tape
     int nameCursor() const { return cur_; }
 
    private:
@@ -63,6 +65,7 @@ class ProjectMode final : public ModeController {
     int firstFree() const;   // after the last song on the card
     Panel& p_;
     int cur_ = 0;
+    SlotInfo before_;   // of Panel::before_
 };
 
 }   // namespace app

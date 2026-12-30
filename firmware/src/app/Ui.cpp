@@ -38,6 +38,7 @@ constexpr uint32_t kTurnLitMs = 600;
 constexpr uint32_t kMapPartMs = 34;
 constexpr uint32_t kPeekMs = 3000;
 constexpr uint32_t kShiftMapMs = 350;
+constexpr uint32_t kSavedMs = 1000;
 constexpr uint32_t kRowRestMs = 200;   // on PROJECTS: a row passed over is not looked into
 constexpr uint32_t kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kForgetBounceMs = 400, kBusyHoldMs = 10000;
 
@@ -1900,6 +1901,8 @@ void Ui::pressKey(Key k) {
     }
     // rolled off C, P or a dot: it would load a song meant to be deleted
     if (k == Key::Ok && !ps.shift && holds_.verbUp && holds_.okAt - holds_.verbUp < feel::kHandOpensMs) return;
+    // the second press of who learned to save twice
+    if (k == Key::Ok && !ps.shift && clock_.nowMs() - savedAt_ < kSavedMs) return;
     if (k == Key::Ok && ask_ == Ask::Save) {
         saveSlot();
         return;
@@ -2491,8 +2494,9 @@ void Ui::saveSlot() {
     if (!waits) songs_.leftEnds(true);   // it may be on its way to this slot
     cardSlots_.look(i);   // it may not have answered when the card came back
     const bool other = i != undo_.beside.slot || !onItsTape();
-    if (cardSlots_.info(i, there) && (other || edited()) &&
-        !confirmed(Ask::Save, i, other ? Toast::AgainReplaces : Toast::AgainSavesOver, there.name,
+    // its own tape keeps the save before, but no third song
+    if (cardSlots_.info(i, there) && (other || songs_.keepsTwo()) &&
+        !confirmed(Ask::Save, i, other ? Toast::AgainReplaces : Toast::AgainDropsChanges, there.name,
                    other ? kForgetBounceMs : kBounceMs))
         return;
     saveWaits_ = (int8_t)i;
@@ -2510,7 +2514,14 @@ void Ui::saveGoes() {
     songs_.leftEnds(true);
     writeTake();
     SlotInfo prev;
-    const bool had = cardSlots_.info(i, prev);
+    const bool had = cardSlots_.info(i, prev), own = had && i == undo_.beside.slot && onItsTape();
+    savedAt_ = clock_.nowMs();
+    before_ = -1;
+    // written again, the save before would be lost for nothing
+    if (own && !edited() && card_.slotHas(i, clean())) {
+        say(Toast::SavedName, pj_.name);
+        return;
+    }
     char was[sizeof(pj_.name)];
     memcpy(was, pj_.name, sizeof(was));
     Str<16> name;
@@ -2541,7 +2552,11 @@ void Ui::saveGoes() {
     undo_.beside.apart = false;
     markSaved();
     undo_.saved(i);
-    say(had ? Toast::OverwroteSlot : Toast::SavedToSlot, i + 1);
+    savedAt_ = clock_.nowMs();
+    say(Toast::SavedName, pj_.name);
+    if (!own || saidBefore_) return;
+    saidBefore_ = true;
+    toasts().then({Toast::LastSaveIs});
 }
 
 void Ui::copySlot() {

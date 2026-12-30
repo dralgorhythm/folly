@@ -357,6 +357,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     }
     void takeFailed();   // the last one kept did not reach the card
     void cardNews(Toast why);
+    const SlotInfo* saveBefore() const { return projectMode_.before(); }
     bool saveWaits() const { return saveWaits_ >= 0; }
     int slot() const { return slot_; }
     int nameCursor() const { return projectMode_.names() ? projectMode_.nameCursor() : -1; }
@@ -999,6 +1000,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool unsaved_ = false, unsavedDue_ = false;
     void keepWork(uint32_t now);
     bool keepDue_ = false, keepFailed_ = false;
+    bool saidBefore_ = false;   // where the save before is
+    uint32_t savedAt_ = 0u - 60000;
     int8_t saveWaits_ = -1;   // the slot a save goes to once the card has been checked; -1: none
     bool savePicks_ = false;   // it was the first free one, not picked: another will do
     Toast cardSaid_ = kNoToast;

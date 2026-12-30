@@ -257,9 +257,11 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             p.has = ui.slotInfo(i, si);
             p.left = p.has && si.left;
             p.missing = p.has ? si.missing : 0;
+            const SlotInfo* const before = i == ui.slot() ? ui.saveBefore() : nullptr;
+            if (before) si = *before;
             p.kind.add("SLOT ").num(i + 1);
             if (p.has) {
-                p.name.add(ui.rowLoaded(i) ? ui.project().name : si.name);
+                p.name.add(ui.rowLoaded(i) && !before ? ui.project().name : si.name);
                 p.line.num(si.usedPatterns)
                     .add(si.usedPatterns == 1 ? " Ground" : " Grounds")
                     .add(GLYPH_DOT)
@@ -301,7 +303,8 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         cv.text(F::kDisplay600_16, x + w - w / 2, kTapeY - 4, s, kDark, Align::Center, kLs06);
     };
     // a song left with changes: the next load brings it with them, and the one after as it was saved
-    if (loaded || cur.left) {
+    if (ui.saveBefore()) sticker(kTapeX + kTapeW + 10, true, "LAST SAVE", false);
+    else if (loaded || cur.left) {
         const bool warn = !loaded || ui.unsaved();
         const char* tag = !loaded ? "NOT SAVED"
             : ui.unsaved()        ? "LOADED" GLYPH_DOT "NOT SAVED"
@@ -309,7 +312,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
                                   : "LOADED";
         sticker(kTapeX + kTapeW + 10, true, tag, warn);
     }
-    if (cur.missing) {
+    if (cur.missing && !ui.saveBefore()) {
         Text t;
         t.num(cur.missing).add(cur.missing == 1 ? " SAMPLE MISSING" : " SAMPLES MISSING");
         sticker(kTapeX - 10, false, t.c_str(), true);

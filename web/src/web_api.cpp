@@ -329,6 +329,11 @@ struct WebServices : HostServices {
         snprintf(n, sizeof(n), "LEFT%02d", slot);
         return n;
     }
+    static std::string beforeFile(int slot) {
+        char n[8];
+        snprintf(n, sizeof(n), "PREV%02d", slot);
+        return n;
+    }
     static std::string takeFile(int n) {
         char f[12];
         snprintf(f, sizeof(f), "REC/%04d", n);
@@ -344,6 +349,7 @@ struct WebServices : HostServices {
         if (!HostServices::saveSlot(slot, pj)) return false;
         changed.insert(songFile(slot));
         changed.insert(leftFile(slot));
+        changed.insert(beforeFile(slot));
         return true;
     }
     void storeLeft() override {
@@ -355,6 +361,7 @@ struct WebServices : HostServices {
     bool deleteSlot(int slot) override {
         if (unreadable(slot) || !HostServices::deleteSlot(slot)) return false;
         changed.insert(songFile(slot));
+        changed.insert(beforeFile(slot));
         return true;
     }
     bool keepWork(const Project& pj, const WorkPlace& at) override {
@@ -860,7 +867,7 @@ EMSCRIPTEN_KEEPALIVE int wb_kit_alts(const uint8_t* text, int n) {
 }
 
 // The page takes every file that changed, and must give them all back at the next start, after the release's samples
-// and kits and before wb_presets_ready, in this order: REC, PRS, KIT, the texts, SONG, LEFT, WORK; then wb_keep_open.
+// and kits and before wb_presets_ready, in this order: REC, PRS, KIT, the texts, SONG, LEFT, PREV, WORK; then wb_keep_open.
 static std::string gKeptName;
 static std::vector<uint8_t> gKept;
 // wb_kept_next: the next file that changed, or null; wb_kept_data and wb_kept_size are its bytes, none when it was
@@ -880,6 +887,7 @@ EMSCRIPTEN_KEEPALIVE const char* wb_kept_next() {
     const std::string kind = gKeptName.substr(0, 4), rest = gKeptName.size() > 4 ? gKeptName.substr(4) : "";
     if (kind == "SONG") gKept = sv.card[atoi(rest.c_str())];
     else if (kind == "LEFT") gKept = sv.left[atoi(rest.c_str())];
+    else if (kind == "PREV") gKept = sv.before[atoi(rest.c_str())];
     else if (kind == "WORK") {   // the slot it came from and whether it was edited since, then the song
         gKept = {(uint8_t)sv.workAt.slot, (uint8_t)((uint16_t)sv.workAt.slot >> 8), sv.workAt.bits(), 0};
         gKept.insert(gKept.end(), sv.work.begin(), sv.work.end());
@@ -920,6 +928,12 @@ EMSCRIPTEN_KEEPALIVE int wb_keep_give(const char* file, const uint8_t* data, int
         const int slot = atoi(rest.c_str());
         if (slot < 0 || slot >= kCardSlots) return 0;
         sv.left[slot].assign(data, data + n);
+        return 1;
+    }
+    if (kind == "PREV") {
+        const int slot = atoi(rest.c_str());
+        if (slot < 0 || slot >= kCardSlots) return 0;
+        sv.before[slot].assign(data, data + n);
         return 1;
     }
     if (kind == "WORK") {

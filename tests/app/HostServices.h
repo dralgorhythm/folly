@@ -260,6 +260,7 @@ class HostServices : public app::Services {
         if (!app::readHeader(src, h)) return false;
         app::headerInfo(h, out);
         out.save = saveOf(slot);
+        out.before = !before[slot].empty();
         return true;
     }
     bool cardChecks = false;   // the card is still looked through
@@ -272,9 +273,27 @@ class HostServices : public app::Services {
         const HeapOpen own;
         MemSink sink;
         if (!app::writeProject(pj, sink, lib)) return false;
-        if (!card[slot].empty()) left[slot].clear();   // what the save before was left with is nobody's
+        if (!card[slot].empty()) {
+            left[slot].clear();   // what the save before was left with is nobody's
+            before[slot] = card[slot];
+        }
         card[slot] = sink.bytes;
         return true;
+    }
+    std::vector<uint8_t> before[app::kCardSlots];
+    bool slotBefore(int slot, app::SlotInfo& out) override {
+        app::ProjectHeader h;
+        MemSource src(before[slot]);
+        if (pulled || !app::readHeader(src, h)) return false;
+        app::headerInfo(h, out);
+        return true;
+    }
+    const app::Project* peekBefore(int slot, int& missing) override {
+        if (pulled || readFails || before[slot].empty()) return nullptr;
+        const HeapOpen own;
+        MemSource src(before[slot]);
+        packRest();
+        return app::readProject(src, scratch, scratch, lib, &missing) ? &scratch : nullptr;
     }
     // Beside its slot: four bytes for the save a changed song was made from, then the song (Card::beginLeft). leftLate
     // holds it up
@@ -454,9 +473,10 @@ class HostServices : public app::Services {
     inline static int songParts = 0;
     app::ProjectReader songReader;
     int songCalls = 0;   // of the song under way
-    app::SongRead readSong(int slot, bool ofLeft, app::Project& into, int& missing, bool first) override {
-        if (!songParts) return CardStore::readSong(slot, ofLeft, into, missing, first);
+    app::SongRead readSong(int slot, app::Which which, app::Project& into, int& missing, bool first) override {
+        if (!songParts) return CardStore::readSong(slot, which, into, missing, first);
         const HeapOpen own;
+        const bool ofLeft = which == app::Which::Left;
         if (first) {
             songReader = app::ProjectReader();
             songCalls = 0;
@@ -464,8 +484,8 @@ class HostServices : public app::Services {
         ++songCalls;
         const auto failed = [&] { return songReader.at() ? app::SongRead::Spoilt : app::SongRead::Failed; };
         if (pulled || readFails || (ofLeft && !hasLeft(slot, saveOf(slot)))) return failed();
-        const std::vector<uint8_t> bytes(ofLeft ? left[slot].begin() + 4 : card[slot].begin(),
-                                         ofLeft ? left[slot].end() : card[slot].end());
+        const std::vector<uint8_t>& of = ofLeft ? left[slot] : which == app::Which::Before ? before[slot] : card[slot];
+        const std::vector<uint8_t> bytes(of.begin() + (ofLeft ? 4 : 0), of.end());
         MemSource src(bytes);
         src.pos = songReader.at();
         for (int k = 0; k < songParts; ++k) {
@@ -525,6 +545,7 @@ class HostServices : public app::Services {
     bool deleteSlot(int slot) override {
         if (deleteFails || pulled) return false;
         card[slot].clear();
+        before[slot].clear();
         return true;
     }
     int activeVoices(int part) override { return active[part]; }

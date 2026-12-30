@@ -86,6 +86,7 @@ void ProjectMode::bindings(Bind b[8]) const {
     if (!exportRow()) {
         setBind(b, 0, NameAt);
         setBind(b, 1, NameChar);
+        if (p_.slot_ >= 0) setBind(b, 2, VersionAt);
     }
     setBind(b, 4, CardSlot);
     if (exportRow()) {
@@ -114,6 +115,17 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             static const char* const kKinds[kExportKinds] = {"WAV", "STEMS", "MIDI FILE"};
             c.label.add("EXPORT");
             c.value.add(kKinds[p_.exportSession().kind()]);
+            return true;
+        }
+        case VersionAt: {
+            SlotInfo si;
+            c.label.add("VERSION");
+            const bool has = p_.cardSlots().info(p_.slot_, si);
+            if (!has) c.value.ch('-');
+            else if (!si.before) c.value.add("ONLY SAVE");
+            else c.value.add(p_.takesBefore() ? "LAST SAVE" : "NEWEST");
+            c.dis = !has || !si.before;
+            if (c.dis) c.why = has ? Toast::NoSaveBefore : Toast::SlotEmpty;
             return true;
         }
         case NameAt:
@@ -277,6 +289,10 @@ bool ProjectMode::apply(const Bind& bd, int d) {
                 p_.slot_ = sg > 0 ? kCardSlots : clampi(firstFree(), 0, kCardSlots - 1);
             else p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots);
             return true;
+        case VersionAt:
+            // left: back in time
+            p_.before_ = (int8_t)(sg < 0 && p_.card().slotBefore(p_.slot_, before_) ? p_.slot_ : -1);
+            return true;
         case PackAt: {   // from the rows above, the first pack; from below, the last
             const int at = starter() >= 0 ? packOf(starter()).pack : p_.slot_ < kNewRow ? -1 : kStarterPackCount;
             const int to = at + sg;
@@ -322,6 +338,11 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             value = exportSong();
             lo = p_.project().rowLen ? kRowSong : 0;
             hi = kGrounds - 1;
+            return true;
+        case VersionAt:
+            value = p_.takesBefore() ? 0 : 1;
+            lo = 0;
+            hi = 1;
             return true;
         case PackAt:
             if (starter() < 0) return false;

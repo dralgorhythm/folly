@@ -73,7 +73,12 @@ class SongLoads {
 
    private:
     enum : uint8_t { Load, ByUndo, ByRedo };
-    enum class Face : uint8_t { Only, AsLeft, AsSaved };   // which of a slot's two songs came; the changed one first
+    // Which of a slot's songs came: the changed one first. AsBefore: picked, the save before.
+    enum class Face : uint8_t { Only, AsLeft, AsSaved, AsBefore };
+    static bool changed(Face f) { return f == Face::AsLeft || f == Face::AsBefore; }   // the newest save is another
+    static Which which(Face f) {
+        return f == Face::AsLeft ? Which::Left : f == Face::AsBefore ? Which::Before : Which::Saved;
+    }
     struct Next {
         bool on = false, posted = false;
         bool reading = false;   // the second project is not a song yet

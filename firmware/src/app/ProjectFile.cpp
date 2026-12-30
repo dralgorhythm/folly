@@ -1497,7 +1497,7 @@ void headerInfo(const FileHeader& h, SlotInfo& out) {
     memcpy(out.name, h.name, sizeof(out.name));
     out.name[sizeof(out.name) - 1] = 0;
     out.usedPatterns = h.grounds;
-    out.songs = 0;
+    out.before = false;
     out.bpm = h.bpm;
 }
 
