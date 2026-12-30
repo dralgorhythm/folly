@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <list>
 #include <memory>
 #include <string>
 #include <vector>
@@ -33,6 +34,7 @@
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
 #include "app/Slicer.h"
+#include "audio/Hearing.h"
 #include "audio/Instrument.h"
 #include "core/Crc32.h"
 
@@ -44,7 +46,7 @@ struct Release {
     const char* name;
     uint32_t bytes;   // of all its files, by name
 };
-constexpr Release kReleases[] = {{"1.0", 0x740a7702u}};
+constexpr Release kReleases[] = {{"1.0", 0x740a7702u}, {"1.1", 0xbecb4292u}, {"1.2", 0x3ea0c971u}};
 constexpr double kApart = 0.3;   // dB
 constexpr double kDeep = 35.0;   // dB under the loudest band of its half second: what is further down is not compared
 constexpr double kQuiet = -65.0, kFloor = -90.0;
@@ -123,8 +125,40 @@ struct Card {
         it.rate = kTakeRate;
         lib.sortedEnd = ++lib.count;
         kits.init(room.data(), (int)room.size());
+        static std::list<std::string> paths;
+        lib.pathRoom = [](int n) { return n > 0 ? paths.emplace_back((size_t)n, 0).data() : nullptr; };
+    }
+    // The files a song or a kit names and this card lacks: here after all, each a copy of the recording, or gone again.
+    // Returns how many.
+    int others(bool here) {
+        int n = 0;
+        for (int i = 0; i < lib.count; ++i) {
+            SampleItem& it = lib.items[i];
+            if (!it.path || !strcmp(it.path, "REC/REC0001.wav")) continue;
+            it.data = here ? take.data() : nullptr;
+            it.length = here ? kTakeFrames : 0;
+            it.rate = here ? kTakeRate : 0;
+            ++n;
+        }
+        return n;
     }
 };
+
+// What is plugged into LINE IN, the codec's words, left then right: a voice that sings a new note each half second, 40
+// cents flat, and a tick on each quarter of one, high and low by turns. The two sides differ, for INPUT.
+void lineIn(uint32_t at, uint32_t* rx, int frames) {
+    constexpr int kHalf = 22050, kNotes[] = {0, 3, 7, 5, 10, 7, 2, -2};
+    for (int i = 0; i < frames; ++i, ++at) {
+        const double t = (double)(at % kHalf) / 44100, tick = (double)(at % (kHalf / 2)) / 44100;
+        const double hz = 196 * pow(2.0, (kNotes[at / kHalf % 8] - 0.4) / 12);
+        double voice = 0;
+        for (int k = 1; k <= 8; ++k) voice += sin(2 * M_PI * k * hz * t) / k;
+        voice *= 0.16 * std::min(1.0, t * 50) * exp(-3 * t);
+        const double hit = 0.3 * exp(-60 * tick) * sin(2 * M_PI * (at / (kHalf / 2) % 2 ? 2600 : 110) * tick);
+        rx[2 * i] = (uint32_t)(int32_t)(2147483647.0 * (voice + 0.2 * hit));
+        rx[2 * i + 1] = (uint32_t)(int32_t)(2147483647.0 * (0.2 * voice + hit));
+    }
+}
 
 // Values that neither the notes nor the sound tell: by their place, which never changes
 struct Unheard {
@@ -140,7 +174,8 @@ constexpr Unheard kUnheard[] = {
 };
 
 // ---- what a song says of itself: what neither its notes nor its sound would show
-Lines facts(const Project& pj, const Card& card) {
+// What 1.0 had not is said only where a song uses it: a released folder's answers stay as they are.
+Lines facts(const Project& pj, const Card& card, int missing) {
     Lines out;
     out.push_back(say("song \"%s\" bpm %d swing %d key %d scale %d master %d loud %d temp %d %d kit %d mints %d",
                       pj.name, pj.bpm, pj.swing, pj.key, pj.scale, pj.master, pj.loud, pj.tempRelease, pj.tempLand,
@@ -148,6 +183,9 @@ Lines facts(const Project& pj, const Card& card) {
     const FxSettings& fx = pj.fx;
     out.push_back(say("mix delay tone %d chorus tone %d return %d fades %d %d", fx.delay[3], fx.chorus[5], fx.chorus[7],
                       pj.mixMovers[0].fade, pj.mixMovers[1].fade));
+    if (pj.hears || pj.lineGain || pj.lineSide)
+        out.push_back(say("hears %d gain %d input %d", pj.hears, pj.lineGain, pj.lineSide));
+    if (missing) out.push_back(say("samples missing %d", missing));
     std::string hand = "hand";
     for (const uint16_t id : pj.hand) hand += say(" %d", id);
     out.push_back(hand);
@@ -159,6 +197,7 @@ Lines facts(const Project& pj, const Card& card) {
                 s.out.plays, s.out.patch);
         if (core::playsSample(s.engine) && s.params[0] >= 0 && s.params[0] < card.lib.count)
             t += say(" sample %s", card.lib.items[s.params[0]].name);
+        if (s.slots.choke) t += say(" choke %d", s.slots.choke);
         for (const Unheard& u : kUnheard) {
             const int16_t* v = u.unit == s.engine ? s.params : nullptr;
             for (const auto& r : s.slots.rec)
@@ -171,7 +210,8 @@ Lines facts(const Project& pj, const Card& card) {
         const RowSlot& r = pj.row[i];
         const char* own = rowKitName(pj, r.kit);
         out.push_back(say("slot %d ground %d times %d kit %s", i + 1, r.ground, r.times,
-                          own ? own : std::to_string(r.kit).c_str()));
+                          own ? own : std::to_string(r.kit).c_str()) +
+                      (r.move ? say(" move %d", r.move) : ""));
     }
     out.push_back(say("row loop %d events %d moves %d", pj.rowLoop, pj.nRowEvents, pj.moves.n));
     for (int g = 0; g < kGrounds; ++g) {
@@ -290,16 +330,31 @@ Levels levelsOf(const std::vector<float>& lr) {
     return out;
 }
 
+bool playsLive(const Project& pj, int lane) { return pj.sounds[lane].engine == core::unit::Live; }
+// The lane that PAWNSHOP buys from to play this one, or -1
+int soldBy(const Ground& g, const LaneHead& h) {
+    const WorldSetup& w = g.worlds[h.world];
+    return h.over && w.type == core::unit::Pawnshop && w.hear < kLanes ? w.hear : -1;
+}
 // One lane as it is in the song, or all of them (-1). What it listens to plays on, unheard; the rest is muted.
 Levels soundOf(const Project& from, int part, int lane, Card& card) {
     static Kit staged, home;
     const auto pj = std::make_unique<Project>(from);
+    bool live = false, tapped = false;
+    for (int l = 0; l < kLanes; ++l) live = live || playsLive(from, l);
     if (lane >= 0) {
         uint32_t on = 1u << lane | 1u << duckSource(from);
         for (const Mover& m : from.sounds[lane].movers)
             if (fromLane(m.source) >= 0) on |= 1u << fromLane(m.source);
-        for (int l = 0; l < kLanes; ++l)
+        for (const Ground& g : from.grounds)
+            if (soldBy(g, g.lanes[lane]) >= 0) on |= 1u << soldBy(g, g.lanes[lane]);
+        for (int l = 0; l < kLanes; ++l) tapped = tapped || (from.hears && on >> l & 1 && playsLive(from, l));
+        if (tapped) on |= 1u << (from.hears - 1);
+        for (int l = 0; l < kLanes; ++l) {
             if (!(on >> l & 1)) pj->sounds[l].mute = 1;
+            // a stem has no lane to tap: the others are turned down
+            else if (tapped && l != lane) pj->sounds[l].colour[engines::colour::LEVEL] = -600;
+        }
     }
     const auto tp = std::make_unique<Transport>();
     tp->kit.staged = &staged;
@@ -308,8 +363,21 @@ Levels soundOf(const Project& from, int part, int lane, Card& card) {
     const auto inst = std::make_unique<audio::Instrument>();
     inst->init(kRate, *pj, *tp, card.lib);
     inst->setAutoDegrade(false);
-    inst->setRendering(true);
-    inst->setOnlyLane(lane);
+    inst->setRendering(!live);   // an export has no LIVE
+    inst->setOnlyLane(tapped ? -1 : lane);
+    // as the hosts do it (audio/Turn.h)
+    static std::vector<int16_t> own(audio::Strip::kOwn), ring((size_t)(20 * kRate));
+    const auto hearing = std::make_unique<audio::Hearing>();
+    const auto line = std::make_unique<audio::LineIn>();
+    if (live) {
+        hearing->init(own.data(), (uint32_t)kRate);
+        hearing->strip.lend(ring.data(), (uint32_t)ring.size());
+        hearing->listen(from.hears ? audio::Hearing::Lane : audio::Hearing::Line,
+                        (audio::Hearing::Channel)from.lineSide);
+        line->want(audio::LineIn::Strip, true);
+        inst->hearLane(inst->hears());
+        inst->setStrip(&hearing->strip);
+    }
     double frames;
     if (part == kRowSong) {
         tp->songPlaying = 1;
@@ -328,8 +396,15 @@ Levels soundOf(const Project& from, int part, int lane, Card& card) {
         float l[kBlock], r[kBlock];
         songKitStage(*pj, *tp);
         inst->watch();
+        if (live && !from.hears) {
+            uint32_t rx[2 * kBlock];
+            lineIn((uint32_t)(lr.size() / 2), rx, kBlock);
+            line->block(rx, kBlock);
+            hearing->block(*line, nullptr, kBlock, inst->barNow(kBlock), 0);
+        }
         inst->beginBlock();
         inst->render(l, r, kBlock);
+        if (live && from.hears) hearing->block(*line, inst->heardLane(), kBlock, inst->barNow(kBlock), 0);
         for (int i = 0; i < kBlock; ++i) {
             lr.push_back(l[i]);
             lr.push_back(r[i]);
@@ -374,11 +449,10 @@ std::string apart(const Levels& was, const Levels& now) {
 }
 
 // ---- a release's folder
-bool openSong(const Bytes& file, Project& out, SampleLib& lib) {
+bool openSong(const Bytes& file, Project& out, SampleLib& lib, int& missing) {
     static Project scratch;
     Memory src(file);
-    int missing = 0;
-    return readProject(src, scratch, out, &lib, &missing) && !missing;
+    return readProject(src, scratch, out, &lib, &missing);
 }
 // The first of its songs, with the player's sound on lane 1
 bool withPreset(Project& pj, int id) {
@@ -422,13 +496,19 @@ std::vector<Answers> answersOf(const std::string& dir, Card& card) {
     bool any = false;
     for (const std::string& f : files) {
         if (!ends(f, ".DBP")) continue;
-        const bool good = openSong(fileAt(dir + "/" + f), pj, card.lib);
+        int missing = 0;
+        const bool good = openSong(fileAt(dir + "/" + f), pj, card.lib, missing);
         ok(good, f + " opens");
         if (!good) continue;
         if (!any) first = pj;
         any = true;
-        Answers a{f, facts(pj, card)};
+        Answers a{f, facts(pj, card, missing)};
         play(a, pj);
+        if (missing) {   // silent so far. Its files back on the card, the song plays them
+            a.lines.push_back(say("files back %d", card.others(true)));
+            play(a, pj);
+            card.others(false);
+        }
         out.push_back(a);
     }
     setSampleLib(&card.lib);

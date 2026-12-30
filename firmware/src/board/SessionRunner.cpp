@@ -206,6 +206,26 @@ static CableCount::Bytes midiBytes() {   // of one moment: read again if a byte 
     } else if (gS->parts.started()) f.begin(gS->parts.at(), now);
     else if (!gS->parts.done() && f.step(*project, *samples, ui->saveWaits(), now)) gS->parts.cut();
 }
+// Each limit the part that is over has, beside what was measured, and a verdict to look for: `ok` or `OVER`. It
+// overwrites the part's line in the buffer.
+[[gnu::noinline]] static void limitLine() {
+    char(&t)[sizeof(gS->partLine)] = gS->partLine;
+    const uint32_t late = audioEngine.late.count - gS->viewLate;
+    bool ok = !late;
+    int n = snprintf(t, sizeof(t), "limit %s:", gS->parts.name());
+    const int bare = n;
+#if DBOY_BOARD_SESSION
+    if (const uint32_t most = gS->parts.mostHoldUs()) {
+        const uint32_t held = board::longestHold.cycles / (SystemCoreClock / 1000000u);
+        ok = ok && held <= most;
+        n += snprintf(t + n, sizeof(t) - n, " hold_us=%lu/%lu", (unsigned long)held, (unsigned long)most);
+    }
+#endif
+    if (plays<SessionParts::Files>()) n += gS->files.limits(t + n, sizeof(t) - n, ok);
+    if (n == bare) return;
+    n += snprintf(t + n, sizeof(t) - n, " late_blocks=%lu/0 %s\r\n", (unsigned long)late, ok ? "ok" : "OVER");
+    writeDiag(t, (size_t)n);
+}
 bool sessionChecks() {
     return kBoardSessions && gRun && plays<SessionParts::Files>() && gS && gS->files.checksInPieces();
 }
@@ -474,6 +494,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         if (over) partLine(now, "part", gS->parts.name(), ":");
         if (over && cabled) cableLine();
         if (plays<SessionParts::Files>()) filesPart(now, over);
+        if (over) limitLine();
         if (gS->parts.started()) {
             if (plays<SessionParts::Slots>()) layPartSlots();
             partOpens(now);

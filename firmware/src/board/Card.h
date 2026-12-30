@@ -26,6 +26,11 @@
 // repaired or formatted. A save completes, read back, or leaves the previous version: docs/STORAGE.md.
 namespace board {
 
+// What a card's run times of the panel's own work with the card (board/CardTimes.h): telling a song's details, a piece
+// of a copy, one more song asked, a delete, a packed song written and read back, a song file looked at or a part of it
+// read.
+enum class CardCall : uint8_t { Tells, Copies, Asks, Drops, Writes, Opens, Count };
+
 class Card {
    public:
     bool mount();   // at start-up, once. false: no card, or not readable
@@ -232,8 +237,13 @@ class Card {
     struct IoStats {
         uint32_t checks = 0, checkMsLast = 0, checkMsMax = 0, wavs = 0, wavFrames = 0, wavMs = 0;
         uint32_t checkReads = 0, checkSectors = 0, checkFolders = 0, checkFiles = 0;   // the last check's
+        struct Call {
+            uint32_t n = 0, mostUs = 0;
+        } calls[(int)CardCall::Count];   // since callsAnew()
     };
     static const IoStats& io();
+    static void callsAnew();
+    static void called(CardCall c, uint32_t us);
 
    private:
     void allocate();

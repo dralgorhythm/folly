@@ -1,11 +1,16 @@
 // A board session that runs by itself (board/Session.h), walked on the host panel.
 #include "board/CardTimes.h"
+#include "board/Cards.h"
 #include "board/Session.h"
 #include "board/SessionParts.h"
 #include "board/SessionViews.h"
 
+#include <math.h>
+
 #include <algorithm>
+#include <deque>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -13,6 +18,8 @@
 #include "app/ScreenStates.h"
 #include "app/ProjectFile.h"
 #include "app/SongNames.h"
+#include "audio/Instrument.h"
+#include "engines/Amp.h"
 #include "engines/Fm.h"
 #include "engines/Modal.h"
 #include "engines/String.h"
@@ -201,6 +208,246 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     return out;
 }
 
+// What stays on the card from run to run, and from one play of the card's table to the next.
+struct Slots {
+    std::vector<uint8_t> card[kCardSlots], before[kCardSlots], left[kCardSlots];
+    Kit kitRoom[cap::kKitBank];
+    KitBank kits;
+    Slots() { kits.init(kitRoom, cap::kKitBank); }
+    void into(HostServices& sv) const {
+        std::copy(std::begin(card), std::end(card), sv.card);
+        std::copy(std::begin(before), std::end(before), sv.before);
+        std::copy(std::begin(left), std::end(left), sv.left);
+        sv.kitBank = kits;
+        sv.hasKits = true;
+    }
+    void from(const HostServices& sv) {
+        std::copy(std::begin(sv.card), std::end(sv.card), card);
+        std::copy(std::begin(sv.before), std::end(sv.before), before);
+        std::copy(std::begin(sv.left), std::end(sv.left), left);
+        kits = sv.kitBank;
+    }
+    int full() const {
+        return (int)std::count_if(std::begin(card), std::end(card), [](const auto& c) { return !c.empty(); });
+    }
+};
+
+// A part of a card's run, as it ended.
+struct Ended {
+    std::string name, said, song;
+    bool waited = false, done = true;   // a save waited for the card's check; what the part times took place
+    uint32_t ms = 0;
+    int trials = 0, told = 0;
+};
+// A run of the card on the panel, with the part of board/CardTimes.h that the hands meet: its files, the check that a
+// save waits for, and the end of what it waits for. The files themselves: tests/storage/test_card.cpp.
+static std::vector<Ended> playRun(board::PartTour::Kind kind, int first, bool kept, Slots& slots) {
+    using board::CardTimes;
+    Rig r;
+    if (!kept) makeDemo(*r.pj);
+    slots.into(r.sv);
+    r.sv.canKeepPlaying = kept;
+    static std::deque<std::string> room;
+    static std::deque<std::string> paths;
+    fillCard(*r.lib, paths, 400, false);
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 ? room.emplace_back((size_t)bytes, 0).data() : nullptr; };
+    r.sv.lib = r.lib;
+    setSampleLib(r.lib);
+    static HostServices* card;
+    card = &r.sv;
+    r.lib->onCard = [](const char* path) {
+        for (const std::string& f : card->moreFiles)
+            if (!strcasecmp(f.c_str(), path + (*path == '/'))) return true;
+        return false;
+    };
+    static Project other;
+    r.tp.song.other = &other;
+    static Kit home, staged;
+    r.tp.songKit.home = &home;
+    r.tp.kit.staged = &staged;
+    r.ui->startedOn({kDemoRow, 0});
+    r.sv.now += 5000;
+    r.ui->tick();
+    r.play(400);
+
+    const auto inFolder = [](const char* rest) { return std::string(CardTimes::kFolder) + "/" + rest; };
+    const auto there = [&](const std::string& path) {
+        return std::count(r.sv.moreFiles.begin(), r.sv.moreFiles.end(), path) != 0;
+    };
+    const auto own = [&] {
+        int n = 0;
+        for (const Sound& s : r.pj->sounds) {
+            const char* const path = s.engine == core::unit::Sampler ? r.lib->items[s.params[0]].path : nullptr;
+            n += path && !strncmp(path, "_TIMES/", 7);
+        }
+        return n;
+    };
+    board::PartTour t(kind, first);
+    std::vector<Ended> out;
+    Ended e;
+    uint32_t from = 0, over = 0;
+    for (int i = 0; i < 3000000 && !t.done(); ++i) {
+        if (r.tp.playing) r.play(8);
+        else {
+            r.sv.now += 21;
+            r.ui->tick();
+        }
+        const uint32_t ms = r.sv.now - from;
+        const auto has = [&](const char* w) { return kind == board::PartTour::Files && e.name.find(w) != e.name.npos; };
+        // CardTimes ends these; the two that only read take a while here too
+        bool ends = has("ROWS'") || has("WHO PLAYS") || has("NAMES READ") ? ms > 6000 : has("MADE") || has("AWAY");
+        bool waits = false;   // for the panel's hands
+        if (has("SAVE UNDER")) {
+            r.sv.cardChecks = ms < 5300;
+            e.waited |= r.ui->saveWaits();
+            waits = !e.waited || r.ui->saveWaits();
+        } else r.sv.cardChecks = false;
+        if (has("LARGE FILES MADE"))
+            for (const char* f : {"TO/", CardTimes::kLarge, CardTimes::kOwnWav[0], CardTimes::kOwnWav[1]})
+                if (!there(inFolder(f))) r.sv.moreFiles.push_back(inFolder(f));
+        if (has("FILE MOVED"))
+            waits = !there(std::string(CardTimes::kTo) + "/" + CardTimes::kLarge) || there(inFolder(CardTimes::kLarge));
+        if (has("SONG PACKED")) waits = !there(CardTimes::kPacked) || r.ui->exporting();
+        if (has("PACK OPENED")) waits = strcmp(r.pj->name, CardTimes::kFolder) || own() != CardTimes::kOwn;
+        if (has("PACK TAKEN AWAY")) {
+            r.sv.moreFiles.clear();
+            r.sv.songFiles.clear();
+        }
+        const bool hands = has("SAVE UNDER") || has("FILE MOVED") || has("SONG PACKED") || has("PACK OPENED");
+        if (hands && waits && ms > 40000) e.done = false;
+        if (hands && !waits && !over) over = r.sv.now;
+        if (hands) ends = !e.done || (over && r.sv.now - over > 3000);   // CardTimes' kAfterMs
+        if (t.at() >= 0 && ends) t.cut();
+        const bool ended = t.step(*r.ui, *r.pj, r.tp, r.sv.now);
+        r.ui->midiKnobs();
+        r.ui->settle();
+        if (t.started()) {
+            e = Ended{t.name()};
+            from = r.sv.now;
+            over = 0;
+            r.sv.trials.clear();
+            r.sv.tells.clear();
+        }
+        if (const char* w = r.ui->toast())
+            if (e.said.find(w) == std::string::npos) e.said += std::string(w) + "; ";
+        if (!ended) continue;
+        e.song = r.pj->name;
+        e.ms = r.sv.now - from;
+        std::set<int> tried;
+        for (const auto& x : r.sv.trials) tried.insert(x.sample);
+        e.trials = (int)tried.size();
+        e.told = (int)r.sv.tells.size();
+        out.push_back(e);
+    }
+    check(t.done() && (int)out.size() == board::PartTour::count(kind), "every part of the run ends");
+    slots.from(r.sv);
+    setSampleLib(nullptr);
+    return out;
+}
+static bool said(const Ended& e, const char* what) { return e.said.find(what) != std::string::npos; }
+static void showEnded(const std::vector<Ended>& run) {
+    for (const Ended& e : run)
+        printf("part %-32s %6.1f s, song %-14s %s\n", e.name.c_str(), e.ms / 1000.0, e.song.c_str(),
+               e.said.substr(0, 260).c_str());
+}
+// What `files gov` has to do on any card: `slotsFull` songs on it afterwards.
+static void filesDone(const std::vector<Ended>& run, const std::string& how, int slotsFull, const Slots& slots) {
+    const auto part = [&](const char* name) {
+        for (const Ended& e : run)
+            if (e.name == name) return e;
+        check(false, std::string(name) + ": is there");
+        return Ended{};
+    };
+    check((int)run.size() == board::CardTimes::kTimings,
+          how + std::to_string(run.size()) + " parts for the card's files");
+    for (const Ended& e : run) check(e.done, how + e.name + ": what it times took place. " + e.said);
+    for (const char* name : {"SAVE UNDER THE CHECK", "SAVE UNDER IT, 300 FOLDERS MORE"})
+        check(part(name).waited && said(part(name), "SAVED: "), how + name + ": waits for the check, and saves");
+    check(said(part("SAVED TWICE, THEN LAST SAVE"), "SAVED") &&
+              said(part("SAVED TWICE, THEN LAST SAVE"), "THE LAST SAVE"),
+          how + "the save before comes back");
+    for (const char* name : {"TAKE 1 OF A NEW SONG", "TAKE 2"})
+        check(said(part(name), "REC: DEVICE ONLY"), how + name + ": asks for the recorder");
+    check(said(part("A SOUND AND A KIT KEPT"), " KEPT") && said(part("A SOUND AND A KIT KEPT"), "SAVED: "),
+          how + "a kit kept, and its song saved");
+    check(said(part("A SOUND AND A KIT KEPT"), " Snare") && said(part("A SOUND AND A KIT KEPT"), " SAVED;"),
+          how + "a sound kept, under a name that no other has. " + part("A SOUND AND A KIT KEPT").said);
+    const std::string& ten = part("TEN SONGS SAVED").said;
+    int saves = 0;
+    for (size_t at = 0; (at = ten.find("SAVED: ", at)) != ten.npos; ++at) ++saves;
+    check(saves == 10, how + std::to_string(saves) + " of ten songs saved");
+    check(part("SONGS' DETAILS, PLAYING").told == slotsFull,
+          how + std::to_string(part("SONGS' DETAILS, PLAYING").told) + " songs told of " + std::to_string(slotsFull));
+    check(said(part("A LARGE FILE MOVED, PLAYING"), "LARGE.WAV MOVED"), how + "a file moved");
+    check(said(part("A SONG PACKED, PLAYING"), "PACKED IN "), how + "a song packed");
+    check(slots.full() == slotsFull, how + std::to_string(slots.full()) + " songs on the card");
+}
+constexpr int kFilesSlots = 13;   // what `files gov` saves into, from the first
+static void filesOnAnEmptyCard() {
+    Slots slots;
+    const std::vector<Ended> run = playRun(board::PartTour::Files, 0, false, slots);
+    showEnded(run);
+    filesDone(run, "an empty card: ", kFilesSlots, slots);
+    check(!slots.before[0].empty() && slots.kits.count() == 1, "the save before stands, and a kit");
+}
+static void fillSlots(Slots& slots) {
+    for (int i = 0; i < kCardSlots; ++i) {
+        Rig r;
+        dealStarter(*r.pj, cardId("M2"), (uint32_t)i, true);
+        snprintf(r.pj->name, sizeof(r.pj->name), "OLD SONG %d", i);
+        slots.into(r.sv);
+        check(r.sv.saveSlot(i, *r.pj), "a song in every slot");
+        slots.from(r.sv);
+    }
+}
+// Over songs that stand: each first save asks, and its second press has to be late enough to count.
+static void filesOnAFullCard() {
+    Slots slots;
+    fillSlots(slots);
+    const Slots old = slots;
+    const std::vector<Ended> run = playRun(board::PartTour::Files, 0, false, slots);
+    showEnded(run);
+    filesDone(run, "a full card: ", kCardSlots, slots);
+    for (const char* name : {"SAVE UNDER THE CHECK", "SAVE UNDER IT, 300 FOLDERS MORE", "A SOUND AND A KIT KEPT"})
+        for (const Ended& e : run)
+            if (e.name == name) check(said(e, "REPLACES OLD SONG"), e.name + ": is asked first. " + e.said);
+    for (int i = 0; i < kCardSlots; ++i)
+        check((slots.card[i] != old.card[i]) == (i < kFilesSlots),
+              "slot " + std::to_string(i + 1) + (i < kFilesSlots ? " has the part's song" : " is left alone"));
+}
+// The newest card's whole table, and once more over all that the first time left.
+static void cardTwice() {
+    const board::SessionCard& c = board::kCards[board::kCardCount - 1];
+    Slots slots;
+    std::map<std::string, std::string> first;
+    for (int time = 0; time < 2; ++time) {
+        uint32_t ms = 0;
+        for (int i = 0; i < c.count; ++i) {
+            const board::SessionRun& run = c.runs[i];
+            if (run.parts == board::SessionParts::None) continue;
+            const auto kind = (board::PartTour::Kind)((int)run.parts - (int)board::SessionParts::Songs);
+            const std::vector<Ended> parts = playRun(kind, run.first, run.scene == board::SessionScene::Kept, slots);
+            const std::string how = std::string(c.id) + (time ? " again, " : ", ") + run.name + ": ";
+            uint32_t took = 0;
+            for (const Ended& e : parts) {
+                took += e.ms;
+                // Hands at random go on in the song they find, so they save what they did the first time or not
+                const std::string at = std::string(run.name) + e.name;
+                if (!time) first[at] = e.said;
+                else if (kind != board::PartTour::Random && first[at].find("SAVED: ") != std::string::npos)
+                    check(said(e, "SAVED: "), how + e.name + " saves again. " + e.said);
+                if (e.name == "SAMPLES TRIED IN THE BEAT")
+                    check(e.trials >= 20 && e.song == "KITE SEASON",
+                          how + std::to_string(e.trials) + " samples tried, over " + e.song);
+            }
+            if (kind == board::PartTour::Files) filesDone(parts, how, slots.full(), slots);
+            printf("%s%.0f s\n", how.c_str(), took / 1000.0);
+            ms += took;
+        }
+        printf("%s: its parts take %.0f minutes here, its views and starts apart\n", c.id, ms / 60000.0);
+    }
+}
+
 // A card's whole hour of board/RandomHands.h: the song stays whole and nothing stays held.
 static void hands() {
     std::map<int, int> places;
@@ -260,8 +507,77 @@ static void hands() {
     check(playing > looks / 2, "and the song mostly plays");
 }
 
+// ENVELOPE's parts through the whole instrument: every lane sounds and no envelope rests. In the second the voices run
+// out, and those the held lanes leave are taken long before their attack is over.
+static void envelopeParts() {
+    int seen = 0;
+    Rig r;
+    makeDemo(*r.pj);
+    r.ui->startedOn({kDemoRow, 0});
+    r.sv.now += 5000;
+    r.ui->tick();
+    r.play(8);
+    board::PartTour t(board::PartTour::Newest);
+    while (!t.done()) {
+        r.sv.now += 21;
+        r.ui->tick();
+        t.step(*r.ui, *r.pj, r.tp, r.sv.now);
+        t.cut();
+        const std::string name = t.name();
+        if (!t.started() || name.find("ENVELOPES") != 0) continue;
+        ++seen;
+        int moving = 0, attack = 0;
+        for (const Sound& s : r.pj->sounds) {
+            int n = 0;
+            const core::ParamDef* const defs = engines::paramsOf(s.engine, &n);
+            if (!n || defs[n - 1].show != core::Display::MsRings) continue;
+            const int16_t* const v = s.params + n - engines::amp::kKnobs;
+            attack = v[engines::amp::kAttack];
+            moving +=
+                attack > 0 && v[engines::amp::kSustain] < 1000 && v[engines::amp::kRelease] < engines::amp::kRings;
+        }
+        const auto inst = std::make_unique<audio::Instrument>();
+        const auto tp = std::make_unique<Transport>();
+        constexpr int kRate = 44100, kBlock = 32, kSecs = 6;
+        inst->init(kRate, *r.pj, *tp, *r.lib);
+        tp->pat = r.tp.pat;
+        tp->playing = 1;
+        int lanes = 0, most = 0, held = 0;
+        uint32_t before = 0;
+        double peak = 0;
+        for (int b = 0; b < kSecs * kRate / kBlock; ++b) {
+            float left[kBlock], right[kBlock];
+            inst->beginBlock();
+            inst->render(left, right, kBlock);
+            for (const float x : left) peak = std::max(peak, (double)fabsf(x));
+            int on = 0, voices = 0;
+            for (int l = 0; l < kLanes; ++l) {
+                on += inst->activeVoices(l) > 0;
+                voices += inst->activeVoices(l);
+            }
+            held = voices;
+            for (int l = 0; l < kLanes; ++l)
+                if (r.pj->sounds[l].engine != core::unit::Fm) held -= inst->activeVoices(l);
+            lanes = std::max(lanes, on);
+            most = std::max(most, voices);
+            if (b == kRate / kBlock) before = inst->voicePool().steals();
+        }
+        // how long a struck lane's voice lasts, of those that the held ones leave
+        const double taken = (inst->voicePool().steals() - before) / (kSecs - 1.0),
+                     life = taken > 0 ? (cap::kVoices - held) / taken : 0;
+        printf("part %s: %d lanes, %d voices, %d of them held, %.0f taken a second, each %.0f ms old, peak %.2f\n",
+               name.c_str(), lanes, most, held, taken, 1000 * life, peak);
+        check(lanes == kLanes, name + ": every lane sounds");
+        if (seen == 1) check(moving == kLanes && most == kLanes && taken == 0, name + ": on ten lanes, a voice each");
+        else check(moving >= 6 && most == cap::kVoices && 1000 * life < attack / 2, name + ": taken as they rise");
+        check(peak > 0.05 && std::isfinite(peak), name + ": is heard");
+    }
+    check(seen == 2, "two parts for ENVELOPE");
+}
+
 int main() {
     plans();
+    envelopeParts();
     {
         Rig r;
         makeDemo(*r.pj);
@@ -300,61 +616,10 @@ int main() {
             if (has("SHORTWAVE")) check(p.fx == core::unit::LaneShortwave, "SHORTWAVE in the first lane");
         }
     }
-    {   // the parts that only wait for the card's work end with it
-        Rig r;
-        makeDemo(*r.pj);
-        r.sv.withKits();
-        static Project other;
-        r.tp.song.other = &other;
-        r.ui->startedOn({kDemoRow, 0});
-        r.play(400);
-        board::PartTour t(board::PartTour::Files);
-        std::map<std::string, std::string> said;
-        const auto works = [&] {   // what CardTimes.h ends
-            const std::string n = t.name();
-            for (const char* w : {"UNDER", "MADE", "TAKEN AWAY", "READ,", "ROWS'", "WHO PLAYS"})
-                if (n.find(w) != n.npos) return true;
-            return false;
-        };
-        int n = 0;
-        uint32_t from = 0;
-        for (int i = 0; i < 1000000 && !t.done(); ++i) {
-            if (r.tp.playing) r.play(8);
-            else {
-                r.sv.now += 21;
-                r.ui->tick();
-            }
-            if (t.at() >= 0 && works() && r.sv.now - from > 6000) t.cut();
-            const bool over = t.step(*r.ui, *r.pj, r.tp, r.sv.now);
-            r.ui->settle();
-            if (t.started()) {
-                ++n;
-                from = r.sv.now;
-                const std::string name = t.name();
-                const bool made = name.find("MADE") != name.npos || name.find("TAKEN") != name.npos;
-                check(!r.tp.playing == made, name + (made ? ": stopped" : ": over a song"));
-            }
-            if (t.at() < 0 || t.done()) continue;
-            if (const char* w = r.ui->toast())
-                if (said[t.name()].find(w) == std::string::npos) said[t.name()] += std::string(w) + "; ";
-            if (over) printf("part %-32s song %-14s %s\n", t.name(), r.pj->name, said[t.name()].substr(0, 260).c_str());
-        }
-        check(t.done() && n == board::CardTimes::kTimings, std::to_string(n) + " parts for the card's files");
-        const auto has = [&](const char* part, const char* what) {
-            check(said[part].find(what) != std::string::npos, std::string(part) + ": " + what);
-        };
-        has("SAVE UNDER THE CHECK", "SAVED");
-        has("SAVED TWICE, THEN LAST SAVE", "SAVED");
-        check(!r.sv.before[0].empty(), "and the save before stands");
-        check(r.sv.kitBank.count() == 1, "a kit kept");
-        int saved = 0;
-        for (int i = 0; i < kCardSlots; ++i) saved += !r.sv.card[i].empty();
-        check(saved == 13, std::to_string(saved) + " songs on the card");
-        has("SAVED TWICE, THEN LAST SAVE", "LAST SAVE");
-        has("TAKE 1 OF A NEW SONG", "REC: DEVICE ONLY");
-        has("TAKE 2", "REC: DEVICE ONLY");
-        check(r.ui->browse().dig().state() == Dig::State::Ready, "FILES is open");
-    }
+    shippedPresets();   // the folders sounds are kept in
+    filesOnAnEmptyCard();
+    filesOnAFullCard();
+    cardTwice();
     for (const auto kind : {board::PartTour::Vending, board::PartTour::Mirror}) {
         Rig r;
         makeDemo(*r.pj);
