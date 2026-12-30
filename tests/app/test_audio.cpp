@@ -3068,6 +3068,45 @@ static void testAmpSwitch(SampleLib* lib) {
         }
 }
 
+// With GAIN at EVEN an AMP learns how loud its lane comes out. What it knows stays while it is out, by hand or because
+// a Ground has it off, and over a STOP: its first hit back is as loud as it would have been.
+static void testAmpLevel(SampleLib* lib) {
+    constexpr int kBeat = 44100 / 32 / 2;   // blocks, at 120 BPM
+    enum By { Switch, Ground, Stop };
+    for (const int model : {1, 2})
+        for (const By by : {Switch, Ground, Stop}) {
+            InstRig stays(lib), goes(lib);
+            for (InstRig* r : {&stays, &goes}) {
+                r->pj->sounds[0].mute = 0;
+                r->pj->sounds[0].slots.rec[0] = {core::unit::LaneAmp,
+                                                 {1000, (int16_t)model, 900, 0, 0, 0, 400, 2, 0, 0}};
+                r->tp.playing = 1;
+                r->tp.playGen = 1;
+                r->run(16 * kBeat);
+            }
+            const auto out = [&](bool o) {
+                if (by == Switch) goes.inst->insertOn(0, !o);
+                if (by == Ground) goes.pj->grounds[0].laneFxOff = o ? laneFxBit(0, 0) : 0;
+                if (by == Stop) goes.tp.playing = !o, goes.tp.playGen += o ? 0 : 1;
+            };
+            out(true);
+            for (InstRig* r : {&stays, &goes}) r->run(4 * kBeat);
+            out(false);
+            const size_t from = goes.L.size();
+            for (InstRig* r : {&stays, &goes}) r->run(4 * kBeat);
+            const auto peak = [&](const InstRig& r, size_t at) {
+                float m = 0;
+                for (size_t i = at; i < at + (size_t)kBeat * 32; ++i) m = std::max(m, fabsf(r.L[i]));
+                return m;
+            };
+            const float settled = peak(stays, from), db = 20.0f * log10f(peak(goes, from) / settled);
+            const char* const how[] = {"its switch", "a Ground that has it off", "a STOP"};
+            ok(settled > 1e-3f && fabsf(db) < 1.0f,
+               "an AMP (MODEL " + std::to_string(model) + ") comes back from " + how[by] +
+                   " as loud as it was: " + std::to_string(db) + " dB");
+        }
+}
+
 // The effect must hear the lane in the middle, and what comes out is panned, echoes and all.
 static void testSlotPan(SampleLib* lib) {
     constexpr int kBeat = 44100 / 32 / 2;   // blocks, at 120 BPM
@@ -6199,6 +6238,7 @@ int main() {
     testMidi(&lib);
     testFxSection();
     testAmpSwitch(&lib);
+    testAmpLevel(&lib);
     testLaneSlots(&lib);
     testSlotPan(&lib);
     testSlotLock(&lib);
