@@ -656,8 +656,11 @@ constexpr char kRecFolder[] = "Sample/REC";
 constexpr int kTakes = 10000;
 constexpr size_t kTakeName = 7;   // REC0001
 
-bool isTake(const SampleItem& it) { return it.path && !strncasecmp(it.path, "REC/REC", 7); }
-int numberOf(const SampleItem& it) { return atoi(it.path + strlen("REC/REC")); }
+// 0: no take's name
+int numberOf(const SampleItem& it) {
+    if (!it.path || strncasecmp(it.path, "REC/REC", 7) || strspn(it.path + 7, "0123456789") != 4) return 0;
+    return strcasecmp(it.path + 11, ".wav") ? 0 : atoi(it.path + 7);
+}
 void numberTake(SampleItem& it, char* path, int n) {
     memset(it.name, 0, sizeof it.name);
     memcpy(it.name, "REC0000", kTakeName);
@@ -683,9 +686,8 @@ bool Card::beginTake(SampleLib& lib, int i) {
     if (checked_ || readOnly_ ? !beginWrite() : !mounted() || locked_) return false;
     int n = 1;
     for (int k = firstCardSample_; k < lib.count; ++k)
-        if (isTake(lib.items[k]) && numberOf(lib.items[k]) >= n) n = numberOf(lib.items[k]) + 1;
-    saveError_ = 102;   // too many
-    if (n >= kTakes) return false;
+        if (numberOf(lib.items[k]) >= n) n = numberOf(lib.items[k]) + 1;
+    if (n >= kTakes) n = 1;   // takeSome looks for a free one
     saveError_ = 0;
     gTake = TakeJob{};
     gTake.step = TakeJob::Open;
@@ -747,7 +749,7 @@ Card::Keep Card::takeSome(bool now) {
             const FRESULT r = openWrite(gTakeFile, path, FA_CREATE_NEW | FA_WRITE);
             if (r == FR_EXIST) {   // not in the list
                 const int next = numberOf(it) + 1;
-                if (next >= kTakes) return fails(102);
+                if (next >= kTakes) return fails(102);   // too many
                 numberTake(it, gTake.path, next);
                 return Keep::More;
             }

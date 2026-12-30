@@ -1745,6 +1745,9 @@ static void testTakes() {
     CHECK(f_mkdir("Sample/REC") == FR_OK &&
           f_open(&other, "Sample/REC/REC0001.wav", FA_CREATE_NEW | FA_WRITE) == FR_OK);
     CHECK(f_close(&other) == FR_OK);
+    SampleItem& odd = lib->items[lib->count++];   // no take's name
+    odd = {};
+    odd.path = "REC/REC20260101.wav";
     n = begin(3);
     CHECK(board::card.takeSome() == Keep::Idle && board::card.takeGoes());
     while (board::card.checkSome()) {}
