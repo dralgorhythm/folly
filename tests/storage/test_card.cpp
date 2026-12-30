@@ -3423,6 +3423,8 @@ static void testFullSampleList() {
         snprintf(p, sizeof p, "Sample/F00/Mine/%d.wav", l);
         wav(p, (int16_t)(100 * (l + 1)), 500);
     }
+    const std::string tags = "0.wav\t-\t69\t-\t-\t-\t-6.0\n";
+    putFile("Sample/F00/Mine/TAGS.TXT", {tags.begin(), tags.end()});
     SampleLib* small = new SampleLib;
     makeDefaultProject(*pj);
     for (int l = 0; l < cap::kLanes; ++l) {
@@ -3445,7 +3447,7 @@ static void testFullSampleList() {
         for (int l = 0; l < cap::kLanes; ++l) {
             const int i = pj->sounds[l].params[0];
             CHECK(i >= kCardSamples && board::card.ensureLoaded(*lib, i) == board::Card::Load::Ok &&
-                  lib->items[i].data[0] == 100 * (l + 1));
+                  lib->items[i].data[0] == 100 * (l + 1) && lib->items[i].root == (l ? 0 : 69));
         }
         CHECK(board::card.loadSlot(6, *pj, *scratch, *lib, missing) && missing == 0);
         ++pj->bpm;
@@ -3460,9 +3462,26 @@ static void testFullSampleList() {
     CHECK(boot());
     new (lib) SampleLib;
     CHECK(board::card.indexSamples(*lib) < 800 && board::card.samplesIgnored() > 0);
-    for (int i = 0; i < 128; ++i)
+    for (int i = 0; i < 128 - kTakePlaces; ++i)
         CHECK(lib->addMissing(
                   ("Gone/A sample of some fifty letters, a long name " + std::to_string(i) + ".wav").c_str()) >= 0);
+    // whatever names fill, the last places and paths stay a take's
+    while (lib->pathRoom(12)) {}
+    const auto take = [&] {
+        size_t room = 0;
+        int16_t* const to = board::card.lendPool(room);
+        for (int i = 0; i < 400; ++i) to[i] = 7777;
+        board::card.endLend();
+        return board::card.keepRecording(*lib, 400, 44100);
+    };
+    for (int i = 0; i < kTakePlaces; ++i) {
+        const int at = take();
+        CHECK(at >= 0 && lib->items[at].path);
+    }
+    new (lib) SampleLib;
+    board::card.indexSamples(*lib);
+    lib->count = kMaxSamples - kTakePlaces;
+    CHECK(lib->addMissing("Gone/One more.wav") < 0);
     printf("  a full list: its last places keep a song's missing samples\n");
     delete lib;
 }

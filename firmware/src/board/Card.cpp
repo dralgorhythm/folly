@@ -459,6 +459,7 @@ static int byPath(const void* a, const void* b) {
 static constexpr const char* kTagsFile = "TAGS.TXT";
 static constexpr size_t kTagsBuf = 1024;
 static constexpr size_t kKeptPaths = 8u * 1024u;   // for the entries past kCardSamples
+static constexpr size_t kTakePaths = kTakePlaces * sizeof("REC/REC0000.wav");
 static void readTags(SampleLib& lib, int first, int end, const char* dirPath, char* buf) {
     if (first >= end) return;
     char path[kFolderPath + sizeof("/TAGS.TXT")];
@@ -490,7 +491,10 @@ int Card::indexSamples(SampleLib& lib) {
         paths_ = new char[kPathPool];
         pathsCap_ = kPathPool - kTagsBuf;
     }
-    lib.pathRoom = [](int bytes) { return card.pathRoom(bytes); };
+    lib.pathRoom = [](int bytes) -> char* {
+        const bool takes = bytes > 0 && card.pathsUsed_ + (size_t)bytes + kTakePaths > card.pathsCap_;
+        return takes ? nullptr : card.pathRoom(bytes);
+    };
     pathsUsed_ = 0;
     samplesIgnored_ = foldersIgnored_ = 0;
     // with no card too: loads empty the memory of the samples from here on, and the built-in drums have no file
@@ -957,6 +961,16 @@ Card::Load Card::loadSome(SampleLib& lib, int i) {
     publish(it, gRead.out, gRead.frames, gRead.w.rate);
     if (auditionItem_ == i) auditionItem_ = -1;
     placed(gRead.out, gRead.frames);
+    if (it.untagged) {
+        it.untagged = 0;
+        for (const char* root : {kShippedSamples, "Sample/"}) {
+            char folder[kFolderPath] = "";
+            strcpy(folder, root);
+            strncat(folder, it.path, sizeof(folder) - strlen(folder) - 1);
+            *strrchr(folder, '/') = 0;
+            readTags(lib, i, i + 1, folder, paths_ + pathsCap_);
+        }
+    }
     return Load::Ok;
 }
 
