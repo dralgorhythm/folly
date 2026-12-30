@@ -77,7 +77,7 @@ add_executable(storage_test ${FW}/audio/Strip.cpp storage/test_storage.cpp stora
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FW}/app/Workroom.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)
-target_compile_definitions(storage_test PRIVATE DBOY_BOARD_SESSION=1 DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures" SD_DMA_REACHES=sd_model_reaches DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops"
+target_compile_definitions(storage_test PRIVATE DBOY_BOARD_SESSION=1 DBOY_TEST_CARDS DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures" SD_DMA_REACHES=sd_model_reaches DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops"
     DBOY_ENGINE_PRESETS="${CMAKE_CURRENT_SOURCE_DIR}/../content/engines" DBOY_KIT_ALTS="${CMAKE_CURRENT_SOURCE_DIR}/../content/kits/ALTS.TXT")
 set_source_files_properties(${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c
     ${FF}/src/ffunicode.c PROPERTIES COMPILE_OPTIONS -w)

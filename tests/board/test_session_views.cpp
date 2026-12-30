@@ -208,7 +208,7 @@ static void hands() {
     int breaks = 0, finds = 0, takes = 0, keys = 0, lit = 0, kept = 0, playing = 0, looks = 0;
     std::vector<uint32_t> did[3];   // 0 and 1: the same seed; 2: the others
     std::string last[3];
-    // K21's and K23's runs, the first of them twice
+    // runs of ten minutes, the first of them twice
     constexpr int kRuns = 11, kFirst[] = {240, 240, 250, 260, 270, 280, 290, 300, 310, 320, 360, 370};
     for (int run = 0; run < kRuns + 1; ++run) {
         Rig r;

@@ -107,13 +107,13 @@ power off, and copy `NEMDIAG.TXT` and `/MY FOLLY/CRASH.TXT` if there is one. The
 
 ### A night of runs on one card (`NEMRUN.TXT`)
 
-A card's build has `-DDBOY_BOARD_SESSION=ON -DDBOY_SEQ_CYCLES=ON`; a normal build ignores the file. `NEMRUN.TXT` in the root names the card, `K21`
-say. The build plays that table of `board/Session.cpp` by itself: for each run it builds the scene, plays it and appends a block to `NEMDIAG.TXT`.
+A card's build has `-DDBOY_BOARD_SESSION=ON -DDBOY_SEQ_CYCLES=ON`; a normal build ignores the file. `NEMRUN.TXT` in the root names the card, `K28`
+say. The build plays that table of `board/Cards.h` by itself: for each run it builds the scene, plays it and appends a block to `NEMDIAG.TXT`.
 `board/SessionParts.h` plays songs, chords and moves (a `part` line each), `board/SessionViews.h` the pages, still and with a knob turning (a `view`
 line each). While a run plays, the file names the next one, so after a hang a power cycle logs it and moves on; only a run by hand comes back. The
 runs that save songs play in `_HANDS`, and all of K27 and K28 in `_LIVE`, so the player's songs stay as they are.
 
-**To compare builds,** put up to six of one commit on a card: the first in the root, the others in `_next/` as `Drumboy_Pro_Fw_K21B.bin` (built with
+**To compare builds,** put up to six of one commit on a card: the first in the root, the others in `_next/` as `Drumboy_Pro_Fw_K28B.bin` (built with
 `-DDBOY_CARD_BUILD=B`, to E). Each installs the next at its end; if the screen asks for a power cycle there, the bootloader did not see the file. A
 build that isn't on the card is passed over. The first has what is new and plays every run. Each later one answers one question, plays only the runs
 that answer it, and is held against the same runs of another build. Last comes a release, `Drumboy_Pro_Fw_PLAY.bin`: the session's log is then
@@ -126,26 +126,18 @@ from the part's start: `at` in `tools/board_cost.py`'s table. A run's `input` li
 pressed and turned since power-on, a bit each. Minutes of random hands are named by their seed: `HANDS 23` plays the same on a host
 (`session_views_test`).
 
-### K21: played, its answers are in the log below
+### A new card's table
 
-What no card before it carried, then K20's runs, then ninety minutes of hands (seeds 240 to 329). No cable was in, so `cables` still waits for a card
-that has two (`docs/board_checks/cables.md`). `slots` ends an effect's line with its ninth knob at the far end: hold it against the same effect a few
-parts earlier.
+`board/Cards.h` holds the newest cards. A new one replaces the oldest, and takes its runs from any part, scene and view there is: a card's build links
+only those that a run in the file names, so the ones no card plays now cost it nothing, and `session_views_test` still plays them all.
 
-### K23: played, its answers are in the log below
-
-K22's runs again without `moves`, with new hands (seeds 360 to 379), the lane effects' pages (`new effects gov`), and `new knobs gov` with three new
-parts: COLOUR's DRIVE, its FILTER and the sampler's low pass on every lane. `by hand` comes first: it waits for PLAY, goes on after a power cut, and
-ends when STOP is held for 3 s. Its steps are in `docs/board_checks/start-keys-screen-light.md`. `live pages` opens the pages that draw the sound
-(HOME, SCOPE, MIX, the mix's FILTER, an empty FX, COLOUR, PRISM's FILTER, STRING's BODY) in LEMON SODA, whose FM lane plays PRISM there, each still
-and then with a knob turning. On K22 that song had no kit from the card and was half as dear as it is; K23 loads it from PROJECTS. A release follows;
-there is no second build.
-
-### K24: ten minutes, only if a late mend needs the board
-
-`projects first` (a clean start), `live pages` (SCOPE under a full song; LIVE FX, EMPTY draws the evening lake, as the empty WORLD page does),
-`songs` and `worlds`, all from K23 and none by hand: held against K23's own lines. A Starter whose notes changed since can't be compared;
-KITE SEASON, the dearest, is the one to read.
+- `by hand` comes first: it waits for PLAY, goes on after a power cut, and ends when STOP is held for 3 s.
+- `cables` still waits for a card that has two (`docs/board_checks/cables.md`).
+- `slots` ends an effect's line with its ninth knob at the far end: hold it against the same effect a few parts earlier.
+- `live pages` opens the pages that draw the sound (HOME, SCOPE, MIX, the mix's FILTER, an empty FX, COLOUR, PRISM's FILTER, STRING's BODY) in LEMON
+  SODA, whose FM lane plays PRISM there, each still and then with a knob turning.
+- A Starter whose notes changed since can't be held against an older card. KITE SEASON, the dearest, is the one to read.
+- Random hands: K21 had the seeds 240 to 329, K23 360 to 379, K27 410 to 419, K28 420 to 429.
 
 ### K27: 1.2, and what the card costs a page of files
 
@@ -190,7 +182,7 @@ line does; `pictures_cut` counts the pictures that ended with a rest to come, so
 | `boot_at` | `unpacked` at most 500 |
 | `by hand` | `keys=ffffffff lanes=3ff up=ff down=ff` (a missing bit is a control nobody touched, or a dead one: ask); `card_restarts=1`. With a MIDI cable still in, `midi_in` within 20 of `midi_out` and `midi_errors=0` |
 | `cables`; `sync in, empty` | `midi=PASS sync=PASS` on all three lines (`NONE`: no cable, and no fault); `sync=PASS` |
-| a build with `DBOY_SDRAM_TEST` (not on K21) | `errors=0`, `refresh_error=0` at `burst=2 pipe=2` and at `burst=1 pipe=2` |
+| a build with `DBOY_SDRAM_TEST` | `errors=0`, `refresh_error=0` at `burst=2 pipe=2` and at `burst=1 pipe=2` |
 
 ### Staged changes (A/B builds)
 
