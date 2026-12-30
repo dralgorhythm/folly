@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lays out what goes on the SD card, in a folder you copy onto it. A missing piece is an error, never a smaller card.
 
-    make_sd_content.py <out dir> [--voice-tune]     the option adds the staged effect's pictures
+    make_sd_content.py <out dir>
 
     Drumboy_Pro_Fw_Folly.bin      the firmware image the stock bootloader installs from the card's root
                                   (make_sd_firmware.py)
@@ -42,8 +42,6 @@ for f in sorted(os.listdir(f"{ROOT}/tests/board/backdrops")):
         shutil.copy(f"{ROOT}/tests/board/backdrops/{f}", f"{out}/FOLLY/BD/bd{units[unit] + 1000 * cast:05d}.nbd")
         nscenes += 1
 shore = [("evening", "evening"), ("porch", "porch")] + [(f"finds_{place}", f"finds{place}") for place in ("beach", "village", "woods", "lake")]
-if "--voice-tune" in sys.argv:
-    shore.append(("hill_town", "hilltown"))
 for f, unit in shore:  # the evening shore and FINDS' places
     for cast, over in (("", 0), ("_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}{cast}.nbd", f"{out}/FOLLY/BD/bd{units[unit] + over:05d}.nbd")

@@ -778,6 +778,11 @@ EMSCRIPTEN_KEEPALIVE void wb_init() {
     W = new Web;
     makeDefaultProject(*W->pj);
     buildFactorySamples(*W->lib, W->factory.data(), W->factory.size());
+    W->lib->pathRoom = [](int bytes) -> char* {
+        static std::deque<std::string> paths;
+        if (bytes <= 0) return nullptr;
+        return paths.emplace_back((size_t)bytes, 0).data();
+    };
     setSampleLib(W->lib);
     W->sv.lib = W->lib;   // a song's file names its samples: their numbers change from one start to the next
     W->sv.makeLine(*W->lib);

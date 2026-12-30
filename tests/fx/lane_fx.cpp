@@ -1014,7 +1014,8 @@ int main(int argc, char** argv) {
                     if (b < 60)
                         for (float v : l) sum += v * v;
                 }
-                if (!hit) first = sum;
+                // AMP learns its level in the first bar, and keeps it (fx/FxAmp.h, Ear)
+                if (!hit || (hit == 1 && at(e)->id == core::unit::LaneAmp)) first = sum;
                 const double d = 10.0 * std::log10(sum / first);
                 if (std::fabs(d) > 0.3) {
                     same = false;

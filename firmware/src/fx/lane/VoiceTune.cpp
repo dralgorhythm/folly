@@ -29,7 +29,7 @@ const ParamDef kDefs[kParams] = {
     {"LEVEL", 0, 1000, 500, core::Display::Permille, core::kLive, nullptr},
     {"WIDTH", 0, 1000, 600, core::Display::Permille, core::kLive, nullptr},
 };
-const uint8_t kPages[1][cap::kPageKnobs] = {{TUNES, SPEED, MOUTH, HARMONY, LEVEL, WIDTH, kNoValue, WET}};
+const uint8_t kPages[1][cap::kPageKnobs] = {{TUNES, SPEED, MOUTH, HARMONY, WIDTH, LEVEL, kNoValue, WET}};
 // where the two others sing: +-1 a chord note over or under the lead, 2 the next one over the first; +-12 an octave
 constexpr int8_t kWays[][2] = {{0, 0}, {1, 0}, {-1, 0}, {1, -1}, {1, 2}, {12, 0}, {-12, 0}};
 

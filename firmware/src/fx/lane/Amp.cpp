@@ -67,7 +67,7 @@ constexpr int kSides = 2;
 struct State {
     FxAmp* amp;
     AmpSettings want, given;   // where the knobs stand, and what the amp has been told
-    float base, baseTo, level, levelTo, trim, inE, outE;
+    float base, baseTo, level, levelTo;
     Corners at;
     float open;   // 0: the filter is shut
     Lattice now;
@@ -109,7 +109,6 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
         s.amp->begin(a);
         s.base = s.baseTo;
         s.level = s.levelTo;
-        s.trim = 1.0f;
         s.at = kTurn[a.model - 1];
         s.open = a.lite || a.model == 1 ? 0.0f : 1.0f;
         s.now = lattice(0.0f, lean::fastExp2(kStill.b));
@@ -138,16 +137,17 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         s.amp->set(s.given);
         s.wait = kEvery;
     }
+    FxAmp::Ear& ear = s.amp->ear;
     float inE, outE = 0.0f, pk = 0.0f;
     const bool same = s.amp->process(l, r, ol, or_, n, inE);
     const float per = 1.0f / (float)n, ease = (float)n * (1.0f / 512.0f), keep = 1.0f - (float)n * kListen;
-    const float heard = s.even && s.outE > 1e-9f ? lean::fclamp(sqrtf(s.inE / s.outE), 0.1f, 2.0f)
-        : s.even                                 ? s.trim
-                                                 : 1.0f;
+    const float heard = s.even && ear.outE > 1e-9f ? lean::fclamp(sqrtf(ear.inE / ear.outE), 0.1f, 2.0f)
+        : s.even                                   ? ear.trim
+                                                   : 1.0f;
     // down first: a DRIVE thrown up must not be heard before it is evened
     const float base1 = s.base + (s.baseTo < s.base ? 8.0f * ease : 0.25f * ease) * (s.baseTo - s.base),
-                level1 = s.level + ease * (s.levelTo - s.level), trim1 = s.trim + ease * (heard - s.trim);
-    const float g0 = s.base * s.trim * s.level, dG = (base1 * trim1 * level1 - g0) * per;
+                level1 = s.level + ease * (s.levelTo - s.level), trim1 = ear.trim + ease * (heard - ear.trim);
+    const float g0 = s.base * ear.trim * s.level, dG = (base1 * trim1 * level1 - g0) * per;
     float g = g0;
     if (same) {
         for (int i = 0; i < n; ++i) {
@@ -171,9 +171,9 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     outE *= base1 * base1;
     s.base = base1;
     s.level = level1;
-    s.trim = trim1;
-    s.inE = s.inE * keep + inE;
-    s.outE = s.outE * keep + outE;
+    ear.trim = trim1;
+    ear.inE = ear.inE * keep + inE;
+    ear.outE = ear.outE * keep + outE;
     return pk + 0.0f * outE;   // lets NaN through
 }
 

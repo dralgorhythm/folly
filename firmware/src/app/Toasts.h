@@ -236,7 +236,6 @@
     X(KitKept, "@ KEPT") \
     X(KitDeleted, "@ DELETED") \
     X(KitBack, "@ BACK") \
-    X(UndoLosesSamples, "UNDO LOSES # SAMPLES") \
     X(UndoBringsOlderSave, "UNDO BRINGS OLDER SAVE") \
     X(EmptyAgain, GLYPH_RING " AGAIN EMPTIES @") \
     X(TakeAgain, GLYPH_RING GLYPH_OK " AGAIN DELETES @") \
