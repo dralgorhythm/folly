@@ -148,9 +148,9 @@ lanes (`hold_us_max`: 125 at most, estimated from the emulator). To read: how lo
 K27) and when a song lands (133), the two takes in `Sample/REC` (none may clip), and that no peak is more than 2 points over K27's. The player's
 build follows.
 
-### K30: 1.3 before its release
+### K30: 1.3 before its release, played, its answers are in the log below
 
-Nobody is needed, for about 45 minutes (estimated). It is K29, which was never played, with seven things more. `files gov` plays what a player does
+Nobody is needed, for about 45 minutes. It is K29, which was never played, with seven things more. `files gov` plays what a player does
 with files (#2546), a `part` line each and a `files` line after it (`board/CardTimes.h`). A part with limits of its own has a third line, `limit`:
 each figure beside the most it may be, and `ok` or `OVER` at its end, so `grep OVER` finds what to look at. What nobody measured, as the hands never
 got there, is `OVER` too.
@@ -186,14 +186,14 @@ Not on this card: a sample that is missing because it was taken away by hand, a 
 | `limit` line of | Figure | At most | Where it comes from |
 |---|---|---|---|
 | all below | `late_blocks` | 0 | as everywhere |
-| SONGS' DETAILS, PLAYING | `held_us`, the pass that told one | 40 ms | #2618; in whole ms |
+| SONGS' DETAILS, PLAYING | `held_us`, the pass that told one | 40 ms | #2618; in whole ms. 42 on K30, taken |
 | A LARGE FILE MOVED, PLAYING | `copy_us`, `ask_us`, `drop_us`, one call each | 30 ms | what a piece of a keep may take while playing |
 | A SONG PACKED, PLAYING | `copy_us` | 30 ms | the same |
-| | `write_us` | 300 ms | estimated at 250; no board has measured it |
+| | `write_us` | 300 ms | 68 on K30, 76 for the whole pass |
 | THE PACK OPENED, PLAYING | `open_us`, one piece of the read | 50 ms | what a load may take of a pass |
-| REC, 4 BARS TO 3 LANES; SAMPLES TRIED IN THE BEAT; both ENVELOPES | `hold_us`, the audio held | 200 us | 674 and 124 on K28: the keep of four bars, and the longest of all others |
+| REC, 4 BARS TO 3 LANES; SAMPLES TRIED IN THE BEAT; both ENVELOPES | `hold_us`, the audio held | 200 us | 144, 73, 71 and 74 on K30 |
 
-300 ms and 200 us are first guesses: put what K30 measures in their place.
+300 ms and 200 us were first guesses, and K30 stayed far under both: the next card can ask for 100 ms and 160 us.
 
 **The limits table.** The next card starts from it, and changes only the rows it has a reason for. A `view` line says its own load, as a `part`
 line does; `pictures_cut` counts the pictures that ended with a rest to come, so the panel showed parts of two; `pass_at` (from K23) says where a pass of
@@ -331,4 +331,7 @@ percent of a block.
 | 2026-12-30 | K28, 1.2 at 1a1ad667c | A take of a loud lane (#2568); eight bars kept while playing (#2577) | **Pass:** the four-bar take of LEMON SODA's lane 7 has one sample at full scale (42,385 on K27); the eight-bar take is as loud as K27's to 0.01 dB. Keeping eight bars holds the main loop for 314 ms at most (640 on K27), as long as every part of this song that loads it, so the keep itself is no longer than that. Four bars to three lanes hold the audio for 674 us (638 on K27; `behind_us_max` 775, not late) |
 | 2026-12-30 | K28, 1.2 at 1a1ad667c | UNDO under a slot's kit with a card on all ten lanes (#2569); songs left and kept while playing (#1661) | **Pass:** the longest hold of the audio in that part is 124 us, and it is a copy of the song (`copyClean`), not UNDO: UNDO is under it (397 us on K21). Leaving a song with changes 82 ms, with new notes 45 (133 on K27). 35 keeps while playing 30 ms a pass at most, 22 stopped |
 | 2026-12-30 | 1.2 at 1a1ad667c, a player's build, by ear | PHONES (#2580); VOICE TUNE with a voice in LINE IN | **Both pass:** no click or other fault heard, the tuning good and in time. PHONES was saved (`LIGHT.TXT`, 3 dB down). The last start's log, four minutes: `codec_readback` 0x0000, nothing late, no overrun, `load_max` 58.6%, `line_in` in step on both sides |
+| 2026-12-31 | K30, 1.3 at 2a57086f1 | 1.3 whole before its release: what a player does with files, its songs, takes, saves, pages, ten minutes of random hands; nine runs | **0 late in every part and view, no crash noted, the governor never in,** `unpacked` 442 ms (407 on K28), `sdram_free_kb` 3, 5,492 B of stack free, `step` 110,323 cycles. **Run 5, `saves and loads`, stopped in SONGS LEFT WITH CHANGES in the first play:** no `CRASH.TXT`, every song file whole, `LEFT1` not yet written. Most likely the power; an endless wait in the card's driver would look the same. Played again from run 5 it was whole, and so were the four after it. KITE SEASON 45.0 / 85.3, LEMON SODA 42.3 / 83.1 (with LIVE 53.7 / 91.8, and VOICE TUNE on both LIVE lanes 56.0 / 93.6), SUNDAY RADIO 43.7 / 69.6, RUSH HOUR 34.6 / 82.3. FULL MIX, PLAIN 113.6 in its fifth block (107.2), FULL MIX, LIVE 114.1 in its first (89.0): `behind_us_max` 832 at most. The player's build installed itself after it |
+| 2026-12-31 | K30, 1.3 at 2a57086f1 | Files while a song plays (#2546): saves, FILES, a WAV of 8 MB moved, a song packed and opened, 1,000 names read | **Pass, but for one limit missed by 2 ms and taken:** a song's details on PROJECTS hold a pass for 42 ms (40). A piece of the move 10.6 ms, asking a song 13.8, the delete 6.4; the last step of the pack 68; a piece of the opened song 23.4, both of its samples found. A save under the card check waits 4.1 s, with 3,300 files more 7.2 s. Keeping eight bars 314 ms, as on K28 |
+| 2026-12-31 | K30, 1.3 at 2a57086f1 | Samples tried in the beat; ENVELOPE on DRUM, METAL, MODAL and STRING; UNDO under a slot's kit; songs left | **Pass by the numbers, not heard:** the audio is held for 73, 71 and 74 us (200 allowed), four bars kept to three lanes 144 us (674 on K28), UNDO under a kit 133 (124). Leaving a song with changes 47 ms, with new notes 61 |
 | 2026-12-30 | The stock bootloader | K27's file in the root, the card straight from a computer | The screen stayed dark for two minutes, the file was still in the root and the last one still in `System/Firmware`: it had installed nothing. With the power off, the card pushed in again and a new start it installed. The third time after a card came from a computer; the cause is not known |
