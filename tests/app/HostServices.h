@@ -544,6 +544,7 @@ class HostServices : public app::Services {
         return true;
     }
     void dropFolder(const char* path) override {
+        const HeapOpen own;
         for (size_t i = moreFiles.size(); i-- > 0;)
             if (moreFiles[i] == std::string(path) + "/") moreFiles.erase(moreFiles.begin() + (long)i);
     }
@@ -564,6 +565,10 @@ class HostServices : public app::Services {
     }
     void movedFile(const char* from, const char* to) override {
         if (lib) lib->moved(from, to);
+        if (!packing) return;
+        const HeapOpen own;   // the pack on its way may have either name
+        MemSink sink;
+        if (app::writeProject(scratch, sink, lib)) packRenamed = sink.bytes;
     }
     void hideFile(const char* path, bool on) override {
         if (lib) lib->hide(path, on);
@@ -604,14 +609,14 @@ class HostServices : public app::Services {
     bool packing = false;
     app::ProjectPack pack;
     app::WorkPlace packAt;
-    std::vector<uint8_t> packRoom, packMoment;
+    std::vector<uint8_t> packRoom, packMoment, packRenamed;
     bool packSome() {
         if (!packing || app::packMore(pack, scratch, lib)) return packing;
         const HeapOpen own;
         packing = false;
         packRoom.resize(pack.bytes());
         ++packed;
-        if (packRoom != packMoment) ++packTorn;
+        if (packRoom != packMoment && packRoom != packRenamed) ++packTorn;
         work = packRoom;
         workAt = packAt;
         return false;
@@ -630,6 +635,7 @@ class HostServices : public app::Services {
             MemSink sink;
             if (!app::writeProject(pj, sink, lib)) return false;
             packMoment = sink.bytes;
+            packRenamed.clear();
             packRoom.assign(packMoment.size() + 4096, 0);
             pack = app::ProjectPack(packRoom.data(), (uint32_t)packRoom.size());
             packAt = at;

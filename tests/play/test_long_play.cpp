@@ -40,6 +40,7 @@
 #include "midi/MidiTypes.h"
 #include "app/Finds.h"
 #include "app/Performers.h"
+#include "app/ProjectMark.h"
 #include "app/Sequencer.h"
 
 namespace {
@@ -149,7 +150,12 @@ struct PlayServices : HostServices {
     std::unique_ptr<audio::SongExport> exporter;
     bool rendering = false;
     NoFiles files;
+    Project forOthers;   // the song last written on the card for another device
 
+    bool writeSong(const char* path, const Project& pj) override {
+        forOthers = pj;
+        return HostServices::writeSong(path, pj);
+    }
     const HitRing* hitRing() override { return inst->hitRing(); }
     float laneLevel(int l) override { return inst->laneLevel(l); }
     float listenOut(int l, int p) override { return inst->listenOut(l, p); }
@@ -168,6 +174,7 @@ struct PlayServices : HostServices {
     void trySound(int part, const Sound& so, const FxSettings& fx) override { inst->trySound(part, so, fx); }
     void trySample(int part, int s, int preset) override {
         const HeapOpen files;
+        tried += tp->playing;
         if (preset < 0) inst->trySample(part, s);
         else if (presetLoad(preset)) inst->previewPreset(part, preset);
     }
@@ -297,15 +304,84 @@ struct PlayServices : HostServices {
     }
     void exportCancel() override { exporter->cancel(); }
     Toast exportWhy() override { return exporter->why(); }
+
+    // The player's own WAVs, beside the card's list (`shipped` of them)
+    int shipped = 0, tried = 0, dropped = 0, moved = 0;
+    bool renamed = false;   // a saved song may name a sample by its place before
+    std::string wrong;   // what the card was asked and must not be
+    bool has(const char* path) const {
+        const HeapOpen own;
+        for (const std::string& s : moreFiles)
+            if (!strcasecmp(s.c_str(), path + (*path == '/'))) return true;
+        const int i = strncasecmp(path, "FOLLY/SAMPLES/", 14) ? -1 : mine->whole(path + 14);
+        return i >= 0 && i < shipped;
+    }
+    // a sample whose WAV went without the list being told
+    bool lost(int i) const {
+        if (i < shipped || i >= mine->count || !mine->items[i].path || mine->items[i].gone) return false;
+        const std::string at = mine->items[i].path;
+        return !has(at.c_str()) && !has(("Sample/" + at).c_str()) && !has(("FOLLY/SAMPLES/" + at).c_str());
+    }
+    // the feed's part: a second of a tone
+    int sampleAt(const char* path, bool stay) override {
+        const HeapOpen own;
+        static const std::vector<int16_t> tone = [] {
+            std::vector<int16_t> v((size_t)kRate);
+            for (size_t i = 0; i < v.size(); ++i) v[i] = (int16_t)(9000.0f * sinf((float)i * 0.05f));
+            return v;
+        }();
+        const int i = has(path) ? HostServices::sampleAt(path, stay) : -1;
+        if (i >= 0 && !mine->items[i].data) {
+            mine->items[i].length = (uint32_t)tone.size();
+            mine->items[i].rate = (uint32_t)kRate;
+            mine->items[i].data = tone.data();
+        }
+        return i;
+    }
+    // every song on the card, its save before, what was left of it, and the work
+    bool songUse(int at, const char* key, const char* orKey, SongUse& out) override {
+        out = {};
+        if (at > 3 * kCardSlots) return false;
+        const std::vector<uint8_t>& song = at == 3 * kCardSlots ? work
+            : at % 3 == 0                                       ? card[at / 3]
+            : at % 3 == 1                                       ? before[at / 3]
+                                                                : left[at / 3];
+        out.song = (uint8_t)(at / 3);
+        if (song.empty()) return true;
+        MemSource src(song);
+        src.pos = at < 3 * kCardSlots && at % 3 == 2 ? 4 : 0;
+        bool whole = false;
+        out.uses = namesSample(src, key, orKey, out.name, whole);
+        out.unread = !whole;
+        return true;
+    }
+    bool moves = false;   // FILES has a file on its way
+    app::FilesRead dropFile(const char* path, bool now) override {
+        const app::FilesRead r = HostServices::dropFile(path, now);
+        if (!path || r != app::FilesRead::Whole) return r;
+        ++(moves ? moved : dropped);
+        const HeapOpen own;
+        char key[kSamplePathMax];
+        const std::string whole = "/" + std::string(path);
+        SongUse u;
+        for (int at = 0; moves && mine->keyAt(path, key) && songUse(at, key, whole.c_str(), u); ++at)
+            if (u.uses) wrong = "FILES moved " + std::string(path) + ", and a song on the card still plays it there";
+        return r;
+    }
+    void movedFile(const char* from, const char* to) override {
+        renamed = true;
+        HostServices::movedFile(from, to);
+    }
 };
+PlayServices* onCard = nullptr;   // SampleLib::onCard's, which takes no more than a function
 
 float cpu = 0.0f;
 constexpr Key kOpens[] = {Key::Osc1, Key::Osc2,  Key::Sub,  Key::Flt1, Key::Flt2, Key::Grit,
                           Key::ModK, Key::Mixer, Key::Info, Key::Lane, Key::PartK};
 constexpr int kOpenKeys = sizeof kOpens / sizeof kOpens[0];
 
-// Off for what was found before a play knew takes and LIVE: the same numbers do the same again
-bool takes = true;
+// Off for what was found before a play knew takes and LIVE, or the card's own files: the same numbers do the same again
+bool takes = true, files = true;
 
 struct Act {
     uint16_t what, a, b, c, wait;
@@ -398,7 +474,7 @@ struct Player {
     std::string at;
     std::vector<uint8_t> started;
     bool bad = false;
-    bool waits = false;
+    bool waits = false, moves = false;
 
     explicit Player(uint32_t seed) {
         workroom();   // the board takes it at start-up
@@ -411,6 +487,20 @@ struct Player {
         *lib = *factory;
         if (seed & 1) fillCard(*lib, paths, seed & 4 ? kMaxSamples - lib->count : 2500);
         setSampleLib(lib.get());
+        if (files) {
+            static std::deque<std::vector<char>> room;
+            sv.shipped = lib->count;
+            sv.moreFiles = {"Field/Door.wav",  "Field/Rain.wav",       "Field/Yard/Bell.wav",
+                            "Field/notes.txt", "Sample/Mine/Clap.wav", "Sample/Mine/clap #2.wav",
+                            "Tape.wav"};
+            sv.mine = lib.get();
+            onCard = &sv;
+            lib->onCard = [](const char* path) { return !onCard->pulled && onCard->has(path); };
+            lib->pathRoom = [](int bytes) -> char* {
+                const HeapOpen own;
+                return bytes > 0 ? room.emplace_back((size_t)bytes, 0).data() : nullptr;
+            };
+        }
         projectFileInit();
         slicerInit();
         tp->kit.staged = staged.get();
@@ -431,6 +521,7 @@ struct Player {
         }
         sv.hasKits = true;
         waits = seed % 4 == 1;
+        moves = seed % 4 == 2;
         if (waits && seed & 4)
             for (const FindRow& r : kFindRows) sv.finds += std::to_string(r.id) + " LAST NIGHT\n";
         sv.seed = seed * 2654435761u + 1;
@@ -492,6 +583,7 @@ struct Player {
         ui->chordKeys(down);
         for (midi::Event e; control.pop(e);) ui->midiIn(e);
         ui->midiKnobs();
+        sv.moves = ui->browse().dig().moving() >= 0;
         ui->tick();
         {
             const HeapOpen files;
@@ -578,7 +670,7 @@ struct Player {
     }
     void check() {
         if (tp->song.landed != tp->song.settled) pass(0);   // landed in the last block: the main loop's half is due
-        if (const int s = ui->loadedSlot(); s >= kCardSlots || (s < kDemoRow && s != kNoSlot))
+        if (const int s = ui->loadedSlot(); s >= kCardSlots || (s < kDemoRow && s != kNoSlot && s != kFileRow))
             fail("the song is from a row there is not: " + std::to_string(s));
         static Project now;
         now = *pj;
@@ -632,6 +724,15 @@ struct Player {
         }
         for (int i = 0; i < pj->rowLen; ++i) reached["a song slot on a kit"] += pj->row[i].kit != 0;
         if (sv.held) fail("the audio is held " + std::to_string(sv.held) + " times");
+        if (!sv.wrong.empty()) fail(sv.wrong);
+        for (int l = 0; l < kSounds && files; ++l)
+            if (core::playsSample(now.sounds[l].engine) && sv.lost(now.sounds[l].params[0]))
+                fail("lane " + std::to_string(l + 1) + " plays a WAV that went from the card");
+        reached["a WAV tried in the beat"] += sv.tried;
+        reached["a WAV deleted"] += sv.dropped;
+        reached["a WAV moved, the old one gone"] += sv.moved;
+        reached["a WAV moved, the old one kept"] += sv.renamed;
+        sv.tried = sv.dropped = sv.moved = 0;
     }
     static std::string where(size_t i) {
         const auto in = [&](size_t from, size_t each, size_t n, const char* what) {
@@ -731,6 +832,248 @@ struct Player {
         reached["the strip became the take"] += p.became;
         reached["the take copied beside"] += p.beside;
         p.lent = p.taken = p.became = p.beside = 0;
+    }
+    // SOUNDS, `stop` stops right of FILES
+    void shelf(std::mt19937& rng, int stop) {
+        lane((int)(rng() % kLanes), 15);
+        tap(Key::Lane);
+        tap(Key::PartK);
+        for (int n = 0; n < 40 && !ui->browse().files(); ++n) turn(0, -1);
+        for (; stop > 0; --stop) turn(0, 1);
+        run(100);
+    }
+    void twice(Key k, int apart) {
+        tap(k);
+        run(apart);
+        tap(k);
+    }
+    void with(Key held) {   // and three bars
+        press(held);
+        tap(Key::Ok);
+        lift(held);
+    }
+    // FILES: heard, tried in the beat, put on a lane, moved, deleted
+    void digs(std::mt19937& rng, bool moves) {
+        if (rng() % 3 && !tp->playing) tap(Key::Play);
+        shelf(rng, 0);
+        for (int n = 8 + (int)(rng() % 24); n > 0; --n) {
+            const int kind = (int)(rng() % 14);
+            if (kind < 4) tap(kind ? Key::Right : Key::Left);
+            else if (kind < 6) turn(1, rng() % 3 ? 1 : -1);
+            else if (kind < 7) turn(3 + (int)(rng() % 3), (int)(rng() % 5) - 2);
+            else if (kind < 9) tap(Key::Ok);
+            else if (kind < 10) undoes(rng() % 4 == 0);
+            else if (kind < 11) with(Key::Clear), run(1500), with(Key::Clear);
+            else if (kind < 12 && moves) {
+                with(Key::Copy);
+                turn(1, rng() % 2 ? 1 : -1);
+                run(300);
+                with(Key::Paste);
+                turn(3, (int)(rng() % 4));   // NAME
+                tap(Key::Ok);
+                run(1500);
+            } else if (kind < 13) lane((int)(rng() % kLanes), 15);
+            else tap((Key)(rng() % (uint32_t)Key::Count));
+            if (ui->mode() != Mode::Browse || !ui->browse().files()) {
+                if (ui->shift()) lift(Key::Shift);
+                if (rng() % 2) return;
+                shelf(rng, 0);
+            }
+            reached["FILES"] += ui->browse().dig().count() > 0;
+            reached["a WAV heard in FILES"] += ui->browse().dig().heard() >= 0;
+            run((int)(rng() % 3 ? rng() % 250 : rng() % 1200));
+            if (n % 4 == 0) draw();
+        }
+    }
+    // A lane's sound saved, and YOURS
+    void yours(std::mt19937& rng) {
+        lane((int)(rng() % kLanes), 15);
+        tap(viewOf(rng() % 2 ? Place::Body : Place::File).key);
+        press(Key::Add);
+        run(300);
+        tap(Key::Ok);
+        lift(Key::Add);
+        reached["SAVE a sound"] += ui->mode() == Mode::Save;
+        run(450);
+        if (rng() % 2) turn((int)(rng() % 8), (int)(rng() % 5) - 2);
+        twice(Key::Ok, 100);
+        if (ui->mode() == Mode::Save) tap(Key::Lane);
+        if (rng() % 2 && !tp->playing) tap(Key::Play);
+        shelf(rng, 3);
+        for (int n = 4 + (int)(rng() % 10); n > 0 && ui->mode() == Mode::Browse; --n) {
+            reached["YOURS"] += ui->browse().yours() && ui->browseCount() > 0;
+            switch (rng() % 8) {
+                case 0: with(Key::Clear), run(100), with(Key::Clear); break;
+                case 1:
+                case 2: tap(Key::Ok); break;
+                case 3: undoes(rng() % 3 == 0); break;
+                case 4: lane((int)(rng() % kLanes), 15); break;
+                case 5: turn(4 + (int)(rng() % 4), (int)(rng() % 9) - 4); break;
+                default: tap(rng() % 3 ? Key::Right : Key::Left);
+            }
+            run((int)(rng() % 3 ? rng() % 200 : rng() % 1500));
+        }
+    }
+    // TO SHARE, and the song in its folder opened
+    void shares(std::mt19937& rng) {
+        const size_t had = sv.songFiles.size();
+        tap(Key::File);
+        for (int n = 0; n < 60 && ui->slot() != kCardSlots; ++n) turn(4, 1);
+        for (int n = 0; n < kExportKinds; ++n) turn(6, 1);
+        tap(Key::Ok);
+        for (int n = 0; n < 400 && ui->exporting(); ++n) {
+            if (rng() % 40 == 0) tap(rng() % 2 ? Key::Stop : (Key)(rng() % (uint32_t)Key::Count));
+            pass(8);
+        }
+        if (ui->shift()) lift(Key::Shift);
+        if (sv.songFiles.size() == had || ui->exporting()) return;
+        static Project was;
+        was = sv.forOthers;
+        fitted(was);
+        const std::string file = sv.moreFiles.back();   // written last
+        ++reached["a song packed"];
+        if (rng() % 3 == 0) return;
+        if (rng() % 2 && tp->playing) tap(Key::Stop);
+        const bool lands = !tp->playing && !sv.pulled && !sv.readFails;
+        lib->songAt = file.c_str();   // while it is read (board/Card.cpp)
+        shelf(rng, 0);
+        for (int n = 0; n < 5; ++n) turn(1, -1), run(300);   // FOLDER, to the card's root
+        for (size_t from = 0; from < file.size(); from = std::min(file.find('/', from), file.size() - 1) + 1) {
+            const std::string row = file.substr(from, file.find('/', from) - from);
+            const Dig& d = ui->browse().dig();
+            for (int n = 0; n < d.count(); ++n) tap(Key::Left);
+            for (int n = 0; n < d.count() && row != d.name(d.row()); ++n) tap(Key::Right);
+            for (int n = 0; n < 3 && (n == 0 || ui->asking()); ++n) {
+                tap(Key::Ok);
+                run(tp->playing && ui->browse().dig().state() != Dig::State::Reading ? 2500 : 300);
+            }
+        }
+        lib->songAt = nullptr;
+        if (!lands || ui->loadedSlot() != kFileRow) return;
+        ++reached["a packed song opened"];
+        const HeapOpen own;
+        copyClean(*pj, *tp, sv, *other);
+        if (const std::string apart = playApart(was, *other); !apart.empty())
+            fail("packed and opened, the song plays other notes: " + apart);
+        for (int l = 0; l < kSounds; ++l) {
+            const auto file = [&](const Project& p) {
+                const int i = p.sounds[l].params[0];
+                if (!core::playsSample(p.sounds[l].engine) || i < 0 || i >= lib->count || lib->items[i].gone) return "";
+                const char* const at = lib->items[i].path;
+                return !at ? lib->items[i].name : strrchr(at, '/') ? strrchr(at, '/') + 1 : at;
+            };
+            const std::string a = file(was), b = file(*other);
+            if (a.empty() != b.empty() || strncasecmp(a.c_str(), b.c_str(), a.rfind('.') == std::string::npos ? 0 : 3))
+                fail("packed and opened, lane " + std::to_string(l + 1) + " has \"" + b + "\", not \"" + a + "\"");
+        }
+    }
+    // Saved twice, and VERSION back to the save before
+    void lastSave(std::mt19937& rng) {
+        const int slot = (int)(rng() % 3);
+        if (tp->playing && rng() % 3) tap(Key::Stop);
+        for (int n = 0; n < 2; ++n) {
+            tap(Key::Lane);
+            turn((int)(rng() % 8), (int)(rng() % 9) - 4);
+            tap(Key::File);
+            ui->slot_ = slot;
+            press(Key::Shift);
+            twice(Key::Ok, 300);
+            lift(Key::Shift);
+            run(100);
+            if (ui->mode() != Mode::ProjectM) tap(Key::File);
+        }
+        ui->slot_ = slot;
+        turn(2, -1);
+        std::vector<uint8_t> was;
+        {
+            const HeapOpen own;
+            was = sv.before[slot];
+        }
+        if (rng() % 4 == 0) undoes(false);
+        const bool asked = ui->takesBefore();
+        for (int n = 0; n < 3 && (n == 0 || ui->asking()); ++n) {
+            tap(Key::Ok);
+            run(tp->playing ? 2500 : 100);
+        }
+        if (!asked || tp->playing || tp->song.waits() || ui->loadedSlot() != slot || sv.pulled || sv.readFails ||
+            sv.fellBack || sv.peekMissing || sv.renamed || (damaged >> slot & 1))
+            return;
+        static Project now, then;
+        const HeapOpen own;
+        copyClean(*pj, *tp, sv, now);
+        MemSource src(was);
+        if (!readProject(src, *exportRoom, then, lib.get())) return fail("LAST SAVE cannot be read");
+        fitted(then);
+        memcpy(now.name, then.name, sizeof now.name);
+        ++reached["LAST SAVE opened"];
+        if (projectMark(now) != projectMark(then)) fail("LAST SAVE opened another song than the save before");
+    }
+    // ENVELOPE, turned for the lane or for a step
+    void envelope(std::mt19937& rng) {
+        const int l = (int)(rng() % kLanes);
+        lane(l, 15);
+        tap(Key::Lane);
+        if (rng() % 2) {   // TYPE
+            tap(Key::PartK);
+            press(Key::Spare);
+            turn(3, (int)(rng() % 9) - 4);
+            run(200);
+            lift(Key::Spare);
+        }
+        tap(viewOf(Place::Body).key);
+        const auto on = [&] {
+            Cell c[8];
+            ui->settle();
+            ui->cells(c);
+            return !strcmp(c[4].label.c_str(), "ATTACK") && !strcmp(c[7].label.c_str(), "RELEASE");
+        };
+        for (int n = 0; n < 4 && !on(); ++n) tap(Key::Right);
+        reached["ENVELOPE"] += on();
+        for (int n = 4 + (int)(rng() % 12); n > 0; --n) {
+            const bool step = rng() % 3 == 0;
+            if (step) press(Key::StepK);
+            if (step) lane((int)(rng() % kLanes), 15);
+            turn(4 + (int)(rng() % 4), (int)(rng() % 41) - 20);
+            if (step) lift(Key::StepK);
+            if (rng() % 3 == 0) lane(l, (int)(rng() % 400));
+            if (rng() % 6 == 0) undoes(rng() % 2);
+            if (rng() % 6 == 0) tap(Key::Play);
+            run((int)(rng() % 200));
+        }
+        draw();
+    }
+    // HARMONY to NEXT, and chords tied up there
+    void next(std::mt19937& rng) {
+        tap(Key::Lane);
+        tap(viewOf(Place::Info).key);
+        if (rng() % 2 && !tp->playing) tap(Key::Play);
+        for (int n = 6 + (int)(rng() % 12); n > 0; --n) {
+            const int had = progLength(pj->grounds[tp->pat].prog);
+            for (int k = 0; k < 9 && rng() % 8; ++k) tap(Key::Right);
+            turn(rng() % 2 ? 0 : (int)(rng() % 8), (int)(rng() % 7) - 3);
+            reached["a chord added at NEXT"] += progLength(pj->grounds[tp->pat].prog) > had;
+            if (rng() % 5 == 0) with(rng() % 2 ? Key::Clear : Key::Paste);
+            if (rng() % 5 == 0) undoes(rng() % 2);
+            if (rng() % 5 == 0) lane((int)(rng() % kLanes), 60);
+            run((int)(rng() % 300));
+        }
+        draw();
+    }
+    // What 1.3 put on the card and on the pages. A move leaves saved songs with the name before, and what looks at
+    // them then has nothing to compare: in one session of four
+    void new13(const Act& x) {
+        std::mt19937 rng((uint32_t)x.a << 16 | x.c);
+        switch (x.b % 9) {
+            case 0:
+            case 1:
+            case 2: return digs(rng, moves);
+            case 3:
+            case 4: return yours(rng);
+            case 5: return shares(rng);
+            case 6: return lastSave(rng);
+            case 7: return envelope(rng);
+            default: return next(rng);
+        }
     }
     // VARY's knobs on SOUNDS, while songs land from the wires
     void varies(const Act& x) {
@@ -905,7 +1248,8 @@ struct Player {
         if (takes && x.what >= 43000 && kind < 144) {
             if (x.what % 3) records(x);
             else varies(x);
-        } else if (kind < 40 && b % 5 == 0) keyboard(x);
+        } else if (files && x.what >= 32000 && x.what < 43000 && kind < 144) new13(x);
+        else if (kind < 40 && b % 5 == 0) keyboard(x);
         else if (kind < 40 && a % 3 && hasDepot()) doors(x);
         else if (kind < 40 && a % 3 && waits) {
             if (b & 1) shore(x);
@@ -1382,7 +1726,7 @@ struct Player {
     // What the panel calls a slot's saved song is what the slot has, or SAVE overwrites another without a word
     void atItsSlot() {
         const int slot = ui->loadedSlot();
-        if (sv.readFails || sv.fellBack || sv.peekMissing) return;
+        if (sv.readFails || sv.fellBack || sv.peekMissing || sv.renamed) return;
         if (slot < 0 || (damaged >> slot & 1) || sv.pulled || ui->exporting() || tp->song.waits() || ui->edited() ||
             sv.card[slot].empty())
             return;
@@ -1410,6 +1754,8 @@ struct Player {
         const bool out = sv.pulled, full = sv.saveFails;
         const int recorder = ui->recording().state;
         sv.saveFails = false;
+        // the name a new song gets as it is packed for another device is kept at the next key
+        if (ui->exportKind() == EXPORT_PACK) tap(Key::Shift);
         if (tp->playing) tap(Key::Stop);
         else if (full) tap(Key::Shift);   // a card that refused is asked again at the next key
         if (tp->playing) return;
@@ -1453,7 +1799,7 @@ struct Player {
             }
         }
         // a library phrase that no lane plays is not the player's: app/ProjectMark.h
-        if (projectMark(kept) == projectMark(now)) return;
+        if (projectMark(kept) == projectMark(now) || (sv.renamed && playApart(kept, now).empty())) return;
         size_t i = 0;
         while (((const uint8_t*)&kept)[i] == ((const uint8_t*)&now)[i]) ++i;
         char t[240];
@@ -1544,7 +1890,7 @@ struct Player {
         run(1500);   // what a TEMP kept becomes a gesture once the hands have rested
         song(was);
         int back = 0, again = 0;
-        for (int left = ui->undoing().undos(); left; ++back) {
+        for (int left = ui->undoing().undos(); ui->undoing().top(); ++back) {   // the oldest may be spent
             step(false);
             if (ui->undoing().undos() >= left) {
                 fail("UNDO stays where it is, with " + std::to_string(left) + " left");
@@ -1652,6 +1998,7 @@ struct Player {
             return v;
         }();
         setSampleLib(lib.get());
+        onCard = &sv;
         float peak[kLanes];
         demoLanes(peak);
         for (int l = 0; l < kLanes; ++l)
@@ -1740,6 +2087,7 @@ bool failsAlone(uint32_t seed, const std::vector<Act>& v) {
 // go right after SWAP; the REC screen left with a take running; a new song that needs a slot; first, a take too long
 // for a lane on three of them
 bool foundBefore() {
+    files = false;
     takes = true;
     const bool lanes = session(19100001,
                                {{61686, 4559, 34070, 31978, 52471},
@@ -1808,10 +2156,10 @@ int main(int argc, char** argv) {
     // Before cardFiles(): each play makes its own folder of presets. Seeds: a card and a TEMP let go and heard late;
     // lanes worked out again that had not moved
     if (argc < 2) {
-        takes = false;
+        takes = files = false;
         for (const auto& [s, n] : {std::pair{520u, 8}, {33022u, 34}, {34022u, 24}})
             if (!soundsTheSame(s, n, false)) ++fails;
-        takes = true;
+        takes = files = true;
     }
     if (argc > 2 && !strcmp(argv[1], "shrink")) cardFiles();
     if (argc > 2 && !strcmp(argv[1], "shrink")) return shrink((uint32_t)atol(argv[2]), argc > 3 ? atoi(argv[3]) : 400);

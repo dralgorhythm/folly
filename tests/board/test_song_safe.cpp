@@ -852,7 +852,7 @@ static void testKitAndShared() {
 
 // Anything in any order. What must hold: at rest no read is open and the song is on the card; after a power cut the
 // start has the song at rest or a later one; every slot saved to and every pack that said it was done is what it was,
-// with its samples; no WAV is hurt.
+// with its samples; no WAV is hurt, wherever FILES moved it, and none goes that something on the card plays.
 struct Session {
     Rig& r;
     std::mt19937 rnd;
@@ -864,12 +864,14 @@ struct Session {
     };
     std::vector<Pack> packs;
     std::string trail;
-    int cuts = 0, rests = 0, opened = 0;
+    int cuts = 0, rests = 0, opened = 0, moves = 0, deletes = 0;
+    std::vector<std::string> places[sizeof kWavs / sizeof *kWavs];   // of a WAV, the newest last; none: deleted
 
     Session(Rig& rig, unsigned seed) : r(rig), rnd(seed) {
         fresh(r);
         r.pass(300);
         since = {Rig::song()};
+        for (const Wave& w : kWavs) places[&w - kWavs] = {w.path};
     }
     int any(int n) { return (int)(rnd() % (unsigned)n); }
     void good(bool c, const std::string& m) {
@@ -931,10 +933,73 @@ struct Session {
             UINT n = 0;
             int16_t v = 0;
             const FSIZE_t at = 44 + (FSIZE_t)(w.seconds * (float)kSecond) * 2 - 2;
-            good(f_open(&f, w.path, FA_READ) == FR_OK && f_size(&f) == at + 2 && f_lseek(&f, at) == FR_OK &&
-                     f_read(&f, &v, 2, &n) == FR_OK && v == w.value && f_close(&f) == FR_OK,
-                 std::string(w.path) + " is whole");
+            const std::vector<std::string>& in = places[&w - kWavs];
+            bool whole = in.empty();
+            for (const std::string& path : in) {
+                if (f_open(&f, path.c_str(), FA_READ) != FR_OK) continue;
+                whole |=
+                    f_size(&f) == at + 2 && f_lseek(&f, at) == FR_OK && f_read(&f, &v, 2, &n) == FR_OK && v == w.value;
+                f_close(&f);
+            }
+            good(whole, std::string(w.path) + " is whole");
         }
+    }
+    static void with(Rig& r, Key held) {   // and three bars
+        ui->keyDown(held);
+        r.key(Key::Ok);
+        ui->keyUp(held);
+    }
+    void toPath(const std::string& path) {
+        r.files();
+        for (int i = 0; i < 12 && r.onRow() != "Sample" && r.onRow() != "Field"; ++i) r.turn(1, -1), r.pass(250);
+        for (size_t from = 0, to; from < path.size(); from = to + 1) {
+            to = std::min(path.find('/', from), path.size());
+            if (to < path.size()) r.into(path.substr(from, to - from).c_str());
+            else r.to(path.substr(from));
+        }
+    }
+    // One that no other step looks for by its name: moved, put on a lane, or deleted if FILES says that nothing plays
+    // it
+    void files() {
+        static constexpr int kOf[] = {kFieldOne, kFieldSix, kFour};
+        const int w = kOf[any(3)];
+        if (places[w].empty() || r.dig().moving() >= 0) return;
+        FILINFO is;
+        while (places[w].size() > 1 && f_stat(places[w].back().c_str(), &is) != FR_OK) places[w].pop_back();
+        const std::string path = places[w].back(), file = path.substr(path.rfind('/') + 1);
+        r.lane(any(kLanes));
+        toPath(path);
+        pass(any(3) * 200);
+        if (any(3) == 0) r.key(Key::Ok);
+        if (w == kFour && any(4) == 0) {
+            with(r, Key::Clear);
+            Str<32> who;
+            for (int i = 0; i < 100 && who.empty(); ++i) r.pass(50), r.dig().users(who);
+            for (int i = 0; i < 100 && !strncmp(who.c_str(), "LOOKING", 7); ++i)
+                r.pass(50), who.clear(), r.dig().users(who);
+            pass(700);
+            if (strcmp(who.c_str(), "NOTHING ELSE USES IT")) return;
+            with(r, Key::Clear);
+            if (r.toast().find("DELETED") == std::string::npos) return;
+            ++deletes;
+            places[w].clear();
+            return;
+        }
+        static constexpr const char* kTo[] = {"Field", "Sample/Own", "Sample/Kit"};
+        const std::string to = kTo[any(3)];
+        with(r, Key::Copy);
+        toPath(to + "/");
+        with(r, Key::Paste);
+        if (!r.dig().naming()) return;
+        if (any(3) == 0) r.turn(3, 1);
+        const std::string now = to + "/" + r.dig().newName() + ".wav";
+        r.pass(300);
+        r.key(Key::Ok);
+        if (r.dig().moving() < 0) return;
+        ++moves;
+        places[w].push_back(now);
+        pass(any(3) * 700);
+        if (any(2)) r.key(Key::Ok);   // on a lane, if it is there by now
     }
     void cut() {
         ++cuts;
@@ -953,11 +1018,15 @@ struct Session {
     void step() {
         const int what = any(100);
         const auto says = [&](const char* w) { (trail += w) += ' '; };
-        if (what < 18) {
+        if (what < 14) {
             says("change");
             r.lane(any(kLanes));
             r.key(Key::Lane);
             r.turn(any(8), any(9) - 4);
+        } else if (what < 18) {
+            if (ui->exporting()) return;
+            says("files");
+            files();
         } else if (what < 38) {
             if (ui->exporting()) return;
             const int w = any(5);
@@ -1064,8 +1133,8 @@ static void testAnything(unsigned seed, int steps) {
     Session s(r, seed);
     for (int i = 0; i < steps && fails < 10; ++i) s.step();
     s.rest();
-    printf("session %u: %d steps, %d power cuts, %d rests, %d packs, %d opened\n", seed, steps, s.cuts, s.rests,
-           (int)s.packs.size(), s.opened);
+    printf("session %u: %d steps, %d power cuts, %d rests, %d packs, %d opened, %d WAVs moved, %d deleted\n", seed,
+           steps, s.cuts, s.rests, (int)s.packs.size(), s.opened, s.moves, s.deletes);
 }
 
 int main(int argc, char** argv) {
