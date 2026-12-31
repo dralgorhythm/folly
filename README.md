@@ -36,7 +36,8 @@ This is the mix. Your lane is the hill in front: PAN leans it to one side, REVER
 
 | You can | How |
 |---|---|
-| **Find a sound** | Ten engines, from drums and struck metal to bowed strings, grains and samples. 552 presets, 420 samples. |
+| **Find a sound** | Ten engines, from drums and struck metal to bowed strings, grains and samples, all with the same envelope. 560 presets, 420 samples. |
+| **Use your own samples** | Browse the WAV files on your SD card and hear one in the beat before you choose it. Move, rename or delete them without a computer. |
 | **Plug something in** | LIVE is an engine whose sound is the line input: play it on a lane at once, chopped into a rhythm, or a bar late. |
 | **Sing in key** | VOICE TUNE is pitch correction: it pulls a voice onto the song's notes, live or in a sample, and can add two more in harmony. |
 | **Record it** | The line input, one lane, or all of Folly. If you never pressed record, you can still keep the last bars you played. |
@@ -45,8 +46,8 @@ This is the mix. Your lane is the hill in front: PAN leans it to one side, REVER
 | **Keep an accident** | PRINT turns what a lane just played into steps. |
 | **Play a card** | 43 performance macros. Each changes the song until you lift it. |
 | **Start from something** | 38 Starters: song templates, each with a kit, chords and cards. |
-| **Change your mind** | Undo, up to 256 moves back. |
-| **Take it with you** | One WAV, a stem for each lane, or MIDI. |
+| **Change your mind** | Undo, up to 256 moves back. Each song also has its last two saves. |
+| **Take it with you** | One WAV, a stem for each lane, or MIDI. Or a song with its samples, to open on another Drumboy. |
 
 ## Play it in your browser
 
