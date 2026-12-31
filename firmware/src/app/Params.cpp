@@ -331,8 +331,8 @@ static struct CacheSlot {
 }* gCache = nullptr;
 static uint32_t gCacheTick = 0;
 static int gGone = -1;   // deleted, and in the last slot
-// one past the highest deleted, of synth and of sampler sounds: a song may still name it, so it is not given again
-static uint16_t gPast[2];
+// one past the highest deleted of each run: a song may still name it, so it is not given again
+static uint16_t gPast[kPresetRuns];
 
 static int listFind(int id) {
     int lo = 0, hi = gListN - 1;
@@ -716,7 +716,7 @@ PresetOpen presetsOpen(PresetStorage& st) {
     listChanged();
     gStorage = nullptr;
     gGone = -1;
-    gPast[0] = gPast[1] = 0;
+    memset(gPast, 0, sizeof gPast);
     cacheClear();
     if (!gList) return res;
     bool listed = false;
@@ -773,13 +773,12 @@ void presetsWriteIndex() {
     if (gIndexWanted && gStorage && writeIndexFile(*gStorage, gIndexPrint)) gIndexWanted = false;
 }
 
-// One past the largest of its kind, so a deleted id is not reused; at the top, the first free one.
-int presetNextId(bool sampler) {
+// One past the largest of its run, so a deleted id is not reused; at the top, the first free one.
+int presetNextId(UnitId engine) {
     if (!gStorage || !gList || gListN >= gListCap) return -1;
-    const int first = sampler ? kPresetFirstSample : kPresetFirstUser,
-              last = sampler ? kPresetUserMax : kPresetFirstSample - 1;
-    const auto in = [&](int id) { return id >= first && id <= last; };
-    int id = in(gPast[sampler]) ? gPast[sampler] : first, free = first;
+    const int run = presetRunOf(engine), first = kPresetRunFirst[run];
+    const auto in = [&](int id) { return id >= first && id < kPresetRunFirst[run + 1]; };
+    int id = in(gPast[run]) ? gPast[run] : first, free = first;
     for (int k = listSplit(); k < gListN; ++k) {
         const int has = gList[k].id;
         if (!in(has)) continue;
@@ -794,6 +793,10 @@ static void indexFollows() {
     gIndexWanted = !(listed && writeIndexFile(*gStorage, fp));   // if it fails the next start reads the files again
 }
 
+void presetPassed(int id) {
+    if (uint16_t& past = gPast[presetRun(id)]; id >= past) past = (uint16_t)(id + 1);
+}
+
 PresetDrop presetDrop(int id) {
     if (!gStorage || !gList) return PresetDrop::NoCard;
     // unread, UNDO could not put it back
@@ -802,7 +805,7 @@ PresetDrop presetDrop(int id) {
     if (!gStorage->removeFile(gList[k].file)) return PresetDrop::Failed;
     gCache[kPresetCache].rec = cacheFind(id)->rec;
     gGone = id;
-    if (uint16_t& past = gPast[presetEngine(id) == core::unit::Sampler]; id >= past) past = (uint16_t)(id + 1);
+    presetPassed(id);   // by its number: LIVE's old ones lie among the synths'
     cacheDrop(id);
     memmove(&gList[k], &gList[k + 1], (size_t)(gListN - k - 1) * sizeof(PresetInfo));
     --gListN;
@@ -835,7 +838,7 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
         id = overwriteId;
         strcpy(oldFile, gList[k].file);
     } else {
-        id = presetNextId(rec.engine == core::unit::Sampler);
+        id = presetNextId(rec.engine);
         if (id < 0) return PresetSave::Full;
     }
     rec.id = (uint16_t)id;

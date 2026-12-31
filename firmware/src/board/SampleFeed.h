@@ -13,6 +13,7 @@ void auditionStart(int sample, bool heard);
 // `part` plays it once it is read, with `preset`'s values if not -1. One that can't be read ends the lane's trial.
 void auditionTry(int sample, int part, int preset);
 void auditionUntried();   // the lane no longer waits for it
+void previewNeeds(int sample);   // read until it is in memory, or another one is asked for. -1: none
 bool auditionPump();   // True: it has just ended, well or not
 app::Toast auditionProblem();
 

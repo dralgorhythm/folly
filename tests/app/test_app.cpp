@@ -7548,6 +7548,28 @@ static void testSongPack() {
     ok(r.toast() == "PACKED, 2 SAMPLES MISSING", "two: " + r.toast());
     ok(there("Sample/PAPER TRAM 2/PAPER TRAM 2.DBP"), "never into one that is there");
 
+    // a WAV that went from the card unseen is one more that is missing, and the rest goes
+    const std::vector<std::string> all = r.sv.moreFiles;
+    r.sv.moreFiles.erase(std::find(r.sv.moreFiles.begin(), r.sv.moreFiles.end(), "Sample/C/snare.wav"));
+    r.key(Key::Ok);
+    pass(60);
+    ok(!r.ui->exporting() && r.toast() == "PACKED, 3 SAMPLES MISSING" &&
+           there("Sample/PAPER TRAM 3/PAPER TRAM 3.DBP") && there("Sample/PAPER TRAM 3/kick.wav") &&
+           !there("Sample/PAPER TRAM 3/snare.wav"),
+       "it is counted, and the others are packed: " + r.toast());
+    r.sv.moreFiles = all;
+
+    // a kit that waits for its bar lands before the pack begins
+    const size_t had = r.sv.moreFiles.size();
+    ++r.tp.kit.posted;
+    r.key(Key::Ok);
+    pass(60);
+    ok(r.ui->exporting() && r.sv.moreFiles.size() == had, "a kit on its way: the pack waits for it");
+    r.tp.kit.landed = r.tp.kit.posted;
+    pass(60);
+    ok(!r.ui->exporting() && r.sv.moreFiles.size() > had, "and goes when it has landed: " + r.toast());
+    r.sv.moreFiles = all;
+
     // on another song, opened from FILES
     r.pj->sounds[0].params[0] = 0;
     strcpy(r.pj->name, "OTHER");
@@ -11255,6 +11277,44 @@ static void testLaneRole() {
     }
 }
 
+// Each of Folly's own samples, on a sampler lane and on GRAIN, kept and put on again
+static void testYoursBuiltIn() {
+    DirPresets& dp = shippedPresets();
+    presetsOpen(dp);
+    Rig r;
+    int own = 0;
+    while (own < r.lib->count && !r.lib->items[own].path) ++own;
+    ok(own == 12, "Folly's own samples: " + std::to_string(own));
+    setSampleLib(r.lib);
+    std::vector<int> kept;
+    for (const core::UnitId engine : {core::unit::Sampler, core::unit::Grain})
+        for (int i = 0; i < own; ++i) {
+            const int lane = engine == core::unit::Sampler ? 7 : 0;
+            const std::string who =
+                std::string(engine == core::unit::Sampler ? "a sampler's " : "GRAIN's ") + r.lib->items[i].name;
+            makeSound(r.pj->sounds[lane], engine, engines::paramsOf);
+            r.pj->sounds[lane].params[0] = (int16_t)i;
+            r.home();
+            r.tap(lane);
+            r.soundKey(Key::Flt1);
+            r.sv.now += 20;
+            r.ui->tick();
+            r.marked(Key::Add);
+            for (int k = 0; k < 30; ++k) r.sv.now += 20, r.ui->tick();
+            r.key(Key::Ok);
+            const int id = r.pj->sounds[lane].preset;
+            ok(has(r.toast(), "SAVED") && presetOwner(id) == PresetOwner::Player, who + " is kept: " + r.toast());
+            bool unread = false;
+            int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
+            ok(presetPlays(id, unread) == i && !unread && applyPresetSound(engine, v, colour, id) && v[0] == i,
+               who + " comes back as itself, not as " + std::to_string(v[0]));
+            kept.push_back(id);
+        }
+    for (const int id : kept) presetDrop(id);
+    setSampleLib(nullptr);
+    presetsOpen(dp);
+}
+
 // YOURS: what the player kept, a synth's or a sampler's sound, on any lane.
 static void testYours() {
     DirPresets& dp = shippedPresets();
@@ -14630,6 +14690,7 @@ int main() {
     testShedFloor();
     testPresetFx();
     testSavePreset();
+    testYoursBuiltIn();
     testYours();
     testLaneRole();
     testParts();

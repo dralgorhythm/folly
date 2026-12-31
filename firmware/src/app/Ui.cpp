@@ -2323,6 +2323,10 @@ void Ui::exportSong() {
     }
     if (tp_.playing && !exportsBeside(exportSess_.kind())) stop();
     lightsOut();
+    // nothing is kept while it goes on, so what was just changed goes to the card first
+    const uint32_t now = clock_.nowMs();
+    keepAt_ = now - kKeepMs;
+    keepWork(now, true);
     exportSess_.setSong(projectMode_.exportSong());
     if (!exportSess_.start()) {
         say(exportSess_.note());
@@ -2401,8 +2405,9 @@ void Ui::startedOn(const WorkPlace& at) {
     songCame();
 }
 
-void Ui::keepPlaying(uint32_t now) {
-    if (!card_.keepsPlaying() || now - touchedAt_ < kKeepMs || now - playKeepAt_ < kKeepPlayingMs) return;
+void Ui::keepPlaying(uint32_t now, bool atOnce) {
+    if (!card_.keepsPlaying() || (!atOnce && (now - touchedAt_ < kKeepMs || now - playKeepAt_ < kKeepPlayingMs)))
+        return;
     playKeepAt_ = now;
     songs_.knowsTape();
     const Project& song = clean();
@@ -2433,7 +2438,7 @@ void Ui::keepWork(uint32_t now, bool atOnce) {
     const bool open = temp_.byHand() || tempPending(tp_.temp) || kitPending(tp_.kit) ||
         recSess_.status().state == REC_TAKING || card_.takeGoes();
     if (tp_.playing || open) {
-        if (!open) keepPlaying(now);
+        if (!open) keepPlaying(now, atOnce);
         keepDue_ = true;
         keepAt_ = now;
         return;

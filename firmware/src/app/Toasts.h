@@ -495,6 +495,7 @@
     X(CardErrorNum, "CARD ERROR #") \
     X(CardWriteFailed, "CARD WRITE FAILED: NOT SAVED") \
     X(NoCard, "NO CARD IN THE SLOT") \
+    X(NotInBrowser, "NOT IN THE BROWSER") \
     X(SongFirst, "THE NEXT SONG COMES IN FIRST") \
     X(SongStays, "NO CARD: THIS SONG PLAYS ON") \
     X(CardFormat, "FORMAT THE CARD ON A COMPUTER: FAT32, MBR") \

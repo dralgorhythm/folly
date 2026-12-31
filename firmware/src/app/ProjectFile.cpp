@@ -1146,8 +1146,11 @@ void getSamples(Cur& c, SampleLib* lib, int* missing) {
     for (int e = 0; e < n && c.in->ok; ++e) {
         const int old = getSample(c, key);
         if (!lib || old < 0 || old >= kMaxSamples) continue;
-        int now = lib->find(key);
-        if (now < 0) now = lib->addMissing(key);
+        int now = -1;
+        if (!lib->besideSong(key, now)) {
+            now = lib->find(key);
+            if (now < 0) now = lib->addMissing(key);
+        }
         sampleTable().map[old] = (int16_t)now;
         if (missing && (now < 0 || lib->items[now].gone)) ++*missing;
     }

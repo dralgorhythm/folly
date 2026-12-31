@@ -25,6 +25,7 @@ static bool waitingReady = false;
 static int16_t laneHeard[app::kLanes];   // the sample each lane last had in memory, + 1; 0: none
 
 static int auditionWanted = -1;
+static int previewed = -1;   // the sample of the preset being listened to, until it is in memory
 static bool auditionHeard = true;
 static board::Card::Load auditionLoad = board::Card::Load::Ok;
 static struct {
@@ -90,6 +91,10 @@ void auditionTry(int s, int part, int preset) {
     gTrial.preset = preset;
 }
 void auditionUntried() { gTrial.lane = 0; }
+void previewNeeds(int sample) {
+    previewed = sample;
+    if (sample >= 0 && !recording() && need(sample)) previewed = -1;
+}
 app::Toast auditionProblem() {
     switch (auditionLoad) {
         case board::Card::Load::Ok: return app::Toast::None;
@@ -252,6 +257,10 @@ void loadNeededSamples() {
     // The kit of the song's next slot: only the main loop stages it, so it does not change during the read.
     app::SongKitLog& sk = transport.songKit;
     if (sk.fed != sk.asks && transport.kit.staged && needKit(*transport.kit.staged)) sk.fed = sk.asks;
+    if (app::kitPending(ks) || (waiting && !waitingReady) || sk.fed != sk.asks) return;
+    if (previewed >= 0 && !need(previewed)) return;
+    previewed = -1;
+    board::card.letGoRead();   // an open read holds up every keep, and a lane, a kit or a cursor may have moved on
 }
 
 void songWaits(const app::Project* pj) {

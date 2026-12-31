@@ -243,7 +243,8 @@ bool presetCanBack();
 
 bool presetLibraryOpen();
 int presetPlays(int id, bool& unread);   // the sample one of the player's sounds plays, from its file; -1: none
-int presetNextId(bool sampler = false);   // -1: no card or no room
+int presetNextId(core::UnitId engine = core::kNoUnit);   // for a sound of that engine. -1: no card or no room
+void presetPassed(int id);   // the player deleted it before this start, and the index does not say so: not given again
 void defaultSynthPages(int16_t pages[kSynthPages][kParamsPerPage]);
 void defaultLanePages(int16_t pages[kLanePages][kParamsPerPage]);
 

@@ -91,6 +91,7 @@ struct MemPresets : PresetStorage {
         return files.erase(name) != 0;
     }
     std::set<std::string> changed;   // saved or deleted since the page last took it (wb_kept_next)
+    std::vector<int> passed;   // numbers deleted before this start: the page keeps no index
 };
 
 // PRISM's card bank pack (BANKS.NPK), a piece at a time (web/tools/make_data.py cuts it): the index, then a bank's
@@ -353,6 +354,17 @@ struct WebServices : HostServices {
         if (leftHow != Left::Kept) return;
         if (leftFresh) changed.insert(songFile(leftTo));
         changed.insert(leftFile(leftTo));
+    }
+    // TO SHARE: a folder made here would be gone with the page, and the song in it would have lost its samples
+    bool noFolder = false;   // said once
+    bool newFolder(app::Str<48>&) override {
+        noFolder = true;
+        return false;
+    }
+    app::Toast cardProblem() override {
+        if (!noFolder) return HostServices::cardProblem();
+        noFolder = false;
+        return app::Toast::NotInBrowser;
     }
     bool forgetLeft(int slot) override {
         changed.insert(leftFile(slot));
@@ -817,6 +829,8 @@ EMSCRIPTEN_KEEPALIVE void wb_preset_add(const char* name, const uint8_t* data, i
 }
 EMSCRIPTEN_KEEPALIVE int wb_presets_ready() {
     const PresetOpen r = presetsOpen(W->presets);
+    for (const int id : W->presets.passed)
+        if (presetOwner(id) == PresetOwner::Player) presetPassed(id);
     W->libraryCount = r.count;
     return r.count;
 }
@@ -950,7 +964,10 @@ EMSCRIPTEN_KEEPALIVE int wb_keep_give(const char* file, const uint8_t* data, int
     }
     if (kind == "PRS/") {
         if (n) W->presets.files[rest].assign(data, data + n);
-        else W->presets.files.erase(rest);
+        else {
+            W->presets.files.erase(rest);
+            W->presets.passed.push_back(atoi(rest.c_str()));   // a file's name begins with its number
+        }
         return 1;
     }
     if (kind == "KIT/") {

@@ -1016,7 +1016,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
         const bool is = mark != undo_.beside.mark;
         return {undo_.beside.slot, is, undo_.beside.apart, is && songs_.nudged(song)};
     }
-    void keepPlaying(uint32_t now);
+    void keepPlaying(uint32_t now, bool atOnce);
     uint32_t wireFrom_ = 0;   // first change over MIDI since the last keep
     // the last input; the last look while playing; the song on the card or on its way there
     uint32_t touchedAt_ = 0, playKeepAt_ = 0, playMark_ = 0;

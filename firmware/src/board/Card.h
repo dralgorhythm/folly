@@ -88,6 +88,9 @@ class Card {
     app::SongFile openSong(const char* path);
     int64_t bytesLeft();
     bool reading() const;   // ask again on the next pass
+    void letGoRead() {   // what loadSome or auditionSome began: nobody will ask for it again
+        if (reading()) dropRead();
+    }
     // Every sample a project uses, in a cache with nothing else but takes no card has. Call with the sound stopped.
     void loadProjectSamples(app::SampleLib& lib, const app::Project& pj);
     // When ensureLoaded just refused a sample as Full (app/SampleCache.h). makeHole first. True: once no voice reads

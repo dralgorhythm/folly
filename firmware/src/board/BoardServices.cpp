@@ -298,6 +298,7 @@ class BoardServices : public app::Services {
     void auditionSlice(int s, int slice) override { instrument.auditionSlice(s, slice); }
     void previewPreset(int part, int preset) override {
         // Its card bank must be in memory before the notes start, and stay while it plays.
+        previewNeeds(-1);
         if (!app::presetLoad(preset)) return;   // reads its file: a few ms
         previewBanks(nullptr);
         if (app::presetEngine(preset) == core::unit::Prism) {
@@ -305,7 +306,7 @@ class BoardServices : public app::Services {
             if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewBanks(v);
         } else if (core::playsSample(app::presetEngine(preset))) {
             int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
-            if (app::applyPresetSound(app::presetEngine(preset), v, colour, preset) && !recording()) need(v[0]);
+            if (app::applyPresetSound(app::presetEngine(preset), v, colour, preset)) previewNeeds(v[0]);
         }
         loadNeededWaves();
         const app::AudioHold hold(*this);
@@ -317,6 +318,7 @@ class BoardServices : public app::Services {
     }
     void previewOver() override {
         auditionUntried();
+        previewNeeds(-1);
         previewBanks(nullptr);
         const app::AudioHold hold(*this);
         instrument.endTrial();

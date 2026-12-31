@@ -2,6 +2,8 @@
 // (wb_keep_give, wb_keep_open).
 #include "web_api.cpp"
 
+#include "ToRow.h"
+
 #include <string>
 
 static int checks = 0, fails = 0;
@@ -187,6 +189,95 @@ int main() {
     store["WORK"] = {0xFF, 0xFF, 1, 0, 1, 2, 3};
     ok(!reopen(), "a last song that can't be read: Folly opens on its own");
     ok(!strcmp(W->pj->name, "DEMO"), "which is DEMO");
+
+    // YOURS: a page's recording, and each of Folly's own samples, on another visit
+    store.clear();
+    reopen();
+    const int voice = recorded(0.5);
+    std::map<int, std::string> kept;
+    const auto keeps = [&](int sample, core::UnitId engine) {
+        PresetRecord rec;
+        memset(&rec, 0, sizeof rec);
+        W->ui->layerDown(4);
+        W->ui->layerUp(4);
+        makeSound(W->pj->sounds[4], engine, engines::paramsOf);
+        W->pj->sounds[4].params[0] = (int16_t)sample;
+        W->pj->sounds[4].preset = 0;
+        if (W->ui->mode() != Mode::Sound) press(Key::Flt1);
+        wb_key((int)Key::Add, 1);
+        render(0.4);
+        press(Key::Ok);
+        wb_key((int)Key::Add, 0);
+        render(0.7);
+        press(Key::Ok);
+        const int id = W->pj->sounds[4].preset;
+        ok(presetOwner(id) == PresetOwner::Player, std::string("kept to YOURS: ") + W->lib->items[sample].name);
+        kept[id] = W->lib->items[sample].name;
+        return id;
+    };
+    ok(voice >= 12, "(a recording comes after Folly's own)");
+    int last = 0;
+    for (const core::UnitId engine : {core::unit::Sampler, core::unit::Grain}) {
+        for (int i = 0; i < 12; ++i) keeps(i, engine);
+        last = keeps(voice, engine);
+    }
+    take();
+    reopen();
+    for (const auto& k : kept) {
+        bool unread = false;
+        const int plays = presetPlays(k.first, unread);
+        ok(plays >= 0 && !unread && W->lib->items[plays].name == k.second && W->lib->items[plays].data,
+           k.second + " comes back as " + (plays < 0 ? "nothing" : W->lib->items[plays].name));
+    }
+    ok(kept.size() == 26, "(26 sounds)");
+
+    // a deleted sound's number
+    ok(presetDrop(last) == PresetDrop::Gone && presetNextId() == last + 1, "deleted, its number isn't given again");
+    take();
+    reopen();
+    ok(!presetExists(last) && presetNextId() == last + 1, "nor on the next visit: " + std::to_string(presetNextId()));
+    const int more = keeps(0, core::unit::Grain);
+    ok(more == last + 1, "the next one has its own");
+    ok(presetDrop(more) == PresetDrop::Gone, "(that one goes as well)");
+    take();
+    reopen();
+    take();
+    reopen();
+    ok(presetNextId() == more + 1, "nor on the visits after");
+
+    // TO SHARE
+    const auto share = [] {
+        press(Key::File);
+        toRow(*W->ui, 0);
+        wb_turn(4, kFactoryProjects + kCardSlots);
+        for (int i = 0; i < 6; ++i) {
+            wb_turn(6, 1);
+            render(0.2);
+        }
+        ok(W->ui->exportKind() == EXPORT_PACK, "(on TO SHARE)");
+        press(Key::Ok);
+    };
+    W->pj->sounds[4].engine = core::unit::Sampler;
+    W->pj->sounds[4].params[0] = (int16_t)voice;
+    press(Key::Lane);
+    wb_turn(1, 3);
+    render(2);
+    wb_keep_now();
+    ok(take().count("WORK") == 1, "(a song that plays the recording)");
+    const size_t listed = (size_t)W->lib->count;
+    for (int again = 0; again < 2; ++again) {
+        share();
+        const char* said = W->ui->toast();
+        ok(said && !strcmp(said, "NOT IN THE BROWSER"),
+           std::string("TO SHARE says why not: ") + (said ? said : "nothing"));
+        render(3);
+        std::string has;
+        for (const std::string& n : take()) has += " " + n;
+        ok(!W->ui->exporting() && has.empty() && (size_t)W->lib->count == listed, "and keeps nothing:" + has);
+        press(Key::File);
+    }
+    const Bytes before = fileOf(W->ui->clean());
+    ok(reopen() && fileOf(*W->pj) == before, "the song is as it was");
 
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

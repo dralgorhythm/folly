@@ -46,9 +46,12 @@ void SongPack::marks(SampleLib& lib) {
     all_ = 0;
     for (int i = 0; i < lib.count; ++i) {
         Path from;
-        lib.items[i].packed = used[(size_t)i] && theirs(i, from) && !lib.items[i].gone;
+        const bool own = used[(size_t)i] && theirs(i, from);
+        // the list may not know yet that one has gone
+        const bool gone = lib.items[i].gone || (own && lib.onCard && !lib.onCard(from.c_str()));
+        lib.items[i].packed = own && !gone;
         all_ += lib.items[i].packed;
-        missing_ += used[(size_t)i] && lib.items[i].gone;
+        missing_ += used[(size_t)i] && gone;
     }
 }
 
@@ -96,7 +99,9 @@ bool SongPack::exportStep(ExportStatus& out) {
     };
     if (stops_) return ends(EXPORT_STOPPED);
     if (at_ < 0) {
-        if (p_.card().checking() || begins()) return true;
+        // a change on its way to the card gets there first; a kit on its way would land in the song and not in the
+        // folder
+        if (p_.card().checking() || p_.card().keepGoes() || kitPending(p_.transport().kit) || begins()) return true;
         why_ = p_.cardFailure();
         return ends(EXPORT_FAILED);
     }
