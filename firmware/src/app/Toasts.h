@@ -438,6 +438,8 @@
     X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
     X(AgainReplaces, GLYPH_OK " REPLACES @") \
     X(AgainDropsChanges, GLYPH_OK " DROPS OTHER CHANGES") \
+    X(PackMissesOne, "PACKED, 1 SAMPLE MISSING") \
+    X(PackMisses, "PACKED, # SAMPLES MISSING") \
     X(SongNoSlot, "NO EMPTY SLOT: RIGHT S BRINGS BACK @") \
     X(WorkNoSlot, "NO EMPTY SLOT: SONG FROM BEFORE NOT KEPT") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \

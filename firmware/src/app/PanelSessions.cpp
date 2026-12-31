@@ -200,8 +200,12 @@ ExportSession::Pump ExportSession::pump() {
     const uint8_t was = status_.percent;
     if (exporter_.exportStep(status_)) return status_.percent != was ? Pump::Progress : Pump::Running;
     running_ = false;
-    if (status_.result == EXPORT_DONE && status_.missing) setNote(ToastMsg{Toast::ExportMissing, status_.missing});
-    else if (status_.result == EXPORT_DONE) {
+    if (status_.result == EXPORT_DONE && status_.missing) {
+        const Toast lacks = status_.kind != EXPORT_PACK ? Toast::ExportMissing
+            : status_.missing == 1                      ? Toast::PackMissesOne
+                                                        : Toast::PackMisses;
+        setNote(ToastMsg{lacks, status_.missing});
+    } else if (status_.result == EXPORT_DONE) {
         const Toast saved = status_.kind == EXPORT_MIDI ? Toast::MidiSaved
             : status_.kind == EXPORT_PACK               ? Toast::SongPacked
             : status_.kind == EXPORT_STEMS              ? Toast::StemsSaved

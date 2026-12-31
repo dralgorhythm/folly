@@ -15,12 +15,6 @@ static void nameUnder(Canvas& cv, const Sleeve& s, int cx, int y, int w) {
     cv.text(F::kMono400_16, cx, y + 30, sub.c_str(), kDim, Align::Center, kLs04, w);
 }
 
-static void sleeveTag(Canvas& cv, int right, int y, const char* s, uint32_t c) {
-    const int tw = Canvas::measure(F::kDisplay600_16, s, kLs06) + 20;
-    cv.fill(right - tw, y, tw, 26, c, 255, 3);
-    cv.text(F::kDisplay600_16, right - tw / 2, y + 2, s, kDark, Align::Center, kLs06);
-}
-
 // The field: dark sounds left, bright ones right, short ones at the foot. The one on show is amber while it is only on
 // trial; small squares lead back over the last few heard.
 constexpr int kFieldX = 408, kFieldY = 90, kFieldW = 500, kFieldH = 304, kFieldIn = 16;
@@ -151,7 +145,7 @@ static void drawSounds(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     }
     drawDisc(cv, kDiscX, kY + kW / 2, kDiscR, s.col, s.on || trying ? f.tp.through(cap::kStepsPerBar) : 0.0f);
     drawSleeve(cv, kX, kY, kW, s, 255);
-    if (trying) sleeveTag(cv, kX + kW + 8, kY - 2, GLYPH_OK " KEEPS IT", kAmber);
+    if (trying) trialTag(cv, kX + kW + 8, kY - 2);
     else if (s.on) sleeveTag(cv, kX + kW + 8, kY - 2, s.tag.c_str(), kGood);
     nameUnder(cv, s, kCx, 312, kNameW);
 }
@@ -244,7 +238,9 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         drawDisc(cv, kDiscX, kBigY + kBig / 2, kDiscR, s.col, s.on ? f.tp.through(cap::kStepsPerBar) : 0.0f);
         drawSleeve(cv, kBigX, kBigY, kBig, s, 255);
         nameUnder(cv, s, kWidth / 2, 304, kWidth - 2 * kBigX + 200);
-        if (!s.tag.empty()) sleeveTag(cv, kBigX + kBig + 8, kBigY - 2, s.tag.c_str(), s.on ? kGood : acc);
+        constexpr int kTagX = kBigX + kBig + 8, kTagY = kBigY - 2;
+        if (ui.browse().tries()) trialTag(cv, kTagX, kTagY);
+        else if (!s.tag.empty()) sleeveTag(cv, kTagX, kTagY, s.tag.c_str(), s.on ? kGood : acc);
     }
     if (n <= 0) {
         Text why, todo;

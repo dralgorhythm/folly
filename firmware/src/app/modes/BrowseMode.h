@@ -99,6 +99,8 @@ class BrowseMode final : public ModeController {
     bool kitOwn(int row) const;   // kept by the player
     bool kitIsOn(int row) const { return kitOn_ >= 0 && kitAt(row) == kitOn_; }
     int varied() const { return vary_; }   // of kVaryFull; 0: the sound is as it was
+    // The lane plays what it doesn't have, or is about to: three bars keeps it, UNDO ends it.
+    bool tries() const;
     bool variesOwn() const { return vary_ && varyOf_ < 0; }
     int kitOn() const { return kitOn_ < 0 ? -1 : rowOf(kitOn_); }   // -1: none since KITS was shown
     void kitCalledOff();   // UNDO took the swap back before it landed
@@ -153,6 +155,7 @@ class BrowseMode final : public ModeController {
     void hearVaried();
     void keepVaried();
     void varyOver();
+    void ownAgain();
     void loadKit();
     void keepKit();
     NameTurn made_;

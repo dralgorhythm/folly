@@ -5,7 +5,7 @@ namespace gfx::page {
 
 // FILES on SOUNDS: a folder's rows on the left, what the cursor is on at the right.
 constexpr int kListX = 52, kListW = 520, kTopY = 68, kBoxH = 368, kHeadH = 34, kRowH = 33, kRows = 10;
-constexpr int kLookX = 588, kLookW = 320, kLookMid = kLookX + kLookW / 2;
+constexpr int kLookX = 588, kLookW = 320, kLookMid = kLookX + kLookW / 2, kFootY = kTopY + kBoxH - 30;
 static_assert(kHeadH + kRows * kRowH <= kBoxH);
 
 static void folderMark(Canvas& cv, int x, int y, uint32_t c) {
@@ -54,7 +54,7 @@ static void drawNaming(Canvas& cv, const Dig& d, uint32_t acc) {
     }
     say(cv, kTopY + 274, "WAS", kDim);
     say(cv, kTopY + 296, d.inHand(), kDim);
-    cv.text(F::kDisplay600_16, kLookMid, kTopY + kBoxH - 30, GLYPH_OK " MOVES IT HERE", kInk, Align::Center);
+    cv.text(F::kDisplay600_16, kLookMid, kFootY, GLYPH_OK " MOVES IT HERE", kInk, Align::Center);
 }
 
 // The file in hand, or on its way: over what the cursor is on.
@@ -66,6 +66,10 @@ static void drawInHand(Canvas& cv, const Dig& d, uint32_t acc) {
     if (t.empty()) return;
     cv.text(F::kDisplay600_16, kLookMid, kTopY + 7, t.c_str(), acc, Align::Center, 0, kLookW - 24);
     if (d.moving() > 0) cv.fill(kLookX + 12, kTopY + 30, (kLookW - 24) * d.moving() / 100, 3, acc);
+    Str<32> who;
+    d.users(who);   // has the same line
+    if (d.takes() && who.empty())
+        cv.text(F::kDisplay600_16, kLookMid, kFootY, "P + " GLYPH_OK " PUTS IT HERE", acc, Align::Center);
 }
 
 static void drawLook(Canvas& cv, const Ui& ui, uint32_t acc) {
@@ -79,9 +83,10 @@ static void drawLook(Canvas& cv, const Ui& ui, uint32_t acc) {
         cv.fill(kLookMid - 46, mid - 22, 92, 58, acc, 255, 6);
     } else if (const int8_t* const loud = sampleWave(&ui.samples(), d.heard())) {
         constexpr int kBars = kSampleBars / 2, kPitch = 3;
+        const int most = d.moving() >= 0 || *d.inHand() ? 40 : 52;   // under drawInHand's line
         for (int k = 0; k < kBars; ++k) {
             const int8_t a = loud[2 * k], b = loud[2 * k + 1];
-            const int h = 2 + (a > b ? a : b) * 52 / 127;
+            const int h = 2 + (a > b ? a : b) * most / 127;
             cv.fill(kLookMid - kBars * kPitch / 2 + k * kPitch, mid - h, 2, 2 * h, acc);
         }
     } else cv.fill(kLookMid - 120, mid - 1, 240, 2, kLine);
@@ -89,6 +94,7 @@ static void drawLook(Canvas& cv, const Ui& ui, uint32_t acc) {
                                up ? "UP ONE FOLDER" : name, kInk, Align::Center);
     int y = kTopY + 162 + lines * 28;
     if (folder) return;
+    if (ui.browse().tries()) trialTag(cv, kLookMid + trialTagW() / 2, kFootY - 38);
     const FileLook* const l = d.look();
     if (!l) return;
     Text a, b;
@@ -108,7 +114,7 @@ static void drawLook(Canvas& cv, const Ui& ui, uint32_t acc) {
     say(cv, y += 22, b.c_str(), kDim);
     Str<32> who;
     d.users(who);
-    cv.text(F::kDisplay600_16, kLookMid, kTopY + kBoxH - 30, who.c_str(), kInk, Align::Center, 0, kLookW - 16);
+    cv.text(F::kDisplay600_16, kLookMid, kFootY, who.c_str(), kInk, Align::Center, 0, kLookW - 16);
 }
 
 void drawFiles(Canvas& cv, const Ui& ui, uint32_t acc) {
@@ -133,6 +139,7 @@ void drawFiles(Canvas& cv, const Ui& ui, uint32_t acc) {
                                                                 : "READING";
         cv.text(F::kDisplay700_22, kListX + kListW / 2, kTopY + 170, why, kInk, Align::Center, kLs02);
         if (d.naming()) drawNaming(cv, d, acc);
+        else drawInHand(cv, d, acc);
         return;
     }
     int from = d.row() - kRows / 2;

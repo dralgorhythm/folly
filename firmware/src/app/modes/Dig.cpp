@@ -25,13 +25,13 @@ void Dig::shut() {
     p_.files().openFolder(nullptr);
     state_ = State::Shut;
     naming_ = false;
-    if (step_ == Step::No) ask_ = Ask::No;
+    if (step_ == Step::No) unasked();
     rests_ = looked_ = false;
     heard_ = -1;
 }
 
 void Dig::read() {
-    if (step_ == Step::No) ask_ = Ask::No;
+    if (step_ == Step::No) unasked();
     naming_ = false;
     rests_ = looked_ = false;
     heard_ = -1;
@@ -92,7 +92,7 @@ void Dig::to(int row) {
     const uint32_t now = p_.clock().nowMs();
     row_ = row;
     naming_ = false;
-    if (step_ == Step::No) ask_ = Ask::No;
+    if (step_ == Step::No) unasked();
     looked_ = false;
     heard_ = -1;
     rests_ = row < count() && kind(row) != FileKind::Folder;
@@ -268,7 +268,15 @@ bool Dig::songPlays(const Names& n) const {
     return has(p_.project()) || has(p_.clean());   // a slot's kit or TEMP lies over the song's own
 }
 
-void Dig::hide(const char* at, bool on) { p_.files().hideFile(at, on); }
+void Dig::hide(const char* at, bool on) {
+    p_.files().hideFile(at, on);
+    p_.samplesChanged();
+}
+
+void Dig::unasked() {
+    if (ask_ == Ask::Known && p_.toasts().holds(askUntil_)) p_.toasts().drop();
+    ask_ = Ask::No;
+}
 
 void Dig::asks() {
     ask_ = Ask::Looks;
@@ -280,10 +288,11 @@ void Dig::asks() {
 // Whether the file under the cursor may be deleted, and says why not. Its names lie on the stack only while it asks.
 bool Dig::mayGo() {
     Names n;
-    const Toast why = kind(row_) != FileKind::Wav || !names(row_, n) ? Toast::NotAWav
-        : !strncasecmp(n.path(), "FOLLY/", 6) ? Toast::ShippedStays   // an update brings them back
-        : songPlays(n)                        ? Toast::SongPlaysIt
-                                              : Toast::None;
+    const Toast why = kind(row_) != FileKind::Wav ? Toast::NotAWav
+        : !names(row_, n)                         ? Toast::PathTooLong
+        : !strncasecmp(n.path(), "FOLLY/", 6)     ? Toast::ShippedStays   // an update brings them back
+        : songPlays(n)                            ? Toast::SongPlaysIt
+                                                  : Toast::None;
     if (why != Toast::None) p_.say(why);
     return why == Toast::None;
 }
@@ -319,6 +328,7 @@ void Dig::clear() {
     } else if (ask_ == Ask::Known) {
         askUntil_ = now + BrowseMode::kAskMs;
         p_.say(Toast::FileAgain);
+        p_.toasts().hold(askUntil_);
     } else {
         asks();
         p_.say(Toast::LooksInSongs);
@@ -382,7 +392,10 @@ void Dig::look() {
     ask_ = Ask::Known;
     knownAt_ = p_.clock().nowMs();
     askUntil_ = knownAt_ + BrowseMode::kAskMs;
-    if (step_ == Step::No) p_.say(Toast::FileAgain);
+    if (step_ == Step::No) {
+        p_.say(Toast::FileAgain);
+        p_.toasts().hold(askUntil_);
+    }
     p_.dirty();
 }
 
@@ -458,7 +471,7 @@ void Dig::lift() {
     }
     Names n;
     if (!puts() || !names(row_, n)) {
-        p_.say(Toast::NotAWav);
+        p_.say(puts() ? Toast::PathTooLong : Toast::NotAWav);
         return;
     }
     if (!strncasecmp(n.path(), "FOLLY/", 6)) {
@@ -471,13 +484,17 @@ void Dig::lift() {
     p_.dirty();
 }
 
+static bool follys(const char* folder) { return !strcasecmp(folder, "FOLLY") || !strncasecmp(folder, "FOLLY/", 6); }
+
+bool Dig::takes() const { return from_[0] && step_ == Step::No && state_ == State::Ready && !follys(at_); }
+
 void Dig::paste() {
     if (state_ != State::Ready) return;
     if (step_ != Step::No || !from_[0]) {
         p_.say(step_ != Step::No ? Toast::FileMoving : Toast::NoFileInHand);
         return;
     }
-    if (!strcasecmp(at_, "FOLLY") || !strncasecmp(at_, "FOLLY/", 6)) {
+    if (follys(at_)) {
         p_.say(Toast::FollysFolder);
         return;
     }

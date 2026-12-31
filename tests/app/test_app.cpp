@@ -7532,7 +7532,7 @@ static void testSongPack() {
 
     r.key(Key::Ok);
     pass(60);
-    ok(!r.ui->exporting() && has(r.toast(), "1 WAVS MISSING"), "it ends, and says what it lacks: " + r.toast());
+    ok(!r.ui->exporting() && r.toast() == "PACKED, 1 SAMPLE MISSING", "it ends, and says what it lacks: " + r.toast());
     ok(there("Sample/PAPER TRAM/kick.wav") && there("Sample/PAPER TRAM/KICK #2.wav") &&
            there("Sample/PAPER TRAM/kick #2 #1.wav") && there("Sample/PAPER TRAM/snare.wav") &&
            there("Sample/PAPER TRAM/PAPER TRAM.DBP"),
@@ -7541,8 +7541,11 @@ static void testSongPack() {
        "the song in hand keeps its own: " + keyOf(0) + keyOf(3));
 
     // a second pack takes another folder
+    r.pj->sounds[6].engine = core::unit::Sampler;
+    r.pj->sounds[6].params[0] = (int16_t)r.lib->addMissing("/A/lost too.wav");
     r.key(Key::Ok);
     pass(60);
+    ok(r.toast() == "PACKED, 2 SAMPLES MISSING", "two: " + r.toast());
     ok(there("Sample/PAPER TRAM 2/PAPER TRAM 2.DBP"), "never into one that is there");
 
     // a WAV that went from the card unseen is one more that is missing, and the rest goes
@@ -7888,6 +7891,178 @@ static void testFilesMoveMeets(int what) {
     setSampleLib(nullptr);
 }
 
+// A sound on trial on SOUNDS: UNDO ends the trial and no more, and says what is back. One that was kept is UNDO's own.
+static void testUndoOnTrial() {
+    const auto pass = [](Rig& r) {
+        r.sv.now += 300;
+        r.ui->tick();
+    };
+    const auto song = [](const Rig& r) { return std::make_unique<Project>(*r.pj); };
+    const auto same = [](const Project& a, const Rig& r) { return !memcmp(&a, r.pj, sizeof a); };
+    const auto heard = [](const Rig& r) { return (int)(r.sv.previews.size() + r.sv.trials.size()); };
+    constexpr int kLane = 0;
+    for (const bool smp : {true, false}) {
+        const std::string who = smp ? "a sampler lane: " : "a synth lane: ";
+        Rig r;
+        r.sv.lib = r.lib;
+        if (smp) {
+            r.pj->sounds[kLane].engine = core::unit::Sampler;
+            r.pj->sounds[kLane].params[0] = 2;
+        }
+        r.tap(kLane);
+        r.tp.playing = true;
+        r.home();
+        const auto start = song(r);
+        r.turn(0, 6);
+        pass(r);
+        const auto turned = song(r);
+        ok(turned->bpm != start->bpm, who + "(TEMPO is the last thing done)");
+        const std::string back = std::string(smp ? r.lib->items[2].name
+                                                 : soundName(start->sounds[kLane].engine, start->sounds[kLane].preset,
+                                                             start->sounds[kLane].role)) +
+            " > LANE 1";
+        r.key(Key::PartK);
+        pass(r);
+        const bool down = r.ui->browseIdx() + 1 < r.ui->browseCount();
+        const Key there = down ? Key::Right : Key::Left, home = down ? Key::Left : Key::Right;
+        r.key(there);
+        pass(r);
+        ok(heard(r) == 1 && !r.sv.previewsOver && same(*turned, r), who + "it plays, and the song has its own");
+        r.key(Key::SongK);
+        const std::string said = r.toast();
+        ok(said == back, who + "UNDO says what is back: " + said + ", not " + back);
+        pass(r);
+        ok(r.sv.previewsOver == 1 && same(*turned, r) && !has(r.toast(), "NOT KEPT"),
+           who + "the trial is over, and the TEMPO stays: " + r.toast());
+        r.key(Key::SongK);
+        ok(same(*start, r) && has(r.toast(), "UNDONE: TEMPO"), who + "the next UNDO is the song's: " + r.toast());
+
+        // before it is heard
+        r.key(home);
+        pass(r);
+        r.key(Key::Right);
+        r.key(Key::Left);
+        const int before = heard(r);
+        r.key(there);
+        r.key(Key::SongK);
+        pass(r);
+        ok(heard(r) == before && same(*start, r) && has(r.toast(), "> LANE 1"),
+           who + "ended before it is heard, it never is: " + r.toast());
+
+        // kept: nothing is on trial, and UNDO takes the sound back
+        r.key(home);
+        pass(r);
+        r.key(there);
+        pass(r);
+        r.key(Key::Ok);
+        pass(r);
+        ok(!same(*start, r), who + "kept: " + r.toast());
+        r.key(home);
+        pass(r);
+        r.key(there);
+        pass(r);
+        r.key(Key::SongK);
+        ok(same(*start, r) && has(r.toast(), "UNDONE"),
+           who + "with the lane's own under the cursor UNDO takes the kept sound back: " + r.toast());
+    }
+    {   // VARY of the lane's own sound is a trial too
+        Rig r;
+        const auto start = song(r);
+        r.tap(kLane);
+        r.key(Key::PartK);
+        r.ui->keyDown(Key::Spare);
+        r.turn(7, 7);
+        pass(r);
+        r.ui->keyUp(Key::Spare);
+        ok(r.ui->browse().varied(), "(varied)");
+        r.key(Key::SongK);
+        pass(r);
+        ok(!r.ui->browse().varied() && r.sv.previewsOver && same(*start, r) && has(r.toast(), "> LANE 1"),
+           "UNDO ends VARY's trial: " + r.toast());
+    }
+}
+
+// FILES deletes a WAV: the saved songs' tapes are asked again. A path no song can hold is called that by every key.
+static void testFilesTellTapes() {
+    Rig r;
+    static std::vector<std::string> room;
+    room.reserve(8);
+    r.lib->pathRoom = [](int bytes) { return bytes > 0 ? room.emplace_back((size_t)bytes, 0).data() : nullptr; };
+    r.sv.lib = r.lib;
+    setSampleLib(r.lib);
+    r.sv.withKits();
+    const std::string deep(200, 'D'), longest = deep + "/" + std::string(60, 'w') + ".wav";
+    r.sv.moreFiles = {"one.wav", longest};
+    const Dig& d = r.ui->browse().dig();
+    const auto pass = [&](int n) {
+        for (; n > 0; --n) {
+            r.sv.now += 20;
+            r.ui->tick();
+        }
+    };
+    const auto files = [&] {
+        r.key(Key::PartK);
+        for (int i = 0; i < 40; ++i) r.turn(0, -1);
+        pass(20);
+    };
+    const auto tells = [&] {   // a rest on the tape
+        r.home();
+        r.sv.tells.clear();
+        r.memory(2);
+        pass(60);
+        return r.sv.tells.size();
+    };
+    r.memory(2);
+    r.saves();
+    pass(100);
+    tells();
+    ok(!tells(), "a tape is asked once");
+    files();
+    r.key(Key::Right);
+    pass(20);
+    ok(d.name(d.row()) == std::string("one.wav"), std::string("(on the WAV) ") + d.name(d.row()));
+    r.marked(Key::Clear);
+    pass(40);
+    r.marked(Key::Clear);
+    ok(d.count() == 1, "(deleted) " + r.toast());
+    ok(tells() > 0, "and again once a WAV is gone");
+    files();
+    r.key(Key::Left);
+    r.key(Key::Ok);
+    pass(20);
+    r.key(Key::Right);
+    pass(20);
+    ok(d.kind(d.row()) == FileKind::Wav, std::string("(on the deep one) ") + d.name(d.row()));
+    r.key(Key::Ok);
+    ok(has(r.toast(), "PATH TOO LONG"), "three bars: " + r.toast());
+    r.marked(Key::Copy);
+    ok(has(r.toast(), "PATH TOO LONG"), "C and three bars: " + r.toast());
+    r.marked(Key::Clear);
+    ok(has(r.toast(), "PATH TOO LONG"), "the small ring and three bars: " + r.toast());
+    setSampleLib(nullptr);
+}
+
+// ALL on SOUNDS' first knob says what lies left of it, and a shelf's word goes with the shelf
+static void testShelfWords() {
+    Rig r;
+    const auto tag = [&](int i) { return std::string(r.cell(i).tag.c_str()); };
+    r.key(Key::PartK);
+    ok(r.val(0) == "ALL" && tag(0) == GLYPH_LEFT "FILES", "ALL names FILES: " + tag(0));
+    r.turn(0, 1);
+    ok(r.val(0) != "ALL" && tag(0) != GLYPH_LEFT "FILES", "and one engine's shelf doesn't: " + tag(0));
+    r.turn(0, -2);
+    ok(r.val(0) == "YOURS", "(YOURS)");
+    Text why, todo;
+    r.ui->browseEmpty(why, todo);
+    ok(has(todo.c_str(), "SAVES A SOUND"), std::string("what goes to the card is saved: ") + todo.c_str());
+    r.turn(0, -1);
+    ok(r.val(0) == "ALTERNATES" && has(r.toast(), "NO ALTERNATES HERE"), "(ALTERNATES has none): " + r.toast());
+    r.turn(0, -1);
+    ok(r.val(0) == "KITS" && r.toast().empty(), "NO ALTERNATES HERE goes with them: " + r.toast());
+    r.turn(0, -1);
+    ok(r.val(0) == "FILES" && r.toast().empty(), "nor is it over FILES: " + r.toast());
+}
+
 // FILES deletes: it asks with who else plays the file, and UNDO has it back while the page is open
 static void testFilesDelete() {
     Rig r;
@@ -7946,6 +8121,14 @@ static void testFilesDelete() {
     r.sv.keeping = false;
     pass(10);
     ok(users() == "USED BY PAPER TRAM" && has(r.toast(), "AGAIN DELETES IT"), "one song counts once: " + users());
+    pass(150);
+    ok(has(r.toast(), "AGAIN DELETES IT"), "the question stands for as long as a press answers it");
+    r.key(Key::Left);
+    ok(!has(r.toast(), "AGAIN DELETES IT"), "and goes with its file: " + r.toast());
+    r.key(Key::Right);
+    ring();
+    pass(10);
+    ok(has(r.toast(), "AGAIN DELETES IT"), "(asked anew)");
     Kit kit;
     kitOf(*r.pj, "DUSK", kit);
     kit.sounds[4].engine = core::unit::Sampler;
@@ -14517,6 +14700,9 @@ int main() {
     testSampleBrowser();
     testFiles();
     testFilesDelete();
+    testUndoOnTrial();
+    testFilesTellTapes();
+    testShelfWords();
     testFilesMove();
     testSongPack();
     for (int what = 0; what < 5; ++what) testFilesMoveMeets(what);

@@ -153,9 +153,6 @@ static const engines::PageDef& inHand(const Ui& ui, const engines::PageDef* page
     const int at = enginePageOf(ui.knobsPage());
     return at >= 0 && at < np ? pages[at] : shown;
 }
-void drawNeeds(Canvas& cv, const char* what, uint32_t acc) {
-    if (what) cv.text(F::kDisplay600_16, kWidth - 24, 95, Text().add("NEEDS ").add(what).c_str(), acc, Align::Right);
-}
 static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const Sound so = pj.sounds[ui.part()];
