@@ -311,7 +311,7 @@ Pick a hit with {{key:FACE ON}}, and the knobs are its own:
 
 {{screen:NOTES HELD|With a hit picked}}
 
-`ROOT ONLY` means that {{knob:NOTES HELD/CHORD}} sounds as one note: raise `VOICES` on MIDI's `LANES`, unless the screen says that the sound can't stack.
+`RAISE VOICES, MIDI` means that {{knob:NOTES HELD/CHORD}} sounds as one note: raise `VOICES` on MIDI's `LANES`. If a sound can't stack, the screen says so.
 
 {{knob:NOTES SLIDE/SLIDE}} takes `STRUM`'s place on a hit with no chord. The note before bends into this one, as long as that note's {{knob:STEPS HELD/GATE}} reaches it.
 

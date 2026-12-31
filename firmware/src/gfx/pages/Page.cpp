@@ -155,10 +155,25 @@ void caption(Canvas& cv, const char* s) {   // top right: the top left is note()
             Align::Right);
 }
 
+static void noteOn(Canvas& cv, const char* s, uint32_t c, int alpha, Align side, float ls) {
+    const int w = Canvas::measure(F::kDisplay600_16, s, ls) + 18, x = side == Align::Left ? 15 : kWidth - 15 - w;
+    cv.fill(x, 90, w, 27, 0x0c0e18, alpha, 6);
+    cv.text(F::kDisplay600_16, side == Align::Left ? x + 9 : x + w - 9, 95, s, c, side, ls);
+}
 void note(Canvas& cv, const char* s) {
-    if (!*s) return;
-    cv.fill(15, 90, Canvas::measure(F::kDisplay600_16, s, kLs06) + 18, 27, 0x0c0e18, 170, 6);
-    cv.text(F::kDisplay600_16, 24, 95, s, kCapInk, Align::Left, kLs06);
+    if (*s) noteOn(cv, s, kCapInk, 170, Align::Left, kLs06);
+}
+static int tagW(const char* s) { return Canvas::measure(F::kDisplay600_16, s, kLs06) + 20; }
+void sleeveTag(Canvas& cv, int right, int y, const char* s, uint32_t c) {
+    const int tw = tagW(s);
+    cv.fill(right - tw, y, tw, 26, c, 255, 3);
+    cv.text(F::kDisplay600_16, right - tw / 2, y + 2, s, kDark, Align::Center, kLs06);
+}
+constexpr char kOnTrial[] = GLYPH_OK " KEEPS IT";
+void trialTag(Canvas& cv, int right, int y) { sleeveTag(cv, right, y, kOnTrial, kAmber); }
+int trialTagW() { return tagW(kOnTrial); }
+void drawNeeds(Canvas& cv, const char* what, uint32_t acc) {
+    if (what) noteOn(cv, Text().add("NEEDS ").add(what).c_str(), acc, 235, Align::Right, 0);
 }
 
 bool hearsLive(Text& t, const Project& pj) {

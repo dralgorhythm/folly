@@ -907,6 +907,8 @@ AmpsTaken: Take one out on a lane it names.
 ShowAgain: It plays by itself until you touch something. Your song waits.
 AgainReplaces: Another song is in that slot. The same keys again replace it.
 AgainDropsChanges: This tape also has changes you left there. The same keys again drop them.
+PackMissesOne: The song is packed, but one of its samples isn't on this card. Its lane is silent in the pack too.
+PackMisses: The song is packed, but some of its samples aren't on this card. Their lanes are silent in the pack too.
 SongNoSlot: The new song you left had no slot to go to. {{key:UNDO}} brings it back until you switch off. Then save it over one you can lose.
 WorkNoSlot: The card had a song you never saved, and every slot was taken, so it is gone.
 NoEmptySlot: Turn {{knob:PROJECTS/ROW}} to a song you can lose, and save there.

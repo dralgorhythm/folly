@@ -121,7 +121,7 @@ The device's messages say what happened; this page says how. Every page key open
 | F (top right row) | SHIFT + | anywhere | CABLES, how the sockets are used, LANES, what each lane hears and sends, and TAUGHT, which controller turns what |
 | D | press | anywhere | opens SOUNDS; again: the page before |
 | D | press | SOUNDS | back to the page before |
-| D | SHIFT + | anywhere | KITS, ten sounds at once |
+| D | SHIFT + | anywhere | KITS, ten sounds at once. One turn further left is FILES, the card's folders |
 | double ring | press | anywhere | opens MIX (MIX, SCOPE, EQ); again: the page before |
 | double ring | hold | anywhere | + a knob or a key: its page, until you let go |
 | double ring | SHIFT + | anywhere | the whole mix, in gold: MIX, EQ, COMP and PUMP |

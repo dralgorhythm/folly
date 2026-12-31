@@ -161,6 +161,9 @@ void note(Canvas& cv, const char* s);   // top left: what a page adds to the pla
 void footer(Canvas& cv, const char* s);
 void drawNeeds(Canvas& cv, const char* what,
                uint32_t acc);   // top right: what the turned knob waits for; null: nothing
+void sleeveTag(Canvas& cv, int right, int y, const char* s, uint32_t c);
+void trialTag(Canvas& cv, int right, int y);   // the sound is heard, and not the lane's yet
+int trialTagW();
 bool hearsLive(Text& t, const Project& pj);   // false, and nothing said: it hears no lane that plays what Folly hears
 void nothingFrom(Text& t, const Project& pj);   // what LIVE and REC listen to, when nothing came yet
 

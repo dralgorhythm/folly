@@ -34,6 +34,7 @@ class Dig {
     // read back; the old one goes when no song, sound or kit has it
     void paste();
     bool naming() const { return naming_; }
+    bool takes() const;   // the file in hand can be put here
     const char* inHand() const { return from_; }   // its path; "": none
     const char* newName() const { return to_ + stem_; }   // while naming, without .wav
     int cursor() const { return cur_; }
@@ -84,6 +85,7 @@ class Dig {
     static constexpr uint32_t kReadMs = 600;   // a press counts once the answer can have been read
     uint32_t knownAt_ = 0;
     void asks();
+    void unasked();   // the question goes, and its words with it
     void look();   // through one more song or sound
     void usersOf(Str<32>& out) const;
     void go();   // the name is right

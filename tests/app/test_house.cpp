@@ -156,7 +156,7 @@ void notes() {
         r.pj->sounds[9].voices = 1;
         r.sv.now += 1000;
         r.ui->tick();
-        CHECK(differ(was, shot(r, "n-root")) > 60, "ROOT ONLY is seen");
+        CHECK(differ(was, shot(r, "n-root")) > 60, "a chord that plays its root alone says so");
     }
     {
         Rig r;
