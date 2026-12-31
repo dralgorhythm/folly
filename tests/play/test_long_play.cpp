@@ -927,7 +927,9 @@ struct Player {
         }
         if (ui->shift()) lift(Key::Shift);
         if (sv.songFiles.size() == had || ui->exporting()) return;
-        const Project& was = sv.forOthers;
+        static Project was;
+        was = sv.forOthers;
+        fitted(was);
         const std::string file = sv.moreFiles.back();   // written last
         ++reached["a song packed"];
         if (rng() % 3 == 0) return;
