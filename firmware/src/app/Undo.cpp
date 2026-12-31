@@ -290,6 +290,7 @@ DBOY_COLD void Undo::songKit() {
     const bool going = !song && own_ && at_ != kDone && tag_.kind == Kind::Song;
     landsBare_ = tp_.landed != seenLanded_ && !song && !going;
     if (!song && !going && own_ && at_ != kDone && !kitWas_ && !tag_.kit) restOnOwn();
+    const bool rest = kitWas_ && !song && !going && own_ && at_ != kDone && j_.open();
     kitWas_ = tp_.songKit.on != 0;
     if (!going) j_.close();
     for (int i = j_.undos() + j_.redos() - 1; i >= 0; --i) {   // what was done to a song's kit alone goes with it
@@ -297,6 +298,12 @@ DBOY_COLD void Undo::songKit() {
         if (t.kit && t.kit != kNoKit && t.kind == Kind::Edit &&
             j_.within(i, [](size_t from, size_t to) { return ofKit(from, to); }))
             t.kind = Kind::Spent;
+    }
+    // A gesture on a kit that went before the look was done: the rest of the look is still its own, or one UNDO would
+    // leave half a Ground.
+    if (rest && j_.undoTag().kind != Kind::Spent) {
+        if (landsBare_) j_.reopen();   // with what landed
+        else own_ = false;   // it joins, and the next turn is another gesture
     }
     tag_.kit = tp_.songKit.epoch();   // a turn still going on is another gesture on these sounds
     if (song) {
