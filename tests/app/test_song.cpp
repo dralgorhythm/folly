@@ -1392,6 +1392,65 @@ static void testSongKit() {
         r.undo();
         ok(same(*r.pj, *was), who + "UNDO takes it back");
     }
+    // The kit goes when only a part of a take has been looked at: the song stops, the next slot has another kit, or
+    // that and a card on the same line. The take is one step still, and UNDO leaves no half of it.
+    {
+        const char* const kinds[] = {"the song stops", "the next slot has another kit", "and a card lands with it"};
+        int within = 0;
+        for (int kind = 0; kind < 3; ++kind)
+            for (int passes = 0; passes < 24; ++passes) {
+                const std::string who =
+                    std::string("a take, ") + std::to_string(passes) + " passes, " + kinds[kind] + ": ";
+                KitRig r;
+                r.go(200);
+                r.play(2);
+                r.to(12);
+                r.go(200);
+                Ground& g = r.pj->grounds[2];
+                *was = *r.pj;
+                Undo& undo = r.ui->undoing();
+                const int undos = undo.undos();
+                const uint8_t kit = r.tp.songKit.on;
+                if (kind == 2) {
+                    undo.lands("a card");
+                    r.tp.landings.push({LandKind::CardLand, core::LandGrid::Bar, 0, 0, kDeck[0].id});
+                }
+                r.sv.now += 5000;
+                undo.begin(r.sv.now);
+                for (int l = 5; l < 8; ++l)
+                    for (int i = 0; i < cap::kStepsPerBar; ++i) {
+                        laneEd(*r.pj, 2, l).st[i].ov = 1;
+                        setLock(g, stepPos(l, i), kLockColour + col::LEVEL, (int16_t)(-20 - i));
+                    }
+                undo.name("TAKE");
+                for (int n = 0; n < passes; ++n) r.ui->tick();
+                if (kind == 0) r.tp.playing = 0;   // no key: that would look at all of it
+                const uint32_t moved = r.tp.songKit.moved;
+                for (int b = 0; b < 40000 && r.tp.songKit.moved == moved; ++b) {
+                    r.seq->process(32, r.sv.now);
+                    r.seq->rings(false);
+                }
+                ok(kit && r.tp.songKit.moved != moved && r.tp.songKit.on != kit, who + "(the kit is gone)");
+                within += undo.undos() > undos && memcmp(undo.before().grounds[2].locks, g.locks, sizeof g.locks);
+                r.go(200);
+                *copy = *r.pj;
+                ok(undo.undos() == undos + 1, who + "one step, not " + std::to_string(undo.undos() - undos));
+                r.undo();
+                const auto isAs = [&](const Project& p) {
+                    const Ground &a = r.pj->grounds[2], &b = p.grounds[2];
+                    return a.nLocks == b.nLocks && !memcmp(a.steps, b.steps, sizeof a.steps) &&
+                        !memcmp(a.locks, b.locks, sizeof a.locks);
+                };
+                ok(isAs(*was), who + "UNDO takes all of it back");
+                r.sv.now += 5000;
+                r.ui->keyDown(Key::Shift);
+                r.key(Key::SongK);
+                r.ui->keyUp(Key::Shift);
+                r.go(200);
+                ok(isAs(*copy), who + "REDO brings all of it");
+            }
+        ok(within > 2, "(the kit went inside so many looks: " + std::to_string(within) + ")");
+    }
     // A card that moves COLOUR lifts by itself while the song's kit is on, after a gesture on the player's own sounds.
     int lives = 0;
     for (const CardDef& d : kDeck) {
