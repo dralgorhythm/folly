@@ -468,6 +468,7 @@
   "CardErrorNum": "CARD ERROR #",
   "CardWriteFailed": "CARD WRITE FAILED: NOT SAVED",
   "NoCard": "NO CARD IN THE SLOT",
+  "NotInBrowser": "NOT IN THE BROWSER",
   "SongFirst": "THE NEXT SONG COMES IN FIRST",
   "SongStays": "NO CARD: THIS SONG PLAYS ON",
   "CardFormat": "FORMAT THE CARD ON A COMPUTER: FAT32, MBR",

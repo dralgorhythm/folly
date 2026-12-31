@@ -949,6 +949,7 @@ CardError:
 CardRetry: Push the card in and save again.
 CardErrorNum: Check the card on a computer. Quote the number when you ask for help.
 CardWriteFailed: Your song is still in memory. Do not switch off: try again, or another slot.
+NotInBrowser: `TO SHARE` makes a folder on a card, and the page has none. WAV, stems and MIDI come as downloads.
 SongFirst: What you asked for was this song's, so it goes when the next one comes in on the bar.
 SongStays: Put the card back and load the next song again.
 NoCard: Put it in, also while Folly is on: songs save a second later, and new samples are listed once nothing plays.

@@ -25,9 +25,9 @@ constexpr int kPresetSize = 256;
 constexpr int kPresetMoving = 320;   // with movers, before the CRC
 constexpr int kPresetMaxBytes = kPresetMoving;
 constexpr bool presetSizeOk(uint32_t n) { return n == (uint32_t)kPresetSize || n == (uint32_t)kPresetMoving; }
-constexpr int kPresetIndexHeader = 16;
+constexpr int kPresetIndexHeader = 20;
 constexpr int kPresetIndexEntry = 64;
-constexpr int kPresetIndexVersion = 6;   // 6: lists a sampler lane's sounds
+constexpr int kPresetIndexVersion = 7;   // 6: lists a sampler lane's sounds. 7: LIVE's have numbers of their own
 constexpr int kPresetCap = 1024;   // what the firmware lists (64 KB of index)
 
 // A number never changes meaning. Only presetOwner knows the ranges (tools/preset_owner_lint.py).
@@ -37,6 +37,9 @@ constexpr int kPresetBuiltins = 100;
 constexpr int kPresetFirstUser = kPresetBuiltinFirst + kPresetBuiltins;   // a saved preset gets the next id from here
 constexpr int kPresetFirstSample =
     20000;   // a sampler lane's: a Folly that skips their files never gives a number twice
+// LIVE's, the upper part of the same range. 1.0 skips their files too; 1.1 and 1.2 list them, and go on from the
+// largest number they list: one of a sampler's must never lie above LIVE's
+constexpr int kPresetFirstLive = 26000;
 constexpr int kPresetUserMax = 32000;
 constexpr int kPresetFactoryMore = 32001;   // an older build refuses these files
 // past it a project's int16 is negative, which means none; 32768..65534 is kept for a third range
@@ -49,6 +52,14 @@ constexpr PresetOwner presetOwner(int id) {
     if (id <= kPresetUserMax) return PresetOwner::Player;
     return id >= kPresetFactoryMore && id <= kPresetFactoryMoreMax ? PresetOwner::Factory : PresetOwner::None;
 }
+// The player's numbers are three runs: a synth's sounds, a sampler lane's, LIVE's.
+constexpr int kPresetRuns = 3;
+constexpr int kPresetRunFirst[kPresetRuns + 1] = {kPresetFirstUser, kPresetFirstSample, kPresetFirstLive,
+                                                  kPresetUserMax + 1};
+constexpr int presetRunOf(UnitId engine) {
+    return engine == core::unit::Sampler ? 1 : engine == core::unit::Live ? 2 : 0;
+}
+constexpr int presetRun(int id) { return (id >= kPresetFirstSample) + (id >= kPresetFirstLive); }
 // The player's newest is last.
 constexpr int32_t presetOrder(int id) { return (int32_t)presetOwner(id) * 65536 + id; }
 // 0 for any other number.
@@ -368,30 +379,28 @@ inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
 }
 
 // The index: a header ("DBPX", version, count, the folder's fingerprint, one past the highest number deleted of each
-// kind), entries (id, role, voices, banks, name[22],
+// run), entries (id, role, voices, banks, name[22],
 // file[32], engine, place[2]), then the CRC-32 of it all. Read and written a piece at a time: its 64 KB is never in
 // memory. Another version is rebuilt: raise it when more files are listed or an
 // entry says more.
 inline size_t presetIndexSize(int count) { return (size_t)kPresetIndexHeader + (size_t)count * kPresetIndexEntry + 4; }
 
-inline void encodePresetIndexHeader(int count, uint32_t fingerprint, const uint16_t past[2],
+inline void encodePresetIndexHeader(int count, uint32_t fingerprint, const uint16_t past[kPresetRuns],
                                     uint8_t out[kPresetIndexHeader]) {
     memset(out, 0, kPresetIndexHeader);
     memcpy(out, "DBPX", 4);
     out[4] = kPresetIndexVersion;
     core::wr16(out + 6, (uint32_t)count);
     core::wr32(out + 8, fingerprint);
-    core::wr16(out + 12, past[0]);
-    core::wr16(out + 14, past[1]);
+    for (int i = 0; i < kPresetRuns; ++i) core::wr16(out + 12 + 2 * i, past[i]);
 }
-inline bool decodePresetIndexHeader(const uint8_t* d, int& count, uint32_t& fingerprint, uint16_t past[2]) {
+inline bool decodePresetIndexHeader(const uint8_t* d, int& count, uint32_t& fingerprint, uint16_t past[kPresetRuns]) {
     if (memcmp(d, "DBPX", 4) != 0 || d[4] != kPresetIndexVersion || d[5] != 0) return false;
     const int c = core::rd16(d + 6);
     if (c > kPresetCap) return false;
     count = c;
     fingerprint = core::rd32(d + 8);
-    past[0] = core::rd16(d + 12);
-    past[1] = core::rd16(d + 14);
+    for (int i = 0; i < kPresetRuns; ++i) past[i] = core::rd16(d + 12 + 2 * i);
     return true;
 }
 inline void encodePresetIndexEntry(const PresetInfo& e, uint8_t out[kPresetIndexEntry]) {

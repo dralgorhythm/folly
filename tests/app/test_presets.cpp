@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
@@ -329,11 +330,12 @@ static void testNames() {
     buf[28] = '/';
     ok(!decodePresetIndexEntry(buf, g), "an entry whose file name has a separator is refused");
     uint8_t h[kPresetIndexHeader];
-    uint16_t past[2] = {1007, 20003};
+    uint16_t past[kPresetRuns] = {1007, 20003, 26001};
     encodePresetIndexHeader(131, 0xDEADBEEF, past, h);
     int c = 0;
     uint32_t fp = 0;
-    ok(decodePresetIndexHeader(h, c, fp, past) && c == 131 && fp == 0xDEADBEEF && past[0] == 1007 && past[1] == 20003,
+    ok(decodePresetIndexHeader(h, c, fp, past) && c == 131 && fp == 0xDEADBEEF && past[0] == 1007 && past[1] == 20003 &&
+           past[2] == 26001,
        "the index header reads back");
     encodePresetIndexHeader(kPresetCap + 1, 1, past, h);
     ok(!decodePresetIndexHeader(h, c, fp, past), "a count above the limit is refused");
@@ -916,7 +918,7 @@ static void testOwners() {
     freshLibrary();
     presetsOpen(only);
     ok(presetNextId() == 1001, "at the player's top, the first free number of the player's");
-    ok(presetNextId(true) == kPresetFirstSample, "a sampler sound has numbers of its own");
+    ok(presetNextId(core::unit::Sampler) == kPresetFirstSample, "a sampler sound has numbers of its own");
     freshLibrary(2);
     presetsOpen(only);
     ok(cardIds() == std::vector<int>({32001, 1000}), "a full list keeps the factory's");
@@ -1146,12 +1148,14 @@ static void testSampled() {
     st.failRemove = false;
     ok(presetDrop(id) == PresetDrop::Gone && !presetExists(id) && presetExists(synth) && st.files.size() == files - 1,
        "deleted: its file and its row");
-    ok(presetNextId(true) == kPresetFirstSample + 1, "its number is not given again: a song may name it");
+    ok(presetNextId(core::unit::Sampler) == kPresetFirstSample + 1,
+       "its number is not given again: a song may name it");
     freshLibrary();
     ok(!presetsOpen(st).rebuilt && !presetExists(id) && presetExists(synth), "the index says so too");
     st.files["1500 New.PRS"] = st.files["1000 Bass.PRS"];   // from a computer: the index no longer fits
     freshLibrary();
-    ok(presetsOpen(st).rebuilt && presetNextId(true) == kPresetFirstSample + 1, "nor after another start");
+    ok(presetsOpen(st).rebuilt && presetNextId(core::unit::Sampler) == kPresetFirstSample + 1,
+       "nor after another start");
     ok(presetBack() == -1, "another start has nothing to put back");
     PresetRecord again = sampled("Clap", "CLAP/one.wav");
     ok(presetSave(again, -1, id) == PresetSave::Ok, "saved");
@@ -1165,6 +1169,84 @@ static void testSampled() {
     ok(presetDrop(kPresetBuiltinFirst) == PresetDrop::Unread, "the built-in ones stay");
     freshLibrary();
     ok(!presetsOpen(st).rebuilt && presetExists(id), "the index has it again");
+}
+
+// LIVE's sounds count apart from a synth's, as a sampler's do: a release that skips their files would give a synth's
+// new sound the number of one.
+static void testLiveNumbers() {
+    const auto live = [](int id, const char* name) {
+        PresetRecord r = makeRec(id, name);
+        r.engine = core::unit::Live;
+        memset(r.v, 0, sizeof r.v);
+        return r;
+    };
+    const auto save = [](PresetRecord r) {
+        int id = -1;
+        ok(presetSave(r, -1, id) == PresetSave::Ok, "saved");
+        return id;
+    };
+    MemStore st;
+    freshLibrary();
+    presetsOpen(st);
+    ok(save(sampled("Clap", "CLAP/one.wav")) == kPresetFirstSample && save(live(0, "Humm")) == kPresetFirstLive &&
+           save(sampled("Tick", "CLAP/two.wav")) == kPresetFirstSample + 1 &&
+           save(makeRec(0, "Bass")) == kPresetFirstUser && save(live(0, "Beat")) == kPresetFirstLive + 1,
+       "three runs, whatever was kept between");
+    ok(presetLoad(kPresetFirstLive) && presetEngine(kPresetFirstLive) == core::unit::Live &&
+           !strcmp(presetName(kPresetFirstLive), "Humm"),
+       "a LIVE sound loads under its number");
+
+    // The releases before: each gives one past the largest number it lists. 1.0 skips the files of both engines, 1.1
+    // and 1.2 a sampler's.
+    for (const bool listsLive : {false, true}) {
+        MemStore card = st;
+        std::vector<int> had, listed;
+        for (int k = 0; k < presetCount(); ++k) {
+            const int id = presetIdAt(k);
+            if (presetOwner(id) != PresetOwner::Player) continue;
+            had.push_back(id);
+            const UnitId e = presetEngine(id);
+            if (e != core::unit::Sampler && (listsLive || e != core::unit::Live)) listed.push_back(id);
+        }
+        const int next = *std::max_element(listed.begin(), listed.end()) + 1;
+        ok(!std::count(had.begin(), had.end(), next),
+           "an older release gives no number twice: " + std::to_string(next));
+        card.put(makeRec(next, "Older"), fname(next, "Older"));
+        freshLibrary();
+        presetsOpen(card);
+        ok(presetExists(next) && cardIds().size() == had.size() + 1, "back here, all are listed");
+        for (const UnitId e : {core::unit::Sampler, core::unit::Live, core::unit::Drum}) {
+            const int id = presetNextId(e);
+            ok(id > 0 && !presetExists(id), "and a new one gets a number of its own: " + std::to_string(id));
+        }
+        freshLibrary();
+        presetsOpen(st);
+    }
+
+    // one kept by a build that numbered LIVE's among the synths'
+    st.put(live(1007, "Old hum"), fname(1007, "Old hum"));
+    freshLibrary();
+    ok(presetsOpen(st).rebuilt && presetExists(1007) && presetLoad(1007) && presetEngine(1007) == core::unit::Live &&
+           !strcmp(presetName(1007), "Old hum"),
+       "an old LIVE number is listed and loads");
+    ok(presetNextId(core::unit::Live) == kPresetFirstLive + 2 && presetNextId() == 1008,
+       "new ones go on in their own runs");
+    ok(presetDrop(1007) == PresetDrop::Gone && !presetExists(1007) && !st.files.count(fname(1007, "Old hum")),
+       "it can be deleted");
+    ok(presetNextId() == 1008, "and its number isn't given to a synth's sound");
+    freshLibrary();
+    ok(!presetsOpen(st).rebuilt && presetNextId() == 1008, "nor after a start");
+    PresetRecord over = live(0, "Old hum");
+    ok(presetDrop(kPresetFirstLive + 1) == PresetDrop::Gone && save(over) == kPresetFirstLive + 2,
+       "nor is a new LIVE one's");
+
+    // where the index is not kept, as on the web page
+    MemStore page;
+    freshLibrary();
+    presetsOpen(page);
+    for (const int gone : {1004, 20002, 26003, 1001}) presetPassed(gone);
+    ok(presetNextId() == 1005 && presetNextId(core::unit::Sampler) == 20003 && presetNextId(core::unit::Live) == 26004,
+       "numbers said to be deleted are not given again");
 }
 
 // For tools/preset_owner_lint.py --against
@@ -1195,6 +1277,7 @@ int main(int argc, char** argv) {
     testOwners();
     testEngines();
     testSampled();
+    testLiveNumbers();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

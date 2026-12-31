@@ -310,6 +310,22 @@ bool SampleLib::keyAt(const char* path, char (&key)[kSamplePathMax]) const {
     return true;
 }
 
+bool SampleLib::besideSong(const char* key, int& i) {
+    if (!songAt || !onCard) return false;
+    const char* const slash = strrchr(songAt, '/');
+    const char* const file = slash ? slash + 1 : songAt;
+    const size_t folder = (size_t)(file - songAt), all = strlen(file), stem = all < 4 ? 0 : all - 4;   // .DBP
+    if (!stem || strncasecmp(key, file, stem) || key[stem] != '/') return false;
+    const char* const own = key + stem + 1;
+    char at[kSamplePathMax];
+    if (strlen(own) <= 4 || strchr(own, '/') || folder + strlen(own) >= sizeof at) return false;
+    memcpy(at, songAt, folder);
+    strcpy(at + folder, own);
+    if (!onCard(at)) return false;
+    i = fileAt(at, true);
+    return true;
+}
+
 void SampleLib::moved(const char* from, const char* to) {
     char key[kSamplePathMax];
     if (!keyAt(from, key)) return;

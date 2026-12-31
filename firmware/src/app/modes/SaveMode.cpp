@@ -21,7 +21,7 @@ char nameChar(char c, int d) {
 }
 
 int SaveMode::targetId() const {
-    return replaces() ? src_ : presetNextId(sample_ >= 0 || p_.sound().engine == core::unit::Sampler);
+    return replaces() ? src_ : presetNextId(sample_ >= 0 ? core::unit::Sampler : p_.sound().engine);
 }
 
 void SaveMode::bindings(Bind b[8]) const {
@@ -237,12 +237,12 @@ void SaveMode::stepChar(int d) {
     p_.dirty();
 }
 
-// A card's sample is stored by its lasting name.
+// By its lasting name: another card, or the next start, numbers it differently.
 static void keepSample(const SampleLib& lib, int sample, PresetRecord& rec) {
     rec.v[0] = (int16_t)sample;
-    if (sample < 0 || sample >= lib.count || !lib.items[sample].path) return;
+    if (sample < 0 || sample >= lib.count) return;
     lib.keyWithin(sample, rec.sample, sizeof rec.sample);
-    rec.v[0] = 0;   // a card that lacks it plays the first built-in
+    rec.v[0] = 0;   // where it is missing, the first built-in plays
 }
 void SaveMode::plain(PresetRecord& rec) const {
     presetColourDefaults(rec);

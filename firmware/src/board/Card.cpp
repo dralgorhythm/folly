@@ -1318,6 +1318,7 @@ int Card::auditionHolds(const SampleLib& lib, const Project& pj) const {
 // ---- FILES: the card as it is
 static DIR gFolder;   // stays open over many passes, on the mount gFolderOn (0: closed)
 static uint32_t gFolderOn = 0;
+static FILINFO gEntry;   // good until the next call that looks through a folder
 
 uint32_t Card::now() { return mounted() ? gVolume : 0; }
 
@@ -3016,11 +3017,13 @@ app::SongRead Card::readSome(int slot, Project& into, SampleLib& lib, bool first
     using Part = app::ProjectReader::Part;
     Part p = f_lseek(&gFile, s.reader.at()) == FR_OK ? Part::More : Part::Bad;
     SongSource src(gFile);
+    lib.songAt = s.slot == kFileSlot ? gSongFile : nullptr;
     while (p == Part::More) {
         p = readPart(s.reader, src, into, &lib);
         s.spoilt = s.spoilt || s.reader.at();
         if (HAL_GetTick() - from >= ms) break;
     }
+    lib.songAt = nullptr;
     if (p == Part::Whole && s.slot == kWorkSlot && !workIn(s.f[s.which], s.work)) p = Part::Bad;
     f_close(&gFile);
     if (p == Part::Whole) {
@@ -3245,33 +3248,51 @@ bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out
     constexpr const char* kBeside[] = {"KEPT.DBP", "CRASH.DBP"};
     constexpr int kSlotPlaces = 2 * kCardSlots, kWorkPlace = kSlotPlaces + (int)(sizeof kBeside / sizeof kBeside[0]);
     out = {};
-    if (at > kWorkPlace + 1 || !mounted()) return false;
+    if (!mounted()) return false;
     char path[app::kSamplePathMax + 8];
-    const auto ask = [&] {
+    const auto ask = [&](const char* own) {
         const FRESULT r = f_open(&gFile, path, FA_READ);
         if (r == FR_NO_FILE || r == FR_NO_PATH) return;
         bool whole = false;
         if (r == FR_OK) {
             FileSource src(gFile);
-            out.uses |= app::namesSample(src, key, orKey, out.name, whole);
+            out.uses |= app::namesSample(src, own, orKey, out.name, whole);
             f_close(&gFile);
         }
         out.unread |= !whole;
     };
-    if (at > kWorkPlace) {   // the pack it lies in: NAME/NAME.DBP
-        out.song = (uint8_t)at;
-        const char* const file = strrchr(orKey, '/');
-        const char* folder = file;
-        while (folder > orKey && folder[-1] != '/') --folder;
-        const int all = (int)(file - orKey), own = (int)(file - folder);
-        if (all + own + 5 >= (int)sizeof path) out.unread = true;
-        else if (own) {
-            memcpy(path, orKey + 1, (size_t)all - 1);
-            path[all - 1] = '/';
-            memcpy(path + all, folder, (size_t)own);
-            strcpy(path + all + own, ".DBP");
-            ask();
+    if (at > kWorkPlace) {   // the songs beside it, one a call: to NAME.DBP it is NAME/file.wav as well
+        constexpr int kLast = 255;   // SongUse::song is a byte
+        if (at > kLast) return false;
+        const char* const file = strrchr(orKey, '/') + 1;
+        const size_t folder = (size_t)(file - orKey) - 1;
+        memcpy(path, orKey + 1, folder);
+        path[folder ? folder - 1 : 0] = 0;
+        static DIR dir;
+        FRESULT r = f_opendir(&dir, path);
+        if (r == FR_NO_PATH) return false;
+        for (int left = at - kWorkPlace; r == FR_OK && left;) {
+            r = f_readdir(&dir, &gEntry);
+            if (r == FR_OK && !gEntry.fname[0]) {
+                f_closedir(&dir);
+                return false;
+            }
+            left -= !(gEntry.fattrib & AM_DIR) && !computers(gEntry) && endsIn(gEntry, ".DBP");
         }
+        f_closedir(&dir);
+        out.song = (uint8_t)at;
+        out.unread = r != FR_OK || at == kLast;
+        if (out.unread) return true;
+        const size_t name = strlen(gEntry.fname);
+        if (folder + name >= app::kSamplePathMax) return true;   // openSong takes none so long
+        if (folder) path[folder - 1] = '/';
+        strcpy(path + folder, gEntry.fname);
+        ask(key);
+        char* const own = (char*)gBuf;   // nothing that asks reads through it
+        memcpy(own, gEntry.fname, name - 4);
+        own[name - 4] = '/';
+        strcpy(own + name - 3, file);
+        if (!out.uses) ask(own);
         return true;
     }
     if (at == kWorkPlace) {   // the next start brings it back, though the song in hand has changed since
@@ -3281,13 +3302,13 @@ bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out
         const int now = newest(w);
         if (now < 0) return true;
         slotPath(path, kWorkSlot, kSlotExt[now]);
-        ask();
+        ask(key);
         return true;
     }
     if (at >= kSlotPlaces) {
         out.song = (uint8_t)at;
         strcpy(path, ownPath(kBeside[at - kSlotPlaces]));
-        ask();
+        ask(key);
         return true;
     }
     const bool left = at & 1;
@@ -3300,7 +3321,7 @@ bool Card::songUse(int at, const char* key, const char* orKey, app::SongUse& out
     const bool read = lookBoth(slot, f);
     for (int i = 0; i < 2; ++i) {
         slotPath(path, slot, kSlotExt[i]);
-        if (f[i].whole) ask();
+        if (f[i].whole) ask(key);
         out.unread |= f[i].unread || f[i].other;
     }
     out.unread |= !read;

@@ -16,7 +16,8 @@ A preset's number is its **id**. Songs store it, so it never changes meaning and
 | 800-879 | `content/prism` | `tools/prism_presets.py` | PRISM's own |
 | 900-999 | in the firmware | `app/Params.cpp` | the engines' built-in rows. Never a card file's |
 | 1000-19999 | the card only | SAVE on the panel, `tools/prs.py new` | the player's |
-| 20000-32000 | the card only | SAVE on a sampler lane, or on a sample in SOUNDS or FILES | the player's, a sample with its knobs |
+| 20000-25999 | the card only | SAVE on a sampler lane, or on a sample in SOUNDS or FILES | the player's, a sample with its knobs |
+| 26000-32000 | the card only | SAVE on a LIVE lane | the player's, on LIVE. Above a sampler's, as 1.1 and 1.2 list LIVE's sounds and not a sampler's, and number on from the largest they list. Those kept by 1.1 and 1.2 lie among the 1000s |
 | 32001-32024 | `content/engines` | `tools/engine_presets.py` from `presets.json` | BOW's |
 | 32025-32048 | `content/engines` | `tools/engine_presets.py` | sounds for the empty places of the shelf (short dark percussion and chords, short bright leads), none on PRISM |
 | 32073-32080 | `content/engines` | `tools/engine_presets.py` | what FM's BEND, IDX HOLD and KEY IDX and METAL's VEL BRIGHT do |

@@ -60,13 +60,18 @@ struct SampleLib {
     void keyOf(int i, char* out, int size) const;
     // While a packed song's file is written: the folder in Sample that `packed` samples are named in, else nullptr.
     const char* packs = nullptr;
-    // A packed sample's file name. Files of one name get a number, the same each time it is asked.
+    // While a song's file outside the slots is read: its path from the card's root, else nullptr.
+    const char* songAt = nullptr;
+    // A key that begins with that file's own name is a sample packed beside it, wherever the folder lies now and
+    // whatever it is called. False: not one, or not there. `i`: its place in the list, -1: no room.
+    bool besideSong(const char* key, int& i);
+    // A packed sample's file name. Files the card may take for one name get a number, the same each time it is asked.
     template <int N>
     void packedName(int i, Str<N>& out) const {
         const char* const file = fileOf(i);
         const int stem = (int)strlen(file) - 4;
         int same = 1;
-        for (int k = 0; k < i; ++k) same += items[k].packed && !strcasecmp(fileOf(k), file);
+        for (int k = 0; k < i; ++k) same += items[k].packed && maySame(fileOf(k), file);
         // a name that ends like a number of ours always gets one, or it could be another's
         const char* const mark = strrchr(file, '#');
         const bool marked =
@@ -131,6 +136,18 @@ struct SampleLib {
     float seconds(int i) const { return items[i].rate ? (float)items[i].length / (float)items[i].rate : 0.0f; }
 
    private:
+    // FAT ignores case past ASCII too, by a table that is not here: any letters there count as the same ones.
+    static bool maySame(const char* a, const char* b) {
+        const auto far = [](const char*& s) {
+            const bool is = *s & 0x80;
+            while (*s & 0x80) ++s;
+            return is;
+        };
+        for (;; ++a, ++b) {
+            if (far(a) != far(b) || strncasecmp(a, b, 1)) return false;
+            if (!*a) return true;
+        }
+    }
     const char* fileOf(int i) const {
         const char* const slash = strrchr(items[i].path, '/');
         return slash ? slash + 1 : items[i].path;

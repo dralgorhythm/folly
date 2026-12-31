@@ -137,6 +137,14 @@ else()
     target_compile_definitions(sample_trial_test PRIVATE SD_DMA_REACHES=sd_model_reaches)
     target_link_libraries(sample_trial_test PRIVATE play_checked fw_dsp)
     add_test(NAME sample_trial COMMAND sample_trial_test)
+    # what a player changed reaches the card whatever the samples are doing: the same, with the packing of songs and the power off and on
+    add_executable(song_safe_test ../board/test_song_safe.cpp ../board/trial/SdModelInterrupted.cpp ${FW}/board/SampleFeed.cpp ${FW}/board/Card.cpp
+        ${FW}/storage/CardCheck.cpp ${FW}/audio/WaveBanks.cpp ${FW}/audio/KeepLast.cpp ${FW}/audio/Hearing.cpp ${_sound_srcs}
+        ${_ff}/App/fatfs.c ${_ff}/Target/sd_diskio.c ${_ff}/Target/bsp_driver_sd.c ${_ff}/src/ff.c ${_ff}/src/ff_gen_drv.c ${_ff}/src/diskio.c ${_ff}/src/ffunicode.c)
+    target_include_directories(song_safe_test BEFORE PRIVATE ../board/trial ../storage/hal ${_ff}/App ${_ff}/Target ${_ff}/src)
+    target_compile_definitions(song_safe_test PRIVATE SD_DMA_REACHES=sd_model_reaches)
+    target_link_libraries(song_safe_test PRIVATE play_checked fw_dsp)
+    add_test(NAME song_safe COMMAND song_safe_test)
     # another song landing in the middle of a picture or a turn, on every page (#1576)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")   # (POSIX timers)
         add_executable(mid_picture_test test_mid_picture.cpp ${FW}/audio/KeepLast.cpp ${FW}/audio/Hearing.cpp ${_sound_srcs})
