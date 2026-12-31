@@ -180,7 +180,7 @@ The ten keys under the screen are the **lanes**. The keys on the right open **pa
 
 ### Copy, paste, clear, print
 - {{key:COPY}}, {{key:PASTE}}, {{key:CLEAR}} and {{key:PRINT}} work on the lane you picked, on every page. To use one on another lane, hold it and tap that lane's key.
-- {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} + {{key:OK}} works on just the one thing the page marks: a step, a chord, an effect, a card, a slot of the song or a saved song.
+- {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} + {{key:OK}} works on just the one thing the page marks: a step, a chord, an effect, a card, a slot of the song, a saved song or a WAV in `FILES`.
 
 ### Knobs
 The eight knobs are the eight names on the screen. Turn slowly for each click, or quickly to go from end to end. A dim name does nothing right now; turn it and the screen says why.
@@ -465,14 +465,14 @@ Only the sample is tried. The lane keeps its level, locks and slices, and takes 
 - `ALTERNATES` offers other sounds for the same job, picked to suit the kit.
 
 ### Any file on the card
-Turn the first knob left past `KITS` for `FILES`: the card's own folders. Stop on a WAV to hear it. {{key:OK}} opens a folder, or puts the WAV on the lane, a synth lane too. `FOLDER` goes up to the left and in to the right, `LETTER` to the next letter.
+Turn the first knob left past `KITS` for `FILES`: the card's own folders. Stop on a WAV to hear it. {{key:OK}} opens a folder, or puts the WAV on the lane, a synth lane too. `FOLDER` goes up to the left and in to the right, `LETTER` to the next letter. `CARD ROOM` is the space left.
 
-To move or rename a WAV: {{key:COPY}} + {{key:OK}} takes it, {{key:PASTE}} + {{key:OK}} in any folder asks its name, {{key:OK}} moves it. The old one stays if a song, a sound or a kit plays it.
+To move or rename a WAV: {{key:COPY}} + {{key:OK}} takes it. {{key:PASTE}} + {{key:OK}}, in another folder or the same one, asks its name, which `CURSOR` and `CHARACTER` change. {{key:OK}} moves it. The old one stays too if a song, a sound or a kit plays it.
 
 To delete a WAV: {{key:CLEAR}} + {{key:OK}}. Folly looks for what else plays it, and the same again deletes it. {{key:UNDO}} brings it back until you leave `FILES` or delete another. A WAV that this song plays can't be deleted, and nothing goes into or out of the folder `FOLLY`.
 
 ### Save your own
-- **A sound**, or a sample as you trimmed it, without slices: on {{key:SOUNDS}}, `FILES` or any sound page, {{key:PRINT}} + {{key:OK}}. {{key:OK}} again saves it as `Paper Bass`, named after the song. A sample you stand on keeps its own name. A sound of yours is replaced, after another press; `SAVE AS` makes a new one. All are in `YOURS`, for any lane.
+- **A sound**, or a sample as you trimmed it, without slices: on {{key:SOUNDS}}, `FILES` or any sound page, {{key:PRINT}} + {{key:OK}}. {{key:OK}} again saves it as `Paper Bass`, named after the song. A sample you stand on keeps its own name. A sound of yours is replaced, after another press; `SAVE AS` makes a new one. `ROLE` is its kind. All are in `YOURS`, for any lane.
 - **All ten as a kit**: {{key:PRINT}} + {{key:OK}} on `KITS`, then {{key:OK}}. Effects go too.
 - `NAME` makes up another name; `CURSOR` and `CHARACTER` type yours.
 - **Delete a kit or a sound of yours**: {{key:CLEAR}} + {{key:OK}} on it, twice. {{key:UNDO}} straight after brings it back.
@@ -500,7 +500,7 @@ To put your lane on another engine, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TY
 
 ### One envelope for what is struck
 {{engine:DRUM/ENVELOPE}}
-On {{key:BODY}} of DRUM, METAL, MODAL and STRING, at rest until you turn it. {{knob:STRING/RISE}} rubs the string, ATTACK only fades it in; {{knob:STRING/LET GO}} stops the string, RELEASE only fades it out. The Starter Held Breath shows it.
+On {{key:BODY}} of DRUM, METAL, MODAL and STRING, {{key:FACE ON}} goes to it. It is at rest until you turn it. {{knob:STRING/RISE}} rubs the string, ATTACK only fades it in; {{knob:STRING/LET GO}} stops the string, RELEASE only fades it out. The Starter Held Breath shows it.
 
 ### DRUM
 A kick is a sine that falls, plus a click. A snare is a tone plus noise. The sources are {{list:DRUM/SRC A}}.
@@ -554,7 +554,7 @@ The filters are {{list:PRISM/FTYPE}}. A wobble is a mover's job: {{ref:movers}}.
 
 {{shot:smp|A sample from the card.}}
 
-A sampler lane plays a sample from the card's `Sample` folder. Hold {{key:KNOBS}} for `FOLDER`, to change folder.
+A sampler lane plays a sample from the card. The first knob has those in `Sample` and Folly's own: hold {{key:KNOBS}} for `FOLDER`, to change folder. A WAV from anywhere else comes by `FILES`: {{ref:sounds}}.
 
 The sample tells the lane its job. A bass follows the chords; a snare, a break or your own recording does not. For a bass line you recorded, press {{key:SOUNDS}} and turn {{knob:SOUNDS/LANE ROLE}} to `BASS`.
 
@@ -820,7 +820,7 @@ If something still waits for the bar line, {{key:UNDO}} calls that off first. If
 
 {{shot:project|The shelf. The demo and new songs at the left, yours at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, in six packs, room for {{n:song slots}} of yours, and `EXPORT`. It opens on the song you loaded last. A tape of yours shows its tempo, key and worlds, and a lamp per playing lane.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, in six packs, room for {{n:song slots}} of yours, and `EXPORT`. It opens on the song you loaded last. A tape of yours shows its tempo, key and worlds, and a lamp per playing lane, and says how many of its samples the card lacks.
 
 {{knobs:PROJECTS}}
 
@@ -892,9 +892,9 @@ It replaces the song that was there, and {{key:UNDO}} brings that one back. Stop
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
-They land in `Export`, in the song's own folder. With an empty `SONG` page you get one Ground.
+WAV, stems and MIDI land in `Export`, in the song's own folder. With an empty `SONG` page you get one Ground.
 
-`TO SHARE` puts the song and your samples it plays in a folder in `Sample`. Copy that to another card's `Sample`; {{key:OK}} on the song in `FILES` plays it. A song with a card kit can't go.
+`TO SHARE` puts the song and your samples it plays in a folder in `Sample`. Copy that to another card's `Sample`; there {{key:OK}} on the song in `FILES` loads it. A song can't go while its `SONG` page uses a kit from the card.
 
 ## finds | Things to find
 
