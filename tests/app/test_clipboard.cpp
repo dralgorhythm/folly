@@ -254,12 +254,24 @@ static void anotherSong() {
     ok(!c->lane().phrase.id, "a lane on its steps holds none");
 }
 
+static void badGround() {
+    std::unique_ptr<Project> pj(new Project);
+    makeDefaultProject(*pj);
+    std::unique_ptr<Clipboard> c(new Clipboard);
+    Ground& g = pj->grounds[0];
+    for (int i = 0; i < 19; ++i) g.locks[i] = {};
+    g.nLocks = 19;
+    c->putStep(*pj, 0, 0, 0);
+    ok(c->step().nLocks == kLocksPerStep, "a step with more locks than one can have is copied within its room");
+}
+
 int main() {
     anotherSong();
     emptyTests();
     laneTests();
     patternTests();
     independenceTests();
+    badGround();
     printf("clipboard: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

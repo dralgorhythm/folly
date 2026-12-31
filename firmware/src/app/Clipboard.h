@@ -89,6 +89,7 @@ class Clipboard {
         step_.home = g.lanes[lane].home;
         int first = 0;
         step_.nLocks = findLocks(g, stepPos(lane, idx), &first);
+        if (step_.nLocks > kLocksPerStep) step_.nLocks = kLocksPerStep;   // a damaged Ground may have more
         for (int i = 0; i < step_.nLocks; ++i) step_.locks[i] = g.locks[first + i];
         step_.engine = pj.sounds[lane].engine;
         for (int k = 0; k < cap::kLaneFx; ++k) step_.effect[k] = pj.sounds[lane].slots.rec[k].effect;
