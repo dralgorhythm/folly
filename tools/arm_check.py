@@ -49,7 +49,9 @@ def toolchain():
     def unpack(item):
         path, want = item
         deb = os.path.join(tmp, os.path.basename(path))
-        urllib.request.urlretrieve(POOL + path, deb)
+        ask = urllib.request.Request(POOL + path, headers={"User-Agent": "arm_check.py"})  # Python's own name gets a 403
+        with urllib.request.urlopen(ask, timeout=300) as r, open(deb, "wb") as f:
+            shutil.copyfileobj(r, f)
         with open(deb, "rb") as f:
             if hashlib.file_digest(f, "sha256").hexdigest() != want:
                 sys.exit(f"{path}: not the package this script pins (sha256 differs)")
