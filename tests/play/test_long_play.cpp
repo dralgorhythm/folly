@@ -33,7 +33,6 @@
 #include "audio/Instrument.h"
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
-#include "app/SongNames.h"
 #include "app/Spread.h"
 #include "app/Workroom.h"
 #include "engines/Live.h"
@@ -151,7 +150,12 @@ struct PlayServices : HostServices {
     std::unique_ptr<audio::SongExport> exporter;
     bool rendering = false;
     NoFiles files;
+    Project forOthers;   // the song last written on the card for another device
 
+    bool writeSong(const char* path, const Project& pj) override {
+        forOthers = pj;
+        return HostServices::writeSong(path, pj);
+    }
     const HitRing* hitRing() override { return inst->hitRing(); }
     float laneLevel(int l) override { return inst->laneLevel(l); }
     float listenOut(int l, int p) override { return inst->listenOut(l, p); }
@@ -911,25 +915,20 @@ struct Player {
         }
     }
     // TO SHARE, and the song in its folder opened
-    bool shared = false;
     void shares(std::mt19937& rng) {
-        shared = true;
         const size_t had = sv.songFiles.size();
         tap(Key::File);
         for (int n = 0; n < 60 && ui->slot() != kCardSlots; ++n) turn(4, 1);
         for (int n = 0; n < kExportKinds; ++n) turn(6, 1);
         tap(Key::Ok);
-        static Project was;
-        {
-            const HeapOpen own;
-            copyClean(*pj, *tp, sv, was);
-        }
         for (int n = 0; n < 400 && ui->exporting(); ++n) {
             if (rng() % 40 == 0) tap(rng() % 2 ? Key::Stop : (Key)(rng() % (uint32_t)Key::Count));
             pass(8);
         }
         if (ui->shift()) lift(Key::Shift);
+        tap(Key::Shift);   // the name a packed song gets is kept for a power cut at the next key
         if (sv.songFiles.size() == had || ui->exporting()) return;
+        const Project& was = sv.forOthers;
         const std::string file = sv.moreFiles.back();   // written last
         ++reached["a song packed"];
         if (rng() % 3 == 0) return;
@@ -1796,8 +1795,6 @@ struct Player {
                 return;
             }
         }
-        // TO SHARE names a new song after the last press, and the work kept before that has its old name until the next
-        if (shared && nameOfFirmware(kept.name)) memcpy(kept.name, now.name, sizeof kept.name);
         // a library phrase that no lane plays is not the player's: app/ProjectMark.h
         if (projectMark(kept) == projectMark(now) || (sv.renamed && playApart(kept, now).empty())) return;
         size_t i = 0;
@@ -1890,7 +1887,7 @@ struct Player {
         run(1500);   // what a TEMP kept becomes a gesture once the hands have rested
         song(was);
         int back = 0, again = 0;
-        for (int left = ui->undoing().undos(); left; ++back) {
+        for (int left = ui->undoing().undos(); ui->undoing().top(); ++back) {   // the oldest may be spent
             step(false);
             if (ui->undoing().undos() >= left) {
                 fail("UNDO stays where it is, with " + std::to_string(left) + " left");
