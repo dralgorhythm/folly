@@ -7553,8 +7553,9 @@ static void testSongPack() {
     r.sv.moreFiles.erase(std::find(r.sv.moreFiles.begin(), r.sv.moreFiles.end(), "Sample/C/snare.wav"));
     r.key(Key::Ok);
     pass(60);
-    ok(!r.ui->exporting() && r.ui->exportStatus().missing == 2 && there("Sample/PAPER TRAM 3/PAPER TRAM 3.DBP") &&
-           there("Sample/PAPER TRAM 3/kick.wav") && !there("Sample/PAPER TRAM 3/snare.wav"),
+    ok(!r.ui->exporting() && r.toast() == "PACKED, 3 SAMPLES MISSING" &&
+           there("Sample/PAPER TRAM 3/PAPER TRAM 3.DBP") && there("Sample/PAPER TRAM 3/kick.wav") &&
+           !there("Sample/PAPER TRAM 3/snare.wav"),
        "it is counted, and the others are packed: " + r.toast());
     r.sv.moreFiles = all;
 
