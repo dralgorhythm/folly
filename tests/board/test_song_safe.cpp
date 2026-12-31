@@ -1080,7 +1080,7 @@ int main(int argc, char** argv) {
         testWantedReads();
         testChangedAndShared();
         testKitAndShared();
-        testAnything(1, 30);
+        testAnything(12, 40);
     }
     printf("song_safe: %d checks, %d failed\n", checks, fails);
     return fails != 0;
