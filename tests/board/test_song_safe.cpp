@@ -1,9 +1,10 @@
 // A player's changes reach the card whatever the samples are doing, and no read that somebody waits for is dropped: the
 // real panel, feed (board/SampleFeed.cpp), packing (app/SongPack.cpp), card, SD driver and instrument on a modelled
 // card, with main.cpp's loop round them and the power off and on again.
-//   song_safe_test                      every case, and a short random session
-//   song_safe_test <seed> [sessions] [steps]   random sessions alone: changes, samples, kits, packs, UNDO, saves, a pulled
-//                                              card, power cuts and starts
+//   song_safe_test                      each case once, and a short random session
+//   song_safe_test all                  playing and stopped, with short and long samples and at many moments: 80 s
+//   song_safe_test any <seed> <steps>   a random session alone: changes, samples, kits, packs, UNDO, saves, a pulled
+//                                       card, power cuts and starts
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,6 +65,8 @@ bool rendering = false;
 }
 using namespace device;
 
+static bool gAll = false;
+static std::vector<int> some(std::vector<int> all, int one) { return gAll ? all : std::vector<int>{one}; }
 static int checks = 0, fails = 0;
 static bool ok(bool c, const std::string& m) {
     ++checks;
@@ -284,11 +287,11 @@ struct Wave {
     float seconds;
 };
 // A to Z in their folder
-static const Wave kWavs[] = {{"Sample/Kit/A half.wav", 9000, 0.5f}, {"Sample/Kit/B one.wav", 8000, 1.0f},
-                              {"Sample/Kit/C three.wav", 7000, 3.2f}, {"Sample/Kit/D six.wav", 6000, 6.0f},
-                              {"Sample/Kit/E ten.wav", 5000, 10.0f},  {"Sample/Own/Own.wav", 3000, 1.0f},
-                              {"Field/One.wav", 4000, 1.0f},          {"Field/Two.wav", 2000, 6.0f},
-                              {"Sample/Kit/F four.wav", 1000, 4.0f}};
+static const Wave kWavs[] = {{"Sample/Kit/A half.wav", 9000, 0.5f},  {"Sample/Kit/B one.wav", 8000, 1.0f},
+                             {"Sample/Kit/C three.wav", 7000, 3.2f}, {"Sample/Kit/D six.wav", 6000, 6.0f},
+                             {"Sample/Kit/E ten.wav", 5000, 10.0f},  {"Sample/Own/Own.wav", 3000, 1.0f},
+                             {"Field/One.wav", 4000, 1.0f},          {"Field/Two.wav", 2000, 6.0f},
+                             {"Sample/Kit/F four.wav", 1000, 4.0f}};
 enum { kHalf, kOne, kThree, kSix, kTen, kOwn, kFieldOne, kFieldSix, kFour };
 
 static sd::Image gFresh;
@@ -321,8 +324,8 @@ static void makeCard() {
         encodePresetFile(p, body);
         FIL f;
         UINT n;
-        ok(f_open(&f, ("MY FOLLY/PRESETS/" + std::to_string(id) + " " + name + ".PRS").c_str(), FA_CREATE_NEW | FA_WRITE) ==
-                   FR_OK &&
+        ok(f_open(&f, ("MY FOLLY/PRESETS/" + std::to_string(id) + " " + name + ".PRS").c_str(),
+                  FA_CREATE_NEW | FA_WRITE) == FR_OK &&
                f_write(&f, body, sizeof body, &n) == FR_OK && f_close(&f) == FR_OK,
            "(a sound of the player's)");
     }
@@ -497,7 +500,7 @@ struct Rig {
     }
     // as the list of samples has it now: a pack and a start give the same samples other numbers
     static std::vector<uint8_t> listed(const std::vector<uint8_t>& bytes) {
-        static Project* const a = new Project, *const b = new Project;
+        static Project *const a = new Project, *const b = new Project;
         MemSource in(bytes);
         MemSink s;
         if (readProject(in, *a, *b, samples)) writeProject(*b, s, samples);
@@ -599,8 +602,8 @@ static void testLeftReads() {
     for (const LeftRead& l : kLeft)
         for (const bool plays : {true, false}) {
             Tally t;
-            for (const int w : {kThree, kTen})
-                for (const int ms : {200, 300, 400}) {
+            for (const int w : some({kOne, kThree, kSix, kTen}, kTen))
+                for (const int ms : some({100, 200, 300, 400}, 300)) {
                     fresh(r);
                     if (plays) r.key(Key::Play);
                     r.pass(300);
@@ -639,6 +642,7 @@ static void testLeftReadsSave() {
     Rig r;
     for (const LeftRead& l : kLeft)
         for (const bool plays : {true, false}) {
+            if (!plays && !gAll) continue;
             const std::string where = std::string(l.what) + (plays ? ", playing" : ", stopped");
             const auto left = [&] {
                 fresh(r);
@@ -671,19 +675,19 @@ static void testLeftReadsSave() {
         }
 }
 
-// A read that somebody waits for goes on to its end. One that is let go shows as a read that stops, or as more read from
-// the card than the file and the little that listing it takes.
+// A read that somebody waits for goes on to its end. One that is let go shows as a read that stops, or as more read
+// from the card than the file and the little that listing it takes.
 struct Reading {
     long at = sd::stats.sectorsRead;
     int ends;
     explicit Reading(const Rig& r) : ends(r.readsEnded) {}
-    void once(Rig& r, int w, const std::string& what, const std::function<bool()>& there,
-              int reads = 1) {
+    void once(Rig& r, int w, const std::string& what, const std::function<bool()>& there, int reads = 1) {
         for (int i = 0; i < 15000 && !there(); ++i) r.pass(1);
         const long file = (long)samples->items[r.row[w]].length * 2 / 512, more = sd::stats.sectorsRead - at - file;
         ok(there() && r.readsEnded <= ends + reads && more > -20 && more < file / 3 + 100,
-           what + ": " + nameOf(w) + " is " + (there() ? "" : "not ") + "there after " + std::to_string(r.readsEnded - ends) +
-               " reads and " + std::to_string(more) + " sectors more than its " + std::to_string(file));
+           what + ": " + nameOf(w) + " is " + (there() ? "" : "not ") + "there after " +
+               std::to_string(r.readsEnded - ends) + " reads and " + std::to_string(more) + " sectors more than its " +
+               std::to_string(file));
     }
 };
 
@@ -704,6 +708,7 @@ static void toKit(Rig& r, int w) {
 static void testWantedReads() {
     Rig r;
     for (const bool plays : {true, false}) {
+        if (!plays && !gAll) continue;
         const std::string how = plays ? ", playing" : ", stopped";
         const auto begin = [&] {
             fresh(r);
@@ -714,7 +719,9 @@ static void testWantedReads() {
         for (const int w : {kSix, kTen}) {
             begin();
             toWave(r, w);
-            Reading(r).once(r, w, "listened to in FILES" + how, [&] { return samples->items[r.row[w]].data != nullptr; }, 2);   // the first one passed is read too
+            Reading(r).once(
+                r, w, "listened to in FILES" + how, [&] { return samples->items[r.row[w]].data != nullptr; },
+                2);   // the first one passed is read too
             r.key(Key::Ok);
             Reading(r).once(r, w, "taken in FILES" + how, [&] { return inMemory(r.row[w]); });
             r.pass(1500);
@@ -787,8 +794,8 @@ static void testChangedAndShared() {
     Rig r;
     for (const bool plays : {true, false}) {
         int lost = 0, runs = 0;
-        for (const int from : {0, 1500})
-            for (const int cut : {0, 100, 400}) {   // ms from the first piece of the pack
+        for (const int from : some({0, 1500}, 0))
+            for (const int cut : some({0, 100, 400}, 0)) {   // ms from the first piece of the pack
                 fresh(r);
                 if (plays) r.key(Key::Play);
                 r.pass(6000);   // kept
@@ -806,8 +813,10 @@ static void testChangedAndShared() {
                 ++runs;
                 lost += Rig::song() != as;
             }
-        ok(!lost, std::string("changed, and shared at once") + (plays ? ", playing" : ", stopped") + ": the power gone in the pack loses the change in " +
-                      std::to_string(lost) + " of " + std::to_string(runs));
+        ok(!lost,
+           std::string("changed, and shared at once") + (plays ? ", playing" : ", stopped") +
+               ": the power gone in the pack loses the change in " + std::to_string(lost) + " of " +
+               std::to_string(runs));
     }
 }
 
@@ -815,7 +824,7 @@ static void testChangedAndShared() {
 static void testKitAndShared() {
     Rig r;
     int whole = 0, runs = 0;
-    for (const int beat : {0, 400, 800, 1200}) {
+    for (const int beat : some({0, 400, 800, 1200}, 400)) {
         fresh(r);
         r.key(Key::Play);
         r.pass(500 + beat);
@@ -836,13 +845,14 @@ static void testKitAndShared() {
         ++runs;
         whole += key == folder + "/C three.wav" && inMemory(r.laneSample());
     }
-    ok(whole == runs, "a kit on its way when TO SHARE begins: " + std::to_string(whole) + " of " + std::to_string(runs) +
-                          " packs hold its samples");
+    ok(whole == runs,
+       "a kit on its way when TO SHARE begins: " + std::to_string(whole) + " of " + std::to_string(runs) +
+           " packs hold its samples");
 }
 
-// Anything in any order. What must hold: at rest no read is open and the song is on the card; after a power cut the start
-// has the song at rest or a later one; every slot saved to and every pack that said it was done is what it was, with its
-// samples; no WAV is hurt.
+// Anything in any order. What must hold: at rest no read is open and the song is on the card; after a power cut the
+// start has the song at rest or a later one; every slot saved to and every pack that said it was done is what it was,
+// with its samples; no WAV is hurt.
 struct Session {
     Rig& r;
     std::mt19937 rnd;
@@ -912,7 +922,8 @@ struct Session {
             const Project* const pj = sv->peekSlot(i, missing);
             MemSink on;
             if (pj) writeProject(*pj, on, samples);
-            good(pj && !missing && on.bytes == Rig::listed(slots[i]), "slot " + std::to_string(i + 1) + " is what was saved");
+            good(pj && !missing && on.bytes == Rig::listed(slots[i]),
+                 "slot " + std::to_string(i + 1) + " is what was saved");
         }
         const HeapOpen files;
         for (const Wave& w : kWavs) {
@@ -989,7 +1000,8 @@ struct Session {
             if (!board::card.reading()) sv->keepKit(k, at);
             r.sounds();
             for (int i = 0; i < 40 && !ui->browseKits(); ++i) r.turn(0, -1);
-            for (int i = 0; i < 300 && ui->browse().kitAt(ui->browseIdx()) < kFactoryKitCount + any(gKits.count() + 1); ++i)
+            for (int i = 0; i < 300 && ui->browse().kitAt(ui->browseIdx()) < kFactoryKitCount + any(gKits.count() + 1);
+                 ++i)
                 r.key(Key::Right);
             r.key(Key::Ok);
         } else if (what < 80) {
@@ -1052,21 +1064,24 @@ static void testAnything(unsigned seed, int steps) {
     Session s(r, seed);
     for (int i = 0; i < steps && fails < 10; ++i) s.step();
     s.rest();
-    printf("session %u: %d steps, %d power cuts, %d rests, %d packs, %d opened\n", seed, steps, s.cuts, s.rests, (int)s.packs.size(),
-           s.opened);
+    printf("session %u: %d steps, %d power cuts, %d rests, %d packs, %d opened\n", seed, steps, s.cuts, s.rests,
+           (int)s.packs.size(), s.opened);
 }
 
 int main(int argc, char** argv) {
     makeCard();
     static std::vector<PresetInfo> presets(kPresetCap);
     presetsInit(presets.data(), kPresetCap);
-    const bool all = argc < 2;
-    if (all || !strcmp(argv[1], "left")) testLeftReads();
-    if (all || !strcmp(argv[1], "save")) testLeftReadsSave();
-    if (all || !strcmp(argv[1], "wanted")) testWantedReads();
-    if (all || !strcmp(argv[1], "shared")) testChangedAndShared(), testKitAndShared();
-    if (all || !strcmp(argv[1], "any"))
-        testAnything(argc > 2 ? (unsigned)atoi(argv[2]) : 1, argc > 3 ? atoi(argv[3]) : 60);
+    if (argc > 3) testAnything((unsigned)atoi(argv[2]), atoi(argv[3]));
+    else {
+        gAll = argc > 1;
+        testLeftReads();
+        testLeftReadsSave();
+        testWantedReads();
+        testChangedAndShared();
+        testKitAndShared();
+        testAnything(1, 30);
+    }
     printf("song_safe: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }
