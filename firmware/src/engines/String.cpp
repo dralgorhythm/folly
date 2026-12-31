@@ -566,7 +566,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             }
             if (pk > v.blockPeak) v.blockPeak = pk;
             if (P.boxed) box(v, P.box, y, m);
-            const bool over = amp::runs(v.hand, P.hand) && !amp::run(v.hand, P.hand, y, m);
+            const bool over = amp::over(v.hand, P.hand, y, m);
             v.lv.add(lean::add(l + i, y, m), m);
             if (over) {
                 v.active = 0;

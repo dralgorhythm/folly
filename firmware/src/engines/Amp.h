@@ -46,6 +46,12 @@ inline void release(State& s) { s.let = 1; }
 inline bool runs(const State& s, const Patch& P) { return P.on || s.env < 1.0f; }
 // Times m samples of y, 16 at most; call it only while runs(). False: the envelope is over, and with it the voice.
 bool run(State& s, const Patch& P, float* y, int m);
+// For a voice whose old note goes on under a new one: run() where it is wanted, and at rest too the last sample, which
+// the next hit's ATTACK fades out. True: over.
+inline bool over(State& s, const Patch& P, float* y, int m) {
+    s.last = y[m - 1];
+    return runs(s, P) && !run(s, P, y, m);
+}
 // EngineDesc::tail and cost, with the body's own.
 inline float tail(const Patch& P, float body) { return P.on && P.ends > 0.0f && P.ends < body ? P.ends : body; }
 inline float cost(const Patch& P) { return P.on ? 0.05f : 0.0f; }
