@@ -73,7 +73,7 @@ away from home:
 of them moves: stopping at the limit would change the tune. For more, move the lane's ROOT. A lens turn can leave a note past that range. It plays; the NOTE
 knob starts from the range's end.
 
-**ROOT ONLY.** Where the lane's sound is a chord by itself, a chord step doesn't stack on it (`app/ChordSound.h`). An FM sound with CHORD on takes the step's
+**The root alone.** Where the lane's sound is a chord by itself, a chord step doesn't stack on it (`app/ChordSound.h`). An FM sound with CHORD on takes the step's
 chord for that step, in one voice, so it stays in the song's key. A sample marked WHOLE in its folder's TAGS.TXT can't change its chord: it plays the root
 alone, as does any lane of one voice (STRING, MODAL, METAL and DRUM always are). The MIDI channel still sends the whole chord, and an arpeggio still walks it.
 

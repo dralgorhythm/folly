@@ -57,7 +57,7 @@ void BrowseMode::emptyLine(Text& why, Text& todo) const {
     }
     if (yours_ && !cat_) {
         why.add("NOTHING OF YOURS YET");
-        todo.add(GLYPH_KEEP " + " GLYPH_OK " KEEPS A SOUND");
+        todo.add(GLYPH_KEEP " + " GLYPH_OK " SAVES A SOUND");
         return;
     }
     if (!ofSamples()) {
@@ -826,6 +826,34 @@ void BrowseMode::keepVaried() {
     p_.say(Toast::VaryKept, pi + 1);
 }
 
+bool BrowseMode::tries() const {
+    const int pi = p_.curSound();
+    const auto has = [&](int id) {
+        const Sound& s = p_.project().sounds[pi];
+        return id >= 0 && p_.undoing().beside.loaded[pi] == id &&
+            soundIsPreset(s.engine, s.params, s.colour, s.movers, id);
+    };
+    if (p_.isSamplerPart(pi)) {
+        if (p_.browser().tries() != pi) return false;
+        return yours_ ? !has(item(idx_)) : (files_ ? dig_.heard() : item(idx_)) != p_.laneSample(pi);
+    }
+    const int id = p_.previewPending_ >= 0 ? p_.previewPending_ : p_.trying_ == pi ? heard(0) : -1;
+    return vary_ || (id >= 0 && !has(id));
+}
+
+// The trial is over, and the lane plays its own.
+void BrowseMode::ownAgain() {
+    const int pi = p_.curSound();
+    const Sound& s = p_.project().sounds[pi];
+    varyOver();
+    p_.previewPending_ = -1;
+    heardN_ = 0;   // Ui::tick gives the lane its sound back
+    p_.say(Toast::ToLane,
+           p_.isSamplerPart(pi) ? p_.samples().items[p_.laneSampleNow(pi)].name : soundName(s.engine, s.preset, s.role),
+           pi + 1);
+    p_.dirty();
+}
+
 // Without a word to the player. A preset's trial goes on as Ui::tick has it.
 void BrowseMode::varyOver() {
     if (varyOn_) p_.previewer().previewOver();
@@ -886,6 +914,7 @@ int BrowseMode::bankNow() const {
 
 void BrowseMode::setBank(int to) {
     const bool smp = p_.isSamplerPart(p_.curSound());
+    p_.toasts().turned();
     if (files_ && to != -4) dig_.shut();
     files_ = to == -4;
     kits_ = to == -3;
@@ -932,6 +961,8 @@ void BrowseMode::bindings(Bind b[8]) const {
     setBind(b, 6, sounds() ? Bright : BrowseOk);
     setBind(b, 7, sounds() ? (p_.ps.knobKey ? Vary : Length) : kits_ || alts_ || yours_ ? BrowsePreview : LaneRole);
 }
+
+constexpr char kMoreLeft[] = GLYPH_LEFT "FILES";   // ALL is not the knob's end
 
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
     const int part = p_.curSound();
@@ -1040,9 +1071,11 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
             if (p_.isSamplerPart(part)) {
                 c.label.add("ROLE");
                 c.value.add(srole_ <= 0 ? "ALL" : roleDesc((uint8_t)soundRoleAt(srole_ - 1)).name);
+                if (srole_ <= 0) c.tag.add(kMoreLeft);
                 return true;
             }
             c.label.add("ENGINE");
+            if (eng_ <= 0) c.tag.add(kMoreLeft);
             c.value.add(eng_ <= 0 ? "ALL" : engineName(engineFilter()));
             return true;
         case Category:
@@ -1275,11 +1308,13 @@ bool BrowseMode::key(Key k) {
             if (files_) dig_.paste();
             return files_;
         case Key::SongK: {
-            // UNDO with a sample on trial takes back that alone
-            const bool tried = !p_.ps.shift && p_.browser().tries() >= 0;
+            // UNDO with a sound on trial ends the trial alone
+            const bool tried = !p_.ps.shift && tries();
             p_.browser().tryOver();
             if (p_.ps.shift) return false;
-            return (kits_ && kitBack()) || (files_ && dig_.back()) || (yours_ && ownBack()) || tried;
+            if ((kits_ && kitBack()) || (files_ && dig_.back()) || (yours_ && ownBack())) return true;
+            if (tried) ownAgain();
+            return tried;
         }
         default: return false;
     }

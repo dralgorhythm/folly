@@ -769,10 +769,9 @@ struct House {
         else if (const int m = stepPitch(pj, g, sel, st.note); m >= 0) noteName(t, m, pj);
         else stepDegree(pj, g, sel, st.note, t);
         if (const RootOnly why = rootWhy(i, st); why != RootOnly::No)   // (VOICES is on MIDI's LANES page)
-            t.add(" ROOT ONLY: ")
-                .add(why == RootOnly::ChordSound      ? "SOUND IS A CHORD"
-                         : pj.sounds[sel].voices <= 1 ? "RAISE VOICES, MIDI"
-                                                      : "ONE-NOTE SOUND");
+            t.add(": ").add(why == RootOnly::ChordSound      ? "SOUND IS A CHORD"
+                                : pj.sounds[sel].voices <= 1 ? "RAISE VOICES, MIDI"
+                                                             : "ONE-NOTE SOUND");
         else if (st.chord && !smp) {
             Str<16> c;
             stepChordName(pj, g, sel, st.note, st.chord, c);

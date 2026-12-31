@@ -1797,7 +1797,7 @@ void readNotes() {
     r.at("Pick a hit with {{key:FACE ON}}");
     r.press("NOTES");
     r.press("FACE ON");
-    r.at("`ROOT ONLY` means");
+    r.at("`RAISE VOICES, MIDI` means");
     r.press("NOTES");
     r.press("FACE ON");
     r.is(r.knob("CHORD"), "the knob with the chord");

@@ -485,6 +485,13 @@ inline void filesTick(Rig& r, int n) {
         r.ui->tick();
     }
 }
+inline void filesHeard(Rig& r) {   // the row's WAV is a kick
+    if (const int s = r.ui->browse().dig().heard(); s >= 0) {
+        r.lib->items[s].data = r.lib->items[0].data;
+        r.lib->items[s].length = r.lib->items[0].length;
+        r.lib->items[s].rate = r.lib->items[0].rate;
+    }
+}
 // FILES, two folders down, on a file with a long name
 inline void filesPage(Rig& r, const char* also = nullptr) {
     static char path[64];
@@ -519,11 +526,7 @@ inline void filesPage(Rig& r, const char* also = nullptr) {
     r.key(Key::Ok);
     r.key(Key::Right);
     filesTick(r, 200);
-    if (const int s = r.ui->browse().dig().heard(); s >= 0) {
-        r.lib->items[s].data = r.lib->items[0].data;
-        r.lib->items[s].length = r.lib->items[0].length;
-        r.lib->items[s].rate = r.lib->items[0].rate;
-    }
+    filesHeard(r);
 }
 inline void setupSlice(Rig& r) {
     const int kick = r.lib->find("@Kick 808"), snare = r.lib->find("@Snare Crack"), hat = r.lib->find("@Hat Closed");
@@ -1739,6 +1742,32 @@ inline const ScreenStateList& screenStates() {
                            p[engines::modal::SUSTAIN] = 600;
                            p[engines::modal::RELEASE] = 900;
                            r.struckLane(3, 160);
+                       }});
+        // last, as a state's place is the seed of its walk (test_text_fit.cpp)
+        all.push_back({"browse-files-hand", [](Rig& r) {   // the next row is loud to the top of its picture
+                           filesPage(r);
+                           r.key(Key::Right);
+                           filesTick(r, 20);
+                           r.markedKey(Key::Copy);
+                           r.key(Key::Left);
+                           filesTick(r, 20);
+                           filesHeard(r);
+                       }});
+        all.push_back({"browse-files-trial", [](Rig& r) {
+                           r.pj->sounds[r.ui->part()].engine = core::unit::Sampler;
+                           r.pj->sounds[r.ui->part()].params[0] = 1;
+                           r.play(400);
+                           filesPage(r);
+                       }});
+        all.push_back({"browse-sample-trial", [](Rig& r) {
+                           r.card();
+                           r.pj->sounds[r.ui->part()].engine = core::unit::Sampler;
+                           r.pj->sounds[r.ui->part()].params[0] = 1;
+                           r.play(400);
+                           r.key(Key::PartK);
+                           r.key(Key::Right);
+                           r.sv.now += 400;
+                           r.ui->tick();
                        }});
         return all;
     }();
