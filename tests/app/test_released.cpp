@@ -612,6 +612,14 @@ std::vector<Answers> answersOf(const std::string& dir, Card& card) {
             core::playsSample(s.engine) && s.params[0] >= 0 ? &card.lib.items[s.params[0]] : nullptr;
         if (its && its->path && !its->data) {   // silent without it, as a song is
             a.lines[0] += say(" missing %s", its->path);
+            // it says so itself: on another card, where no song has named that file
+            static Project alone;
+            const std::unique_ptr<Card> bare(new Card);
+            setSampleLib(&bare->lib);
+            const int at = withPreset(alone, id) ? alone.sounds[0].params[0] : -1;
+            ok(at >= 0 && bare->lib.items[at].path && !strcmp(bare->lib.items[at].path, its->path),
+               f + " names " + its->path);
+            setSampleLib(&card.lib);
             card.others(true);
         }
         play(a, pj, 0);
