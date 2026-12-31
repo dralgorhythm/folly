@@ -33,6 +33,7 @@
 #include "audio/Instrument.h"
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
+#include "app/SongNames.h"
 #include "app/Spread.h"
 #include "app/Workroom.h"
 #include "engines/Live.h"
@@ -910,7 +911,9 @@ struct Player {
         }
     }
     // TO SHARE, and the song in its folder opened
+    bool shared = false;
     void shares(std::mt19937& rng) {
+        shared = true;
         const size_t had = sv.songFiles.size();
         tap(Key::File);
         for (int n = 0; n < 60 && ui->slot() != kCardSlots; ++n) turn(4, 1);
@@ -1793,6 +1796,8 @@ struct Player {
                 return;
             }
         }
+        // TO SHARE names a new song after the last press, and the work kept before that has its old name until the next
+        if (shared && nameOfFirmware(kept.name)) memcpy(kept.name, now.name, sizeof kept.name);
         // a library phrase that no lane plays is not the player's: app/ProjectMark.h
         if (projectMark(kept) == projectMark(now) || (sv.renamed && playApart(kept, now).empty())) return;
         size_t i = 0;

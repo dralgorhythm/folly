@@ -37,6 +37,10 @@
 #include "audio/Hearing.h"
 #include "audio/Instrument.h"
 #include "core/Crc32.h"
+#include "engines/Drum.h"
+#include "engines/Metal.h"
+#include "engines/Modal.h"
+#include "engines/String.h"
 
 using namespace app;
 
@@ -46,7 +50,8 @@ struct Release {
     const char* name;
     uint32_t bytes;   // of all its files, by name
 };
-constexpr Release kReleases[] = {{"1.0", 0x740a7702u}, {"1.1", 0xbecb4292u}, {"1.2", 0x3ea0c971u}};
+constexpr Release kReleases[] = {
+    {"1.0", 0x740a7702u}, {"1.1", 0xbecb4292u}, {"1.2", 0x3ea0c971u}, {"1.3", 0xe8ce0973u}};
 constexpr double kApart = 0.3;   // dB
 constexpr double kDeep = 35.0;   // dB under the loudest band of its half second: what is further down is not compared
 constexpr double kQuiet = -65.0, kFloor = -90.0;
@@ -97,6 +102,11 @@ struct Memory : ByteSource {
     }
 };
 
+// Every song lies in one folder with a copy of each file it could name there: only one from TO SHARE looks (1.3), by
+// the keys that begin with the song's own file name.
+constexpr char kShared[] = "SHARED/";
+bool besideIt(const SampleItem& it) { return it.path && !strncmp(it.path, "/SHARED/", 8); }
+
 // The player's card: the firmware's own twelve sounds and a recording, a decaying hit on each of its eight beats
 constexpr int kTakeRate = 22050, kTakeFrames = 4 * kTakeRate;
 struct Card {
@@ -142,6 +152,15 @@ struct Card {
         }
         return n;
     }
+    // The files beside a song from TO SHARE, as others() has them
+    void beside() {
+        for (int i = 0; i < lib.count; ++i)
+            if (SampleItem& it = lib.items[i]; besideIt(it)) {
+                it.data = take.data();
+                it.length = kTakeFrames;
+                it.rate = kTakeRate;
+            }
+    }
 };
 
 // What is plugged into LINE IN, the codec's words, left then right: a voice that sings a new note each half second, 40
@@ -173,6 +192,41 @@ constexpr Unheard kUnheard[] = {
     {core::unit::LaneStutter, {4, -1}},   // LENGTH
 };
 
+// ENVELOPE's four on the engines that got it in 1.3: a sound that dies away by itself hides some of them
+struct Envelope {
+    core::UnitId unit;
+    int attack;
+};
+constexpr Envelope kEnvelope[] = {{core::unit::Drum, engines::drum::ATTACK},
+                                  {core::unit::Metal, engines::metal::ATTACK},
+                                  {core::unit::Modal, engines::modal::ATTACK},
+                                  {core::unit::String, engines::string::ATTACK}};
+std::string envelope(const Sound& s) {   // "" where nobody turned it
+    for (const Envelope& e : kEnvelope) {
+        if (e.unit != s.engine) continue;
+        int n;
+        const core::ParamDef* const d = engines::paramsOf(s.engine, &n);
+        std::string t = " envelope";
+        bool turned = false;
+        for (int i = e.attack; i < e.attack + 4; ++i) {
+            t += say(" %d", s.params[i]);
+            turned = turned || s.params[i] != d[i].def;
+        }
+        if (turned) return t;
+    }
+    return "";
+}
+std::string unheard(const Sound& s) {
+    std::string t;
+    for (const Unheard& u : kUnheard) {
+        const int16_t* v = u.unit == s.engine ? s.params : nullptr;
+        for (const auto& r : s.slots.rec)
+            if (r.effect == u.unit) v = r.v;
+        for (int i = 0; v && u.at[i] >= 0; ++i) t += say("%s %d", i ? "" : " and", v[u.at[i]]);
+    }
+    return t + envelope(s);
+}
+
 // ---- what a song says of itself: what neither its notes nor its sound would show
 // What 1.0 had not is said only where a song uses it: a released folder's answers stay as they are.
 Lines facts(const Project& pj, const Card& card, int missing) {
@@ -186,6 +240,10 @@ Lines facts(const Project& pj, const Card& card, int missing) {
     if (pj.hears || pj.lineGain || pj.lineSide)
         out.push_back(say("hears %d gain %d input %d", pj.hears, pj.lineGain, pj.lineSide));
     if (missing) out.push_back(say("samples missing %d", missing));
+    SampleSet used;
+    samplesNamed(pj, used, card.lib.count);
+    for (int i = 0; i < card.lib.count; ++i)
+        if (used[(size_t)i] && besideIt(card.lib.items[i])) out.push_back(say("beside it %s", card.lib.items[i].path));
     std::string hand = "hand";
     for (const uint16_t id : pj.hand) hand += say(" %d", id);
     out.push_back(hand);
@@ -195,16 +253,17 @@ Lines facts(const Project& pj, const Card& card, int missing) {
             say("lane %d engine %d preset %d voices %d priority %d mute %d role %d midi %d %d out %d %d %d %d", l + 1,
                 s.engine, s.preset, s.voices, s.priority, s.mute, s.role, s.midiCh, s.midiNote, s.out.ch, s.out.note,
                 s.out.plays, s.out.patch);
-        if (core::playsSample(s.engine) && s.params[0] >= 0 && s.params[0] < card.lib.count)
+        if (core::playsSample(s.engine) && s.params[0] >= 0 && s.params[0] < card.lib.count) {
             t += say(" sample %s", card.lib.items[s.params[0]].name);
-        if (s.slots.choke) t += say(" choke %d", s.slots.choke);
-        for (const Unheard& u : kUnheard) {
-            const int16_t* v = u.unit == s.engine ? s.params : nullptr;
-            for (const auto& r : s.slots.rec)
-                if (r.effect == u.unit) v = r.v;
-            for (int i = 0; v && u.at[i] >= 0; ++i) t += say("%s %d", i ? "" : " and", v[u.at[i]]);
+            for (int i = 0; i < card.lib.count; ++i)   // two of one name: which
+                if (used[(size_t)i] && i != s.params[0] &&
+                    !strcmp(card.lib.items[i].name, card.lib.items[s.params[0]].name)) {
+                    t += say(" at %s", card.lib.items[s.params[0]].path);
+                    break;
+                }
         }
-        out.push_back(t);
+        if (s.slots.choke) t += say(" choke %d", s.slots.choke);
+        out.push_back(t + unheard(s));
     }
     for (int i = 0; i < pj.rowLen; ++i) {
         const RowSlot& r = pj.row[i];
@@ -449,10 +508,29 @@ std::string apart(const Levels& was, const Levels& now) {
 }
 
 // ---- a release's folder
-bool openSong(const Bytes& file, Project& out, SampleLib& lib, int& missing) {
+bool openSong(const Bytes& file, Project& out, SampleLib& lib, int& missing, const std::string& name = "") {
     static Project scratch;
     Memory src(file);
-    return readProject(src, scratch, out, &lib, &missing);
+    const std::string at = kShared + name;
+    lib.songAt = name.empty() ? nullptr : at.c_str();
+    lib.onCard = [](const char* path) { return !strncmp(path, kShared, sizeof kShared - 1); };
+    const bool good = readProject(src, scratch, out, &lib, &missing);
+    lib.songAt = nullptr;
+    lib.onCard = nullptr;
+    return good;
+}
+// A file that the song names and this card lacks. Saved now, the song must name it as it did, or it is lost for good
+void keepsNames(const std::string& f, const Bytes& file, const Project& pj, const SampleLib& lib) {
+    SampleSet used;
+    samplesNamed(pj, used, lib.count);
+    for (int i = 0; i < lib.count; ++i) {
+        if (!used[(size_t)i] || besideIt(lib.items[i])) continue;
+        char key[kSamplePathMax], song[16];
+        bool whole;
+        lib.keyOf(i, key, sizeof key);
+        Memory src(file);
+        ok(namesSample(src, key, key, song, whole), f + " names " + key);
+    }
 }
 // The first of its songs, with the player's sound on lane 1
 bool withPreset(Project& pj, int id) {
@@ -497,12 +575,15 @@ std::vector<Answers> answersOf(const std::string& dir, Card& card) {
     for (const std::string& f : files) {
         if (!ends(f, ".DBP")) continue;
         int missing = 0;
-        const bool good = openSong(fileAt(dir + "/" + f), pj, card.lib, missing);
+        const Bytes file = fileAt(dir + "/" + f);
+        const bool good = openSong(file, pj, card.lib, missing, f);
         ok(good, f + " opens");
         if (!good) continue;
+        keepsNames(f, file, pj, card.lib);
         if (!any) first = pj;
         any = true;
         Answers a{f, facts(pj, card, missing)};
+        card.beside();
         play(a, pj);
         if (missing) {   // silent so far. Its files back on the card, the song plays them
             a.lines.push_back(say("files back %d", card.others(true)));
@@ -526,7 +607,15 @@ std::vector<Answers> answersOf(const std::string& dir, Card& card) {
         if (!good) continue;
         const Sound& s = pj.sounds[0];
         Answers a{f, {say("sound \"%s\" engine %d role %d voices %d", presetName(id), s.engine, s.role, s.voices)}};
+        a.lines[0] += s.engine == core::unit::Sampler ? unheard(s) : envelope(s);
+        const SampleItem* const its =
+            core::playsSample(s.engine) && s.params[0] >= 0 ? &card.lib.items[s.params[0]] : nullptr;
+        if (its && its->path && !its->data) {   // silent without it, as a song is
+            a.lines[0] += say(" missing %s", its->path);
+            card.others(true);
+        }
         play(a, pj, 0);
+        card.others(false);
         out.push_back(a);
     }
     remove(index);
