@@ -415,7 +415,7 @@ PACK: Jumps to the next Starter Pack.
 NAME: Another made-up name. Save to keep it.
 VERSION: `NEWEST`, or the save before it.
 EXPORTS: What to export: the song, once its SONG page has a slot, or one Ground.
-EXPORT: A WAV, stems, or a MIDI file.
+EXPORT: A WAV, stems, a MIDI file, or a folder TO SHARE.
 
 [HAND]
 TEMPO: The song's speed in beats a minute.
@@ -918,7 +918,7 @@ NoPatternCopied:
 NothingMarked: {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} with {{key:OK}} is for the one thing a page marks, and this page marks none.
 KnobsWait: {{key:COPY}}, {{key:PASTE}} and {{key:PRINT}} held are for lane keys and {{key:OK}}.
 KnobRests: Another knob took this place while you turned. Rest a moment, and the next turn is the new one's.
-NoChordHere: {{key:FACE BACK}} goes to the last chord. To add one here, turn {{key:REC}} on, hold {{key:HARMONY}} and press a lane key.
+NoChordHere: {{key:FACE BACK}} goes to the last chord. To add one here, turn {{knob:HARMONY/CHORD}}.
 ChordCopied: Hold {{key:PASTE}} and press {{key:OK}} at the chord it should come after.
 NoChordCopied:
 SlotCopied: Hold {{key:PASTE}} and press {{key:OK}} on the slot it should come after.
@@ -959,24 +959,24 @@ CardFormat: {{ref:card}} says how. That erases the card, so copy your files off 
 CardNoAnswer: If that does not help, try it in a computer.
 CardLocked: Folly plays from it, but use another card for your songs.
 SlotNotOurs: Folly cannot read that file, so it leaves it alone.
-PresetNotSaved: The card refused. Check that it is not full.
+PresetNotSaved: {{key:HOME}} leaves the page without saving. Press {{key:PRINT}} + {{key:OK}} for it again, then {{key:OK}}.
 NoPresetsHere: Turn {{knob:SOUNDS/ROLE}} or {{knob:SOUNDS/ENGINE}} to ALL.
 NotTheLoadedSong:
 CloseLockFirst:
 NameNeedsALetter:
 PresetGone: The sound you were replacing is not on the card now. Save it as a new one.
 NoPresetFolder: Switch off, check that the card is in, and switch on again.
-PresetListFull: Delete some sounds on a computer.
+PresetListFull: On {{key:SOUNDS}}, turn the first knob left to `YOURS`. {{key:CLEAR}} held with {{key:OK}}, twice, deletes a sound.
 NameTaken: Another sound has that name. Change a letter.
 CannotSaveThat: Nothing on this lane can be saved as a sound.
-PresetUnreadable: Copy it again from the install package.
+PresetUnreadable: Its file is damaged or gone. Copy one of Folly's again from the install package, and one of yours from your backup.
 ShiftChangesInstrument: Changing between synth and sampler loses the lane's sound, so hold {{key:KNOBS}} while you turn.
 LetGoOfTemp: Then press {{key:UNDO}} again.
 TakeIsOpen: Another machine asked for a song while the recorder was open. Keep the take or drop it, then ask again.
 KitTookTweak: A new kit or sound came in while you held {{key:TEMP}}. Its own values stand.
 NotExported: Nothing was written. Try again.
 ExportFailed: Check that the card has room.
-CardFull: On {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} to a song you can lose. {{key:CLEAR}} held with {{key:OK}}, twice, deletes it. Samples and exports take far more room: delete those on a computer.
+CardFull: On {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} to a song you can lose. {{key:CLEAR}} held with {{key:OK}}, twice, deletes it. Samples and exports take far more room: `FILES` on {{key:SOUNDS}} deletes WAVs.
 NoCardOnKey:
 TempHoldsNothing: To make a card, hold {{key:TEMP}}, turn a knob a card can carry, and press again before you let go. The engines' own knobs and the effects cannot go on a card.
 MoversBusy: On {{key:MOD}}, turn one back to `OFF`.
