@@ -919,7 +919,6 @@ struct Player {
         const size_t had = sv.songFiles.size();
         tap(Key::File);
         for (int n = 0; n < 60 && ui->slot() != kCardSlots; ++n) turn(4, 1);
-        const int kind = ui->exportKind();
         for (int n = 0; n < kExportKinds; ++n) turn(6, 1);
         tap(Key::Ok);
         for (int n = 0; n < 400 && ui->exporting(); ++n) {
@@ -927,9 +926,6 @@ struct Player {
             pass(8);
         }
         if (ui->shift()) lift(Key::Shift);
-        tap(Key::Shift);   // the name a packed song gets is kept for a power cut at the next key
-        if (!ui->exporting())
-            ui->exportSession().setKind(kind);   // an export of play() would have no such key after it
         if (sv.songFiles.size() == had || ui->exporting()) return;
         const Project& was = sv.forOthers;
         const std::string file = sv.moreFiles.back();   // written last
@@ -1756,6 +1752,8 @@ struct Player {
         const bool out = sv.pulled, full = sv.saveFails;
         const int recorder = ui->recording().state;
         sv.saveFails = false;
+        // the name a new song gets as it is packed for another device is kept at the next key
+        if (ui->exportKind() == EXPORT_PACK) tap(Key::Shift);
         if (tp->playing) tap(Key::Stop);
         else if (full) tap(Key::Shift);   // a card that refused is asked again at the next key
         if (tp->playing) return;
