@@ -19,12 +19,17 @@
 | `lean`, a lane that sits late | snare, bass, chords and lead 1 or 2; the kick 0 | 3 or 4 |
 | `accent`, hats that breathe | up to 20 either way | 30 to 50 |
 
-A song for dancing keeps its kick on the line with little or no DRIFT; the lanes around it move. A stiff machine is a choice too: say so in the pull request.
+A song for dancing keeps its kick on the line with little or no DRIFT; the lanes around it move. Hats that a World plays count as part of that line: turn up its QUANTIZE, with GRID at 1/8 or 1/16, if they wander. A stiff machine is a choice too: say so in the pull request.
 
 ## The tune, the bass, the stage and the clock
 
+- **One tune a stranger could hum.** Four or five notes, mostly steps, heard early from one player. Keep its rhythm when it moves to another chord. The big moment is that same tune with more people on it, not a new one.
+- **Pull, then let go.** Let the chords lead to one that wants to resolve, usually the V borrowed from major (`V*` in a minor key), and take the band away there. Land on the home chord with everybody back. Stopping on the home chord leaves nothing to
+  wait for, and a loop of two chords seldom builds up any pull.
 - **Open the tune somewhere else.** The fifth and the root are where the hand falls. Try the second, third, sixth or seventh, or start after the one. A tune steps mostly, leaps once, and turns back after the leap. Its second half answers the first: the same start, another end.
 - **A bass is a part.** Two to four bars, with one passing note, one octave or one held note that this song needs, and a gap where the snare is.
+- **Voices make a tune singable.** A KEY lane with a three-note `chord` sings in parts, each note's own chord in the key. Write its `notes` four degrees under the tune, so that the tune is the top voice. Check the parts against a borrowed chord: over `V*` the key's own
+  seventh rubs against the raised one.
 - **Place the lanes** with `pan` in the brief (-100 to 100): a card kit has none of its own. Kick, snare, bass and the lead stay within 10 of the middle. Pairs go out by 25 to
   50 on opposite sides (hat and shaker, chord and arp), and one odd thing may go further. It must hold up in mono too, and a bass needs something over 200 Hz to be heard on a phone.
 - **Use the clock.** 3/4 and 6/8 are three-bar Grounds (`bars` 3: four turns of twelve steps). A lane of 5, 7, 11 or 12 against sixteens needs one plain lane beside it to be heard turning. At BREAK a Phrase keeps its beats, so listen to an odd one there.
@@ -56,7 +61,8 @@ People play it over anything, so it has to sound good alone.
 - **One clock.** Bass and guitar take the drummer's own offset at that step, never a random one of their own.
 - **One drummer.** Layer a programmed drum only on steps where the played one is within about 5 ms of it. Never lay two loose breaks on each other, nor a melodic loop with drums in it over a break.
 - **Cut on the hit**, about 3 ms before its attack, not on the grid line, and let the chop before it go at that moment. Cut a chord loop where its chords change.
-- **Trim the silence** at the front of every recording first: some libraries open on 20 to 30 ms, which plays as lateness.
+- **Trim the silence** at the front of every recording first: some libraries open on 20 to 30 ms, which plays as lateness. A pack's sound can speak late too: ATTIC's Tambourine Flick
+  is about 70 ms behind its step, its Tambourine Tap is not.
 - **Leave gaps for each other.** Bass with the kick; chopped guitars answer where the riff rests.
 
 ## Check that it doesn't just repeat
